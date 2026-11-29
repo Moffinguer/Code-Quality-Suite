@@ -89,8 +89,8 @@ grep -q "branches.flow = squash" <<<"$OUT" && ok "A3 --limpiar needs flow squash
 
 # --- A4 diverged copies: local is the integrated one, origin has other commits: keep both
 case_fresh_tree "$V" 500 RF1
-L="$(git rev-parse "$RF/a")"
-D="$(git commit-tree "$L^{tree}" -p "$L^" -m "feat: other work")" || fail "A4 commit-tree"
+# why: built on the ORIGINAL's tip (not on a's old base), so the pushed branch is not behind its parent
+D="$(case_tree_commit "$RF/ORIGINAL" "$(case_tree_with "$RF/ORIGINAL" other.py 'OTHER = 1')" "feat: other work")"
 git push -q -f origin "$D:refs/heads/$RF/a" 2>/dev/null || fail "A4 push divergent"
 git fetch -q origin
 OUT="$(git arbol --limpiar --yes "$V" 2>&1)" || fail "A4 limpiar failed: $OUT"
