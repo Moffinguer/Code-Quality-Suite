@@ -15,6 +15,9 @@
 # file. Exit: 0 ok, 1 refused or failed, 2 usage.
 set -euo pipefail
 SUITE="${QUALITY_SUITE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+QS_TAG=gh-settings
+# shellcheck source=scripts/forge/forge-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/forge/forge-lib.sh"
 
 # Print an error and stop. Arguments: message. Returns: never (exit 1).
 die() {
@@ -44,18 +47,6 @@ repo_from_url() {
 	printf '%s\n' "$u"
 }
 
-# Refuse when GH_TOKEN / GITHUB_TOKEN holds a value that appears in a tracked file.
-# Arguments: none. Returns: 0 when fine; exits 1 (via die) otherwise.
-check_token_source() {
-	local tok
-	for tok in "${GH_TOKEN:-}" "${GITHUB_TOKEN:-}"; do
-		[ -n "$tok" ] || continue
-		if git grep -qF -f <(printf '%s\n' "$tok") 2>/dev/null; then
-			die "refusing: GH_TOKEN/GITHUB_TOKEN comes from a tracked file. Unset it and use 'gh auth login'."
-		fi
-	done
-}
-
 mode="diff" prune=0 repo="" config="$SUITE/.github/repo-settings.json"
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -82,7 +73,7 @@ done
 command -v gh >/dev/null 2>&1 || die "gh is not installed (see docs/GITHUB.md for the manual steps)"
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
 gh auth status >/dev/null 2>&1 || die "gh is not logged in. Run: gh auth login"
-check_token_source
+forge_refuse_tracked_token || exit 1
 if [ -z "$repo" ]; then
 	url="$(git remote get-url origin 2>/dev/null)" || die "no 'origin' remote; use --repo owner/repo"
 	repo="$(repo_from_url "$url")" || die "origin is not a GitHub URL: use --repo owner/repo"
