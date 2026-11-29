@@ -1,9 +1,5 @@
 # Changelog
 
-Two versions were created but never released: **5.0.0** (only its release candidate
-5.0.0-RC1 shipped, and 6.0.0 took it in) and **7.0.0** (postponed; 7.1.0 was published first).
-Both have a tag for traceability. 5.0.0-RC1 and 6.0.0 were published together as 6.1.0.
-
 ## [7.1.1] - 2026-11-25
 
 ### Changed
