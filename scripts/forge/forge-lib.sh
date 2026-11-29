@@ -35,11 +35,9 @@
 
 _QS_FORGE_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 QS_FORGE_DIR="${QS_FORGE_DIR:-$_QS_FORGE_LIB_DIR}"
-
-# Print a tagged message on stderr. Arguments: message words. Returns: 0.
-forge_say() {
-	echo "[${QS_TAG:-forge}] $*" >&2
-}
+QS_TAG="${QS_TAG:-forge}"
+# shellcheck source=scripts/qs-common.sh
+. "$_QS_FORGE_LIB_DIR/../qs-common.sh"
 
 # Print the remote's URL. Arguments: [remote] (default origin). Output: the URL on stdout.
 # Returns: 0, or 1 when the remote does not exist.
@@ -100,15 +98,21 @@ forge_load() {
 
 # Refuse when GH_TOKEN / GITHUB_TOKEN holds a value found in a tracked file (credentials come
 # only from the CLI's own store). Arguments: none. Returns: 0 when fine, 1 when refused (the
-# message names the fix and never prints the value).
-forge_check_token() {
+# message goes to stderr, names the fix and never prints the value).
+forge_refuse_tracked_token() {
 	local tok
 	for tok in "${GH_TOKEN:-}" "${GITHUB_TOKEN:-}"; do
 		[ -n "$tok" ] || continue
 		if git grep -qF -f <(printf '%s\n' "$tok") 2>/dev/null; then
-			forge_say "refusing: GH_TOKEN/GITHUB_TOKEN comes from a tracked file. Unset it and use 'gh auth login'."
+			qs_say "refusing: GH_TOKEN/GITHUB_TOKEN comes from a tracked file. Unset it and use 'gh auth login'." >&2
 			return 1
 		fi
 	done
 	return 0
+}
+
+# Same as forge_refuse_tracked_token (name kept for the delivery code and its cases).
+# Arguments: none. Returns: what forge_refuse_tracked_token returns.
+forge_check_token() {
+	forge_refuse_tracked_token
 }

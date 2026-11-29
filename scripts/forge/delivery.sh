@@ -11,7 +11,7 @@ _QS_DELIVERY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # the push answer with the notice line (returns 0); for pr the fix on stderr (returns 1).
 _qs_delivery_fallback() {
 	if [ "$1" = pr ]; then
-		forge_say "branches.delivery is pr but $2: fix it (gh auth login; a GitHub origin) or set branches.delivery to push"
+		qs_say "branches.delivery is pr but $2: fix it (gh auth login; a GitHub origin) or set branches.delivery to push" >&2
 		return 1
 	fi
 	printf 'push\n[publicar] delivery auto: %s; pushing directly (set branches.delivery to pr or push)\n' "$2"
@@ -31,7 +31,7 @@ qs_delivery_resolve() {
 		;;
 	pr | auto) ;;
 	*)
-		forge_say "invalid branches.delivery '$mode': use auto, pr or push"
+		qs_say "invalid branches.delivery '$mode': use auto, pr or push" >&2
 		return 1
 		;;
 	esac
@@ -46,7 +46,7 @@ qs_delivery_resolve() {
 		_qs_delivery_fallback "$mode" "$why"
 		return
 	fi
-	forge_check_token || return 1
+	forge_refuse_tracked_token || return 1
 	if [ "$mode" = pr ]; then
 		printf 'pr\nbranches.delivery is pr\n'
 		return 0
