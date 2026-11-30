@@ -42,7 +42,6 @@ version's spec and the changelog records what shipped.
 
 ## Forge and CI
 
-- GitHub Actions that re-run the quality gate and the branch rules.
 - Rulesets and remote hook checks on the server side.
 - Forge integration, GitHub first: one provider module per forge; unknown hosts stay off.
 - Project view per version, an issue per feature branch, a milestone per version.

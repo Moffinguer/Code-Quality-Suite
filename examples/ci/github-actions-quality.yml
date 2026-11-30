@@ -1,42 +1,38 @@
 # Copy to .github/workflows/quality.yml of the target repository.
-# Assumes the suite lives in ./code-quality-suite (submodule or vendored copy).
-# ci-check.sh builds the base image and installs only the languages it finds.
+# The flow checks (names, messages, history, tags, develop) and the quality gate run from the
+# reusable workflows of the suite, pinned to a release tag: pick the newest tag of the suite
+# (8.0.0 or later) and change it in the uses: line. Upgrading the suite means changing that tag.
+# Reproduce a red step locally: bash code-quality-suite/scripts/ci-flow-check.sh <check> --ref REF
 name: quality
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
+    tags: ["**"]
   schedule:
     - cron: "0 3 * * 1"      # weekly full scan (Monday 03:00 UTC)
 
 permissions: {}
 
 jobs:
-  quality:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0                 # needed for the diff against the base
-          persist-credentials: false
-      - name: Check
-        env:
-          QUALITY_SUITE_DIR: ${{ github.workspace }}/code-quality-suite
-          QUALITY_SUITE_IMAGE: code-quality-suite:ci
-          QS_RULES_FILE: .quality-rules.json   # commit it so CI applies the same rules
-        run: |
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            ALL=1 ./code-quality-suite/scripts/ci-check.sh
-          else
-            git fetch --no-tags origin "${{ github.base_ref || 'main' }}" || true
-            ./code-quality-suite/scripts/ci-check.sh "origin/${{ github.base_ref || 'main' }}"
-          fi
+  flow:
+    # Reusable flow checks. The called workflow declares contents: read; this job grants the same.
+    # No secrets are passed, and timeout-minutes is set inside the called workflow.
+    permissions:
+      contents: read
+    uses: Moffinguer/Code-Quality-Suite/.github/workflows/flow.yml@8.0.0
+    with:
+      ref: ${{ github.ref }}
+      before: ${{ github.event.before }}
+      after: ${{ github.event.pull_request.head.sha || github.sha }}
+      pr-base: ${{ github.base_ref }}
+      rules-file: .quality-rules.json   # same file as the quality job below
+      weekly: ${{ github.event_name == 'schedule' }}
 
-  # Optional heavy stage (real build: tests, coverage, SpotBugs...). Uncomment and adjust.
-  # heavy:
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: actions/setup-java@v4
-  #       with: { distribution: temurin, java-version: "21" }
-  #     - run: mvn -B verify
+  quality:
+    # Quality gate of the suite: same tag, same rules file committed in the repository.
+    permissions:
+      contents: read
+    uses: Moffinguer/Code-Quality-Suite/.github/workflows/quality.yml@8.0.0
+    with:
+      rules-file: .quality-rules.json   # commit it so CI applies the same rules
