@@ -29,6 +29,7 @@ orig="$V/$OT/$RF/ORIGINAL"
 old="$(git rev-parse develop)"
 case_refused "force-push" git push -f origin "$old:refs/heads/$orig"
 
-# the bypasses still work
-QS_BR_ENFORCE=off git push -q origin "$sha:refs/heads/badname" 2>/dev/null &&
-	ok "QS_BR_ENFORCE=off still bypasses" || fail "bypass broken"
+# a final that is behind its parent can still be pushed from a sha (git bug-conocido does it)
+plumb_commit both "$V/$OT/$RF/ORIGINAL" up.txt up "fix: parent moves" >/dev/null
+git push -q origin "$sha:refs/heads/$V/$OT/$RF/viasha2" 2>/dev/null &&
+	ok "the behind-parent bypass stays for a sha source" || fail "behind-parent sha push refused"
