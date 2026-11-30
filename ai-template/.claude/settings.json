@@ -36,7 +36,13 @@
       "Bash(git tests:*)",
       "Bash(git spike:*)",
       "Bash(bash <SUITE>/scripts/qs-run.sh:*)",
-      "Bash(bash <SUITE>/scripts/ai-ask.sh:*)"
+      "Bash(bash <SUITE>/scripts/ai-ask.sh:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh issue view:*)"
     ],
     "ask": [
       "Bash(git push:*)",
@@ -64,7 +70,19 @@
       "Bash(git docs:*)",
       "Bash(git refactor:*)",
       "Read(./.env)",
-      "Read(./.env.*)"
+      "Read(./.env.*)",
+      "Bash(git configurar-github:*)",
+      "Bash(bash */gh-settings.sh:*)",
+      "Bash(gh api -X:*)",
+      "Bash(gh api --method:*)",
+      "Bash(gh ruleset:*)",
+      "Bash(gh repo edit:*)",
+      "Bash(gh secret:*)",
+      "Bash(gh variable:*)",
+      "Bash(gh auth:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(git publicar --completar:*)",
+      "Bash(git publicar --main:*)"
     ]
   }
 }
