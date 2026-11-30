@@ -1,5 +1,75 @@
 # Shared image and updates
 
+## Upgrading to 8.0.0: server checks, delivery and the rules file
+
+8.0.0 adds refusals to the pre-push hook, a tracked CI rules file and the delivery modes of
+`git publicar`. The working trees do not change. The new refusals apply to what you push.
+
+### New refusals on push
+
+The pre-push hook runs the flow checks of `scripts/flow-check/` in block mode (the default,
+`QS_BR_ENFORCE=block`). A finding stops the push and prints the fix. CI runs the same checks on
+every push in its `flow` job, but cannot refuse a push: it turns the run red.
+
+| Code | Refused |
+| --- | --- |
+| G1 | a `develop` commit that is not a single-parent release commit (`chore(release): <tag>` with `Refs: <v>/RELEASE -> develop`) nor a bug-row commit (only `KNOWN_BUGS.md`, trailer `Known-bug:`) |
+| G2 | a move of `main` that is not a fast-forward to a release-tagged commit of the first-parent history of `develop` |
+| G3 | a tag that is not annotated or not well formed, a tag that is moved or deleted, a `refs/tags/ot/*` tag; an existing `refs/ot/*` that is moved or deleted |
+| G4 | a commit message with a forbidden AI co-author (`commit.forbidden_coauthors`) or a `Generated with` line |
+| G5 | a `fixup!`, `squash!` or `amend!` subject on an ORIGINAL, `develop` or `main` |
+| G7 | a deletion of `develop` or `main` |
+
+Deleting an `<F>/ORIGINAL` that still has children on origin is only reported, as a notice.
+Only the commits a push adds are checked. The weekly CI run checks the whole history; a finding
+that must stay can be listed in `.github/history-baseline.json`, where it becomes a notice.
+
+To read a refusal, run the check it names (see [API.md section 6](../API.md)):
+
+```bash
+bash scripts/ci-flow-check.sh <check> --ref refs/heads/<branch> --before <sha> --after <sha>
+```
+
+### The tracked CI rules file and the drift check
+
+`.github/quality-rules.json` is committed by the repository and read by CI instead of the
+git-ignored `.quality-rules.json`, so CI applies the team's policy. It may hold only some keys;
+the others take the defaults of `engine/policy.py`. The CI job runs `tools/ci-rules-drift.py`
+(rule G8) when the file changes: a value that weakens a default needs a `why` key in the same
+object, or a `<key>_why` key, with the reason. Without it the job is red.
+
+### Delivery modes (`branches.delivery`)
+
+`git publicar` lands a release on `develop` in one of three ways, chosen by `branches.delivery`
+(env `QS_BR_DELIVERY`):
+
+| Value | Behaviour |
+| --- | --- |
+| `auto` (default) | a PR when the provider of `origin` says the branch requires one and `gh` is logged in; otherwise a direct push. The decision is printed once |
+| `pr` | a pull request `<v>/RELEASE -> develop` (and `develop -> main` for `main`); needs `gh auth login` |
+| `push` | a direct push of `develop` and the tag, in one atomic push |
+
+The PR steps (`git publicar --version <v> --completar`, `git publicar --main`) are for the human.
+With `pr`, `develop` does not move until the PR is merged. A server that refuses a direct push
+(GitHub `GH013`) prints the hint to set `branches.delivery` to `pr`.
+
+### What an existing repository must do
+
+1. Update the suite (`git actualizar-suite`, or `bash <suite>/install.sh <repo>`). The new keys
+   take their defaults until you set them; no key of yours is overwritten.
+2. Choose the delivery. Nothing to do with `auto`. To require pull requests for `develop` and
+   `main`, set `"branches": { "delivery": "pr" }` in `.quality-rules.json`, and run
+   `gh auth login` once.
+3. Decide whether CI uses the team's policy. If it does, commit `.github/quality-rules.json`
+   with the keys you want; a value weaker than the default needs its `why` key.
+4. Check the commits you are about to push. A commit with a forbidden co-author trailer
+   (G4) or a `fixup!`/`squash!` subject on a shared branch (G5) is refused: amend your own
+   unpushed commits (`git amend`). A pushed commit is never rewritten.
+5. Keep `develop` in the release shape of G1: a `chore(release)` commit that carries the
+   `Refs:` line of the release, or a bug row. Other direct commits to `develop` are refused.
+6. Tags: a tag already on origin is never moved or deleted. A release that breaks the tag rules
+   is fixed by a new version, not by moving the tag.
+
 ## Migrating to 5.0.0: the git flow
 
 5.0.0 changes the integration and release flow (see [GIT-WORKFLOW.md](GIT-WORKFLOW.md)). The

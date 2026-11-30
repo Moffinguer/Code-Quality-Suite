@@ -45,6 +45,11 @@ Files can also come from a NUL-separated list: `QS_FILES_FROM=/qs-state/files.ls
 | `QS_HOOK_LINKS=0`, `QS_REPO_FILES=0`, `QS_SKIP_IMAGE=1` | install.sh | stubs, no repository files, hooks only |
 | `QS_RETRY_FAILED=1` | ensure-langs | retry tools that failed to install |
 | `QUALITY_ALLOW_REBASE=1` | pre-rebase | bypass the rebase guard once |
+| `QS_BR_DELIVERY` | flow checks, publish | exported from `branches.delivery`: `auto` (default), `pr` or `push` |
+| `QS_BR_MAIN` | flow checks, publish | exported from `branches.main`: the production branch (default `main`) |
+| `QS_COMMIT_FORBIDDEN_COAUTHORS` | commit-msg, flow check `messages` | exported from `commit.forbidden_coauthors`: the globs joined by `\|` |
+| `QS_CI_FORMAT=github` | `ci-flow-check.sh`, `ci-check.sh`, `ci-rules-drift.py` | print findings as GitHub annotations (`::error`); any other value prints plain text |
+| `QS_FC_WEEKLY=1` | `ci-flow-check.sh` (`tags`) | set by the weekly CI run: scan the whole history, not only the pushed commits |
 
 ## 3. Rules file
 
@@ -52,6 +57,24 @@ Files can also come from a NUL-separated list: `QS_FILES_FROM=/qs-state/files.ls
 (editors complete it). Sections: `level`, `exclude`, `encoding`, `commit`, `branches`, `global`,
 `languages`, `tests`. Reference: [docs/QUALITY-RULES.md](docs/QUALITY-RULES.md) and
 [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) (`branches`).
+
+### 3.1 Policy keys added in 8.0.0
+
+| Key | Default | Values | Env | Meaning |
+| --- | --- | --- | --- | --- |
+| `branches.delivery` | `auto` | `auto`, `pr`, `push` | `QS_BR_DELIVERY` | how an integrated release reaches the forge: `push` pushes directly, `pr` opens a pull request, `auto` asks the provider (PR when it requires one, else push) |
+| `branches.main` | `main` | a branch name | `QS_BR_MAIN` | the production branch moved by `git publicar --main` and checked by the `tags` part `main` |
+| `commit.forbidden_coauthors` | Claude, Anthropic, GPT, OpenAI, Copilot, Gemini, Aider, Codex, `*@anthropic.com`, `*@openai.com` | list of non-empty globs (case-insensitive) | `QS_COMMIT_FORBIDDEN_COAUTHORS` | names or e-mail globs refused in `Co-Authored-By:` trailers (rule 10 of AGENTS.md) |
+
+`auto` resolves on each `git publicar`: a provider for the remote's host, and `gh` logged in,
+decide with one read-only call; otherwise the release is pushed directly and one line says so.
+Set `pr` or `push` to skip the detection. The policy is validated by `engine/policy.py`: an
+unknown `delivery` value is refused.
+
+The tracked CI rules file `.github/quality-rules.json` is read by CI instead of the personal
+`.quality-rules.json` when the repository commits it. Its keys follow the same names. The
+drift check `tools/ci-rules-drift.py` (rule G8) refuses a value that weakens a default unless the
+same object carries a `why` key (or `<key>_why`) with the reason.
 
 ## 4. Git aliases
 
@@ -166,3 +189,46 @@ curl -s http://localhost:4000/v1/chat/completions -H "Authorization: Bearer $LIT
   -H 'Content-Type: application/json' \
   -d '{"model": "role-dev", "messages": [{"role": "user", "content": "hello"}]}'
 ```
+
+## 6. CI flow checks (`scripts/ci-flow-check.sh`)
+
+The CLI of the server-side flow checks. The `flow` job of CI runs one check per step, and the
+same checks run locally in the pre-push hook (`fc_<check>_local`), where a finding refuses the
+push. Reproduce a red CI step on your machine:
+
+```bash
+bash scripts/ci-flow-check.sh <check> --ref <ref> [--before <sha>] [--after <sha>] [--remote <name>]
+```
+
+| Option | Meaning |
+| --- | --- |
+| `<check>` | the check to run (table below); a name with other characters is refused |
+| `--ref REF` | the pushed ref, full (`refs/heads/x`, `refs/tags/x`); required |
+| `--before SHA`, `--after SHA` | old and new tip of the push; an all-zero or empty old tip is a new ref |
+| `--remote NAME` | remote used to exclude commits it already has (default `origin`) |
+
+| Check | Reports |
+| --- | --- |
+| `names` | branch names that break the naming rules; a final branch behind its parent (bypass: `QUALITY_SKIP_PARENT_CHECK=1`) |
+| `messages` | commit messages: Conventional subject, `Files:` block, forbidden AI co-author (G4), `fixup!`/`squash!`/`amend!` on shared branches (G5); a fork or bot PR commit is a notice except G4 |
+| `history` | merges that bring a child into an ORIGINAL, squashes naming a forbidden branch kind, history rewrites of shared refs (HC1, HC2, HC6) |
+| `tags` | release tags (annotated, well-formed, consistent with VERSION, CHANGELOG and the badge), immutable tags, no `refs/tags/ot/*`, `refs/ot/*` never moved or deleted, `main` only fast-forwards to a release-tagged `develop` commit (G2) |
+| `develop` | every new `develop` commit is a single-parent release commit with `Refs: <v>/RELEASE -> develop`, or a bug-row commit (G1); with delivery `pr`, a commit that belongs to no merged PR |
+| `specials` | paths of the special branch types (HC5); `CHANGELOG.md` and the badge only on `DOCS` |
+
+Parts of a check (`tags-main`, `messages-coauthor`, `develop-pr`, ...) run with their check and
+are not called by name.
+
+Output: one line per finding, `<check>: <subject>: <problem>; fix: <hint>`. Notices are printed
+too but do not count. With `QS_CI_FORMAT=github` each finding is a `::error title=<check>::...`
+annotation, which GitHub shows on the run. `QS_FC_WEEKLY=1` (set by the weekly run) makes `tags` scan the whole
+history.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | no finding |
+| `1` | at least one finding |
+| `2` | usage error, unknown check, or a check file that defines no entry point |
+
+The rules-file drift check is a separate tool: `python3 tools/ci-rules-drift.py [<file>]` (default
+`.github/quality-rules.json`), exit `0` no finding, `1` findings, `2` unreadable file.
