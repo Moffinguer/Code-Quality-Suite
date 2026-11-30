@@ -5,7 +5,8 @@ version and the work order (OT), final branches rebased onto their parent, each 
 into the level above, and two reviewed releases: one per OT (`<v>/<ot>/RELEASE`) and one per
 version (`<v>/RELEASE`), published to `develop` as ONE commit. The release writes `CHANGELOG.md`,
 the README version badge and the version in `VERSION` / `pom.xml`.
-Everything is a plain git alias. Enforcement is client-side (hooks);
+Everything is a plain git alias. Enforcement is client-side (hooks) and, since 8.0.0, also on
+the server (CI flow checks, see [Server-side enforcement and delivery](#server-side-enforcement-and-delivery));
 `examples/ci/azure-pipelines-quality.yml` repeats the name check on the server.
 
 Version 5.0.0 changed the integration and release flow (`branches.flow = squash`). The 4.x flow
@@ -480,6 +481,89 @@ when the block of the new commit does not match its files (it never rewrites any
 | reference-transaction | after a ref update: a non-`TESTING` branch that now contains `TESTING` commits (e.g. `git merge --ff-only <F>/TESTING`) is reported with the command to undo it; `pre-push` refuses to push it |
 | post-checkout | refreshes the repo config and aliases; warns about off-model names |
 
+## Server-side enforcement and delivery
+
+Since 8.0.0 the flow rules are checked twice. The pre-push hook runs the local variant of each
+check (`fc_<check>_local`) for every pushed ref, and a finding refuses the push
+(`QS_BR_ENFORCE=block`). The CI flow checks run the same checks on the server: the reusable
+workflow `.github/workflows/flow.yml`, called by `.github/workflows/ci.yml`, runs
+`scripts/ci-flow-check.sh <check> --ref REF [--before SHA] [--after SHA] [--remote NAME]`.
+Exit codes: `0` no finding, `1` finding, `2` usage error. With `QS_CI_FORMAT=github` the findings
+are printed as `::error` and `::notice` annotations.
+
+Other workflows: `quality.yml` (quality gate), `selftest.yml` (suite self-tests), `image.yml`
+(container image on GHCR, release tags only), `notify.yml` (one issue per red run). The
+server rules are tracked in `.github/quality-rules.json`; `tools/ci-rules-drift.py` (G8) refuses
+a weaker default unless its key has a `why` (or `<key>_why`) entry.
+
+### Checks
+
+| Check | Refused | Reported only (notice) |
+| --- | --- | --- |
+| `names` | invalid branch name; a final branch behind its parent (local bypass: `QUALITY_SKIP_PARENT_CHECK=1`); a CHECKPOINT branch on origin | - |
+| `messages` | commit-message rules and the `Files:` block; an AI co-author or a "Generated with" line (G4); `fixup!`, `squash!` or `amend!` commits on ORIGINAL, develop or main (G5) | commits of fork and bot pull requests (except G4); a GitHub web committer (G6) |
+| `history` | a merge into an ORIGINAL; a rewrite of shared history; TESTING commits that leak into an ORIGINAL or a RELEASE | - |
+| `tags` (parts `immutable`, `trace`, `refs`, `main`) | see [Tags and hidden refs](#tags-and-hidden-refs) and [Traceability](#traceability-of-combined-versions) | G7: deleting an ORIGINAL that still has children |
+| `develop` (part `pr`) | G1: a develop commit that is neither a `chore(release)` with `Refs: <v>/RELEASE` nor a bug-row commit; with `delivery pr`, a develop commit without a merged PR (bug rows included) | a `chore(release)` whose tag is still pending (reported as an error by the weekly run) |
+| `specials` | HC5 path rules of the special branches (TODO(confirm) the exact paths); CHANGELOG.md or the README badge changed outside DOCS | FORMAT branches (TODO(confirm) whether through the image or a notice) |
+
+Notices do not count as findings. A `develop` creation is the baseline: its history is not checked.
+On the server, `QS_FC_WEEKLY=1` marks the weekly run. `ci.yml` runs `flow.yml` on a schedule with
+`weekly: true` for `branches.mainline` and `branches.main`; that run also fetches the tags and
+`refs/ot/*`. Findings listed in `.github/history-baseline.json` (`generated_from` and `findings`
+with `sha` and `check`) are turned into notices by `tools/flow-baseline.py`.
+
+Fork and bot pull requests must target `develop`.
+
+### Delivery modes
+
+`branches.delivery` decides how a version reaches `develop`: `auto` (default), `pr` or `push`.
+The environment variable `QS_BR_DELIVERY` is the same switch. This repository uses `pr`.
+
+- `auto`: `pr` when the remote has a forge provider and `gh` is logged in, otherwise `push`.
+  The mode in use is printed once.
+- `push`: `git publicar --version <v>` makes one atomic push of `develop` and the tag.
+- `pr`: step 1 of `git publicar --version <v>` writes the release commit on `<v>/RELEASE`,
+  creates the local annotated tag, pushes `<v>/RELEASE` with a lease, opens the pull request
+  `<v>/RELEASE` -> `develop`, and stores it in `git config qs.publish.<v>.pr "<number> <url>"`.
+  The next command is printed.
+- `git publicar --version <v> --completar` (human only) refuses a closed pull request, a head that
+  does not match, and pending or red checks. Then it either fast-forwards `develop` to the tip and
+  pushes the tag, or verifies that the provider squash has the same tree and moves the tag to the
+  merge commit, or, when the pull request is already merged, cleans up. A failure keeps
+  `<v>/RELEASE`, the tag and the state. TODO(confirm): how the move of a tag already on origin is
+  handled (see TC4 below).
+- `git publicar --main [<tag>] [--completar]` (human only) fast-forwards `main` to the commit of the
+  tag on `develop`, under a lease. In `pr` mode it opens the pull request `develop` -> `main` only
+  when the tip of `develop` is the tagged commit; `--completar` only fast-forwards.
+- TODO(confirm): the CLI wiring of `--completar` and `--main` is still in progress for 8.0.0; the
+  behaviour above is the planned one.
+- A server that refuses a direct push (GH013) prints a hint to use `delivery pr`.
+- With `delivery pr`, `git bug-conocido` delivers its develop row through a short-lived branch
+  `<version>/bug/<slug>-<sha7>` and a pull request.
+- `git configurar-github` (human only) applies the repository settings; the manual fallback is in
+  [GITHUB.md](GITHUB.md) (TODO(confirm): file not yet on this branch).
+
+### Tags and hidden refs
+
+- Tags are annotated, named after `branches.tag` (default `{version}`), and the release files
+  (`VERSION`, `CHANGELOG.md`, README badge) must agree with them (TC1).
+- A tag on origin is immutable: it is never moved or deleted (TC4).
+- Tags are version numbers only. An OT release is not a tag: it writes the hidden ref
+  `refs/ot/<v>/<ot>` (`branches.ot_ref`) on the OT ORIGINAL tip. No tag may be under
+  `refs/tags/ot/*` (TC3, TC6). A `refs/ot/*` ref is never moved or deleted (TC6). Fetch them with
+  `git fetch origin 'refs/ot/*:refs/ot/*'`; `git tag -l` does not show them.
+- `develop` and `main` are never deleted (TC6).
+- `main` only moves to a release-tagged, first-parent commit of `develop` (TC5, G2). A repository
+  without `develop` is skipped.
+
+### Traceability of combined versions
+
+Combining versions with `git combinar` keeps the tags of every combined version and their
+`## <version>` sections in `CHANGELOG.md` (TC2). The CHANGELOG entry of the combined release is the
+union of those sections, and the `Squashes:` trailer of the `develop` commit lists the combined
+versions. Joined branches stay as `unmerged/<v>/RELEASE` until removed by hand.
+
 ## Configuration (`.quality-rules.json` -> `branches`)
 
 | Key | Default | Meaning |
@@ -489,6 +573,8 @@ when the block of the new commit does not match its files (it never rewrites any
 | `enforce` | `block` | `block`, `warn` or `off` |
 | `parent_leaf` | `ORIGINAL` | last segment of parent branches |
 | `mainline` | `develop` | where versions are merged |
+| `main` | `main` | production branch for `git publicar --main` (`QS_BR_MAIN`) |
+| `delivery` | `auto` | `auto`, `pr` or `push`: how a version reaches `develop` ([Delivery modes](#delivery-modes); `QS_BR_DELIVERY`) |
 | `protected` | `main`, `master`, `develop` | branches outside the model |
 | `levels` | semver (no build metadata), `^[A-Za-z0-9]+$` | regex per segment: version, OT (ASCII letters and digits), ... |
 | `segment` | `^[A-Za-z0-9][A-Za-z0-9_-]*$` | regex for deeper segments (ASCII only) |

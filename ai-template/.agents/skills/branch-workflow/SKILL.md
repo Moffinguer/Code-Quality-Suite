@@ -41,9 +41,8 @@ develop
 ## Squash per level
 
 - `git subir`: a final branch rebases onto its ORIGINAL; an ORIGINAL merges its parent.
-- `git integra` goes up one level and makes **one squash commit** with `Commits:` and `Files:`
-  in the body; the subject becomes a CHANGELOG.md line. Agents never run it; the lead does,
-  after the human's OK: `git integra -m "feat(login): add login page" -m "<why>"`.
+- `git integra` goes up one level as **one squash commit** (`Commits:` and `Files:` in the body; the subject becomes a CHANGELOG.md line).
+  Agents never run it; the lead does, after the human's OK: `git integra -m "feat(login): add login page" -m "<why>"`.
 
 ## Special branches (reserved UPPERCASE names, one table in `.quality-rules.json`)
 
@@ -59,6 +58,7 @@ develop
 - OT RELEASE: `git release` inside an OT closes it (hidden ref `refs/ot/...`, subtree deleted).
 - version RELEASE: `git release --version <v>`, then `git publicar` into `develop`.
   `git changelog` previews; `git limpiar-unmerged` cleans the `unmerged/...` leftovers.
+- Delivery: `branches.delivery` (`auto`, `pr` or `push`) decides whether `git publicar` opens a pull request or pushes to `develop` directly. Checks, tags and hidden refs: `<SUITE>/docs/GIT-WORKFLOW.md`.
 - `git release`, `git publicar`, `git combinar`, `git changelog --escribir`: human only. Never
   edit `VERSION`, the `<version>` of pom.xml, CHANGELOG.md or the README badge by hand.
 
