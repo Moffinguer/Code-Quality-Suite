@@ -512,7 +512,8 @@ publish_squash() {
 		git checkout -q "$QS_BR_MAINLINE"
 	fi
 	publish_tag "$dev"
-	if [ -z "$remote" ] && ! publish_push; then
+	# why: a tag already on origin (resume after a partial run) must not skip the push of develop
+	if ! publish_push; then
 		die "push failed: $QS_BR_MAINLINE and $REL_TAG are ready locally and $REL_RELEASE is kept. Fix the push and run git publicar --version $REL_VERSION again (it resumes)"
 	fi
 	git branch -q -D "$REL_RELEASE"
