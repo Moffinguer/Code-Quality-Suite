@@ -12,7 +12,7 @@ set -euo pipefail
 
 V=9.8.0 OT=100 RF=RF1
 case_fresh_tree "$V" "$OT" "$RF"
-git nr a >/dev/null && case_commit a.py 'A = 1' "feat: add a" || fail "final a"
+git nr w >/dev/null && case_commit w.py 'W = 1' "feat: add w" || fail "final w"
 sha="$(git rev-parse HEAD)"
 
 # an invalid branch name from a sha is refused (it was let through)
@@ -26,8 +26,8 @@ git push -q origin "$sha:refs/heads/$V/$OT/$RF/viasha" 2>/dev/null &&
 
 # a force-push of an ORIGINAL from a sha is refused
 orig="$V/$OT/$RF/ORIGINAL"
-git push -q origin "$orig" 2>/dev/null || fail "seed ORIGINAL"
-case_refused "force-push" git push -f origin "$sha:refs/heads/$orig"
+old="$(git rev-parse develop)"
+case_refused "force-push" git push -f origin "$old:refs/heads/$orig"
 
 # the bypasses still work
 QS_BR_ENFORCE=off git push -q origin "$sha:refs/heads/badname" 2>/dev/null &&
