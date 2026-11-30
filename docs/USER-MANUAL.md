@@ -342,6 +342,19 @@ prepared, it says so: merge `develop` into the release, review, and publish agai
 `CHANGELOG.md` is built from the integrated subjects, so write those for the reader. Details:
 [GIT-WORKFLOW.md section on releases](GIT-WORKFLOW.md#closing-a-version-git-release-version-release-and-git-publicar).
 
+When `branches.delivery` is `pr` (the default `auto` picks it when the remote has a forge provider
+and `gh` is logged in), `git publicar --version 7.1.1` does not touch `develop`. It opens a pull
+request from `7.1.1/RELEASE` into `develop` and prints the next command. Once the pull request is
+merged, or its checks are green, the human completes it:
+
+```bash
+git publicar --version 7.1.1 --completar    # lands the version after the pull request is merged
+git publicar --main                         # later: move main to the newest released version
+```
+
+`--main` moves `main` only to a version tag that sits on `develop`. Both steps are the human's.
+Details: [GIT-COMMANDS.md section 7](GIT-COMMANDS.md#git-publicar).
+
 ### 3.11 Several versions: git combinar (human)
 
 Each version tree is first released on its own (`git release --version <v>`). With two or more

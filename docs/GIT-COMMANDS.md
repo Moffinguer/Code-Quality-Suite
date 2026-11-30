@@ -43,6 +43,9 @@ again after moving the suite; `git actualizar-suite` runs it for you after an up
 | see what a release will contain | `git changelog` |
 | close a version (prepare the release for review) | `git release` on `<version>/ORIGINAL` |
 | publish the reviewed release into `develop` | `git publicar` |
+| finish a pull-request release (delivery `pr`) | `git publicar --version <v> --completar` (human) |
+| move `main` to a released version | `git publicar --main [<tag>]` (human) |
+| set up the GitHub repository settings | `git configurar-github` (human) |
 | join several prepared releases into one | `git combinar` |
 | create the missing standard files (README...) | `git repo-files` |
 | update the suite on this machine | `git actualizar-suite` |
@@ -435,7 +438,43 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
   stops with the steps, and running it again after `git rebase --continue` resumes.
   `--reset --version <v>` forgets the publish state kept during the rebase; refused while a rebase
   is stopped.
+- **Delivery:** `branches.delivery` decides how the release reaches `develop`: `push`, `pr` or
+  `auto` (the default; `QS_BR_DELIVERY` overrides it). `auto` is `pr` when the remote has a forge
+  provider and `gh` is logged in, otherwise `push`, and says so once. With `push` the command above
+  is the whole step. With `pr`, step 1 does not touch `develop`: it makes the release commit on
+  `<v>/RELEASE` (one single-parent commit with the tree of RELEASE), makes the tag locally
+  (annotated, not pushed), pushes `<v>/RELEASE` with a lease, opens the pull request
+  `<v>/RELEASE` -> `develop`, keeps its number and URL in `qs.publish.<v>.pr` and prints the next
+  command: `git publicar --version <v> --completar`. A server that refuses the direct push (GH013,
+  protected branch) prints the hint to use `pr`.
 - **Use it when:** the release was reviewed.
+- **Who:** human only.
+
+### git publicar --version <v> --completar
+
+- **Syntax:** `git publicar --version <v> --completar`
+- **Does:** completes a version published with `delivery pr`, once its pull request is merged or
+  its checks are green. It refuses, changing nothing, when the pull request is closed, its head is
+  not the release tip, or its checks are pending or red. Then it lands the version: (a) a
+  fast-forward push of the release tip and the tag to `develop`; (b) when the provider squashed the
+  pull request, it verifies that the merge commit has the tree of `<v>/RELEASE`, then moves the tag
+  onto that merge commit; (c) when the pull request is already merged, it only cleans up. Any
+  failure keeps `<v>/RELEASE`, the tag and the `qs.publish.<v>.*` state and names what to run
+  again. It needs `origin`.
+- **Use it when:** the pull request of `git publicar --version <v>` is merged in the provider
+  (squash is fine), or its checks are green and it is about to be merged.
+- **Who:** human only.
+
+### git publicar --main [<tag>] [--completar]
+
+- **Syntax:** `git publicar --main [<tag>] [--completar]`
+- **Does:** moves `main` (`branches.main`, default `main`) to a release-tagged commit of `develop`.
+  Without `<tag>` it takes the newest version tag reachable from `develop`. The tag must sit on the
+  first-parent history of `develop`; otherwise nothing changes. With `push` it fast-forwards `main`
+  to that commit with a lease. With `pr` it opens the pull request `develop` -> `main`, and only when
+  the tip of `develop` is that tagged commit. `--completar` lands the fast-forward only and refuses
+  anything else; use it after the pull request is merged or green.
+- **Use it when:** a version is released in `develop` and `main` must follow it.
 - **Who:** human only.
 
 ### git combinar
@@ -488,6 +527,20 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
   DEVELOPMENT) from the git history and `pom.xml`; never overwrites; `--force NAME` regenerates one.
 - **Use it when:** a repository without them; to refresh `CONTRIBUTORS.md` or `API.md`.
 - **Who:** `-n` anyone; writing: lead.
+
+### git configurar-github
+
+- **Syntax:** `git configurar-github [--diff | --apply [--prune]] [--repo owner/repo] [--config file]`
+- **Does:** applies the GitHub repository settings kept as code in the settings file (default: the
+  suite's `.github/repo-settings.json`; `--config` picks another). `--diff` (the default) prints the
+  differences with the live repository and changes nothing (GET calls only). `--apply` sends only
+  the differing settings: the repository, the actions permissions and the rulesets matched by name
+  (POST to create, PUT to update), so a second run sends nothing. `--prune`, with `--apply`, also
+  deletes the rulesets that are not in the file. `--repo` defaults to the GitHub remote `origin`.
+  Credentials come only from `gh auth login`; the command refuses when `GH_TOKEN` or `GITHUB_TOKEN`
+  holds a value found in a tracked file. Exit: 0 done, 1 refused or failed, 2 usage.
+- **Use it when:** once to set up a GitHub repository, and after changing its settings file.
+- **Who:** human only. Agents are denied this command.
 
 ### git bug-conocido
 
