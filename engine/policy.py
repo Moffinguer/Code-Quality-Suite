@@ -177,6 +177,7 @@ SPECIAL_DEFAULTS = {
 
 MODES = ("block", "warn", "off")  # enforcement of encoding.mojibake, commit.files, branches.enforce
 FLOWS = ("squash", "merge")  # values of branches.flow
+DELIVERIES = ("auto", "pr", "push")  # values of branches.delivery
 LEAF_MERGES = ("merge", "squash")  # values of branches.leaf_merge
 DATA_CLASSES = ("public", "internal", "regulated")  # values of the top-level data_class key
 # why: typed Any, the entries are sections (dict) and one top-level scalar (data_class)
@@ -243,6 +244,7 @@ DEFAULTS: dict[str, Any] = {
         "commit_url": "",  # changelog references: '' = from origin, '-' = none, '...{commit}'
         "build_cmd": "",  # full build of a push_checks: full type ('' = QUALITY_HEAVY_CMD)
         "publish_on_create": True,  # every branch a command creates is pushed to origin
+        "delivery": "auto",  # auto | pr | push: how an integrated ORIGINAL reaches the forge
         "special": SPECIAL_DEFAULTS,  # table of special branches (see SPECIAL_PROPS)
     },
 }
@@ -773,6 +775,8 @@ def _validate_branch_paths(br):
             errors.append(f"branches.{key}: a path inside the repository ('' = off)")
     if not isinstance(br.get("publish_on_create"), bool):
         errors.append("branches.publish_on_create: must be true or false")
+    if br.get("delivery") not in DELIVERIES:
+        errors.append("branches.delivery: must be auto, pr or push")
     return errors
 
 
@@ -832,6 +836,7 @@ def shell_env(data):
         "QS_BR_FLOW": br["flow"],
         "QS_BR_OT_REF": br["ot_ref"],
         "QS_BR_PUBLISH": "1" if br.get("publish_on_create", True) is not False else "0",
+        "QS_BR_DELIVERY": br["delivery"],
         "QS_BR_TESTING": br["testing_leaf"],
         "QS_BR_REQUIRE_CHILDREN": "1" if br.get("require_children_merged", True) else "0",
         "QS_BR_TAG": br["tag"],

@@ -348,7 +348,8 @@ keys `release_leaf`, `archive_prefix`, `version_file`, `changelog_file`, `readme
 `pom_version`, `tag_url`, `commit_url`, and `build_cmd`, the full build a MIGRATION push runs)
 and `publish_on_create` (default `true`: every branch a suite
 command creates is pushed to origin with `-u`; `false`, or `QS_PUBLISH=0` for one command, leaves
-it to `git subir`).
+it to `git subir`). `delivery` (`auto` | `pr` | `push`, default `auto`) says how an integrated
+ORIGINAL reaches the forge; it is exported as `QS_BR_DELIVERY`.
 
 ### Special branches (`branches.special`)
 

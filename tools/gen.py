@@ -450,6 +450,12 @@ def policy_schema():
                     "description": "every branch a suite command creates is pushed to origin "
                     "(false: publish with git subir; QS_PUBLISH=0 disables it for one command)",
                 },
+                "delivery": {
+                    "enum": list(policy.DELIVERIES),
+                    "default": d["branches"]["delivery"],
+                    "description": "how an integrated ORIGINAL reaches the forge: auto (pull "
+                    "request when the forge protects it, else push), pr or push",
+                },
                 "tag": {
                     "type": "string",
                     "default": d["branches"]["tag"],
