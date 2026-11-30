@@ -5,6 +5,10 @@
 # core.symlinks is on.
 #   ai-sync.sh [repo]
 set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+suite="$(cd "$here/.." && pwd)"
+# shellcheck source=scripts/qs-common.sh
+. "$here/qs-common.sh"
 repo="${1:-$(git rev-parse --show-toplevel)}"
 src="$repo/.agents/skills"
 dst="$repo/.claude/skills"
@@ -27,7 +31,8 @@ echo "[ai-sync] $(find "$src" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') skill
 # denied; no Bash: shell denied). OpenCode reads skills from .agents/skills and AGENTS.md itself.
 # oc_bash_rules AGENT: print the OpenCode `permission.bash` entries (4-space indented YAML) of one
 # agent: the git command matrix (role-scoped commands allowed to their roles, human-only ones
-# denied to everyone). OpenCode applies the last matching pattern, so denies come last.
+# denied to everyone) and the PG1 GitHub allow and deny lists. OpenCode applies the last matching
+# pattern, so denies come last.
 # AGENT is the file name without .md; systems-analyst acts as the lead. No errors.
 oc_bash_rules() {
 	local me="$1" lead=deny c
@@ -58,12 +63,60 @@ oc_bash_rules() {
 	for c in "git release*" "git publicar*" "git combinar*" "git migracion*" "git formatear*" \
 		"git elegir*" "git docs*" "git refactor*" "git changelog --escribir*" \
 		"git push --force*" "git push -f*" "git push --no-verify*" "git push -n --no-verify*" "git push * --no-verify*"; do rule "$c" deny; done
+	# GitHub commands (PG1): the gh-related entries of the Claude settings template, in OpenCode
+	# patterns, last so they win over the matrix above. OC_GH_RULES is read once at start-up.
+	local verdict cmd
+	while read -r verdict cmd; do
+		if [ -n "$cmd" ]; then rule "$cmd*" "$verdict"; fi
+	done <<<"$OC_GH_RULES"
+}
+
+# oc_gh_rules: print "allow|deny <command>" for each gh-related Bash(<command>:*) entry of the
+# Claude settings template (ai-template/.claude/settings.json): the GitHub commands of the deny and
+# allow lists. Gh-related: the command starts with "gh ", or names the gh-settings script, the
+# configurar-github command or a publicar --completar/--main route. Allow entries come first.
+# Arguments: none. Output: one "<verdict> <command>" line per entry on stdout.
+# Returns: 0; 1 with a message on stderr when python 3 is missing.
+oc_gh_rules() {
+	local py
+	py="$(qs_python)" || {
+		echo "[ai-sync] python 3 is needed to read the GitHub permissions" >&2
+		return 1
+	}
+	"$py" - "$suite/ai-template/.claude/settings.json" <<'PY'
+import json
+import re
+import sys
+
+PREFIX = re.compile(r"^Bash\((?P<cmd>.+):\*\)$")
+
+
+def gh_related(cmd):
+    """Tell whether a Claude Bash command is a GitHub command of the PG1 lists.
+
+    Parameters: cmd, the command text inside Bash(...:*).
+    Returns: True for gh commands and for the gh-settings, configurar-github and publicar routes.
+    Errors: none.
+    """
+    return (cmd.startswith("gh ") or "gh-settings" in cmd or "configurar-github" in cmd
+            or cmd.startswith("git publicar --completar") or cmd.startswith("git publicar --main"))
+
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    perms = json.load(handle).get("permissions", {})
+for verdict in ("allow", "deny"):
+    for entry in perms.get(verdict, []):
+        match = PREFIX.match(entry)
+        if match and gh_related(match.group("cmd")):
+            print(verdict, match.group("cmd"))
+PY
 }
 
 agents="$repo/.claude/agents"
 oc="$repo/.opencode/agents"
 if [ -d "$agents" ] && [ -f "$repo/opencode.json" ]; then
 	mkdir -p "$oc"
+	OC_GH_RULES="$(oc_gh_rules)" || exit 1
 	n=0
 	for f in "$agents"/*.md; do
 		[ -f "$f" ] || continue
