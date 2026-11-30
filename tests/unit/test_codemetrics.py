@@ -121,6 +121,36 @@ class DocTests(MetricsCase):
         names = [name for _, name in cm.sh_missing("f.sh")]
         self.assertEqual(names, ["c", "d", "e"])
 
+    def test_awk_and_heredoc_bodies_are_not_shell(self):
+        """Lines inside an awk program or a heredoc are not function definitions."""
+        self.put(
+            "g.sh",
+            "#!/bin/bash\n"
+            "awk 'function emit(i) {\n  print i\n}\nEND {\n  emit()\n}' /dev/null\n"
+            "cat <<EOF\n"
+            "x() {\n  :\n}\n"
+            "EOF\n"
+            "cat <<-'TXT'\n"
+            "\ty() {\n\t:\n\t}\n"
+            "\tTXT\n"
+            "real() {\n  :\n}\n",
+        )
+        self.assertEqual([n for _, n in cm.sh_missing("g.sh")], ["real"])
+
+    def test_definition_forms(self):
+        """A bare name() counts only when a brace starts the next line; a stray call does not."""
+        self.put(
+            "h.sh",
+            "#!/bin/bash\nbare()\n{\n  :\n}\nstray()\necho hi\nfunction kw\n{\n  :\n}\n",
+        )
+        self.assertEqual([n for _, n in cm.sh_missing("h.sh")], ["bare", "kw"])
+
+    def test_real_publish_script_has_no_awk_false_positive(self):
+        """The awk END block calling emit() in scripts/rama/publish.sh is not reported."""
+        self.addCleanup(setattr, cm, "ROOT", cm.ROOT)
+        cm.ROOT = ROOT
+        self.assertEqual(cm.sh_missing("scripts/rama/publish.sh"), [])
+
     def test_python_rule(self):
         """Only functions with a docstring are documented; a comment is not enough."""
         self.put(
