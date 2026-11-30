@@ -3,13 +3,45 @@
 # Sourced by git-rama.sh after its option parsing; defines functions and constants only.
 # why: set -euo pipefail and the variables shared between modules come from git-rama.sh
 # shellcheck disable=SC2034,SC2119,SC2120,SC2164
+# why: delivery (push or pull request) is resolved by the forge layer; the pr routes are modules
+# shellcheck disable=SC1091
+. "$DIR/forge/delivery.sh"
+for _pub_mod in publish-pr publish-complete publish-main; do
+	# shellcheck disable=SC1090
+	. "$DIR/rama/$_pub_mod.sh"
+done
+unset _pub_mod
 
 # --- git publicar with branches.flow = squash ----------------------------------------------------
 # State of one run, set by publish_local_release: PUB_TIP the '<v>/RELEASE' tip being published.
 # PUB_AGAIN: the command that resumes after a stopped rebase (git subir sets it; empty means
 # git publicar --version <v>). PUB_TOKEN: the placeholder of a release-owned line while
 # publish_solve_file merges a release file; PUB_POMS: the "|a|b|" artifactIds of the RELEASE side.
-PUB_TIP="" PUB_AGAIN="" PUB_TOKEN='@@qs:release-owned@@' PUB_POMS="|"
+PUB_MODE=push PUB_TIP="" PUB_AGAIN="" PUB_TOKEN='@@qs:release-owned@@' PUB_POMS="|"
+
+# publish_delivery <branch>: resolve how a release lands on <branch> (branches.delivery through
+# qs_delivery_resolve) and print the line of an `auto` decision that fell back to a direct push,
+# once per run. Sets PUB_MODE to push or pr.
+# Arguments: $1 the target branch (develop, or main for --main). Returns: 0; exits through die
+# when the delivery is refused (the fix is named, nothing changed).
+publish_delivery() {
+	local out
+	out="$(qs_delivery_resolve "$1")" || die "the delivery of $1 could not be resolved (see above); nothing was changed"
+	PUB_MODE="$(sed -n 1p <<<"$out")"
+	case "$(sed -n 2p <<<"$out")" in
+	"[publicar] delivery auto:"*) sed -n 2p <<<"$out" ;;
+	"delivery auto:"*) echo "[publicar] $(sed -n 2p <<<"$out")" ;;
+	esac
+	return 0
+}
+
+# publish_push_hint <log>: when a refused push (output of git push in <log>) says the remote
+# requires a pull request (GitHub GH013, protected branch), print the hint to use delivery pr.
+# Arguments: $1 the file with the push output. Returns: 0.
+publish_push_hint() {
+	grep -qiE 'GH013|protected branch|requires a pull request' "$1" 2>/dev/null || return 0
+	echo "[rama] the remote requires a pull request: set branches.delivery to pr (needs gh auth login)" >&2
+}
 
 # publish_is_release_file <path>: whether <path> is one of the files the release commits write:
 # QS_BR_CHANGELOG, the version file, a pom.xml, package.json, the README or CITATION.cff.
@@ -377,15 +409,21 @@ publish_tag() {
 # Arguments: none. Returns: 0 when pushed (or nothing to push), 1 when the push was rejected
 # (origin unchanged).
 publish_push() {
-	local refs lease=() o
+	local refs lease=() o log
 	[ "$REL_PUSH" = 1 ] && has_origin || return 0
+	log="$(git rev-parse --absolute-git-dir)/quality-suite/publish-push.log"
+	mkdir -p "$(dirname "$log")"
 	refs=("refs/heads/$QS_BR_MAINLINE:refs/heads/$QS_BR_MAINLINE" "refs/tags/$REL_TAG:refs/tags/$REL_TAG")
 	o="$(git rev-parse -q --verify "refs/remotes/origin/$REL_RELEASE" || true)"
 	if [ -n "$o" ]; then
 		refs+=(":refs/heads/$REL_RELEASE")
 		lease=("--force-with-lease=refs/heads/$REL_RELEASE:$o")
 	fi
-	git push -q --atomic origin ${lease[@]+"${lease[@]}"} "${refs[@]}" || return 1
+	git push -q --atomic origin ${lease[@]+"${lease[@]}"} "${refs[@]}" >"$log" 2>&1 || {
+		cat "$log" >&2
+		publish_push_hint "$log"
+		return 1
+	}
 	say "pushed $QS_BR_MAINLINE and $REL_TAG$([ -n "$o" ] && echo "; $REL_RELEASE deleted on origin") (one atomic push)"
 }
 
@@ -538,6 +576,11 @@ cmd_publicar() { # step 2: RELEASE merged into develop, tagged, pushed, deleted
 		publish_reset
 		return 0
 	fi
+	publish_delivery "$QS_BR_MAINLINE"
+	if [ "$PUB_MODE" = pr ]; then
+		qs_publish_pr_open
+		return
+	fi
 	if [ "${QS_BR_FLOW:-merge}" = squash ]; then
 		publish_squash
 		return
@@ -604,7 +647,12 @@ cmd_publicar() { # step 2: RELEASE merged into develop, tagged, pushed, deleted
 		say "tag $REL_TAG created on $REL_RELEASE"
 	fi
 	if [ "$REL_PUSH" = 1 ] && has_origin; then
-		git push -q origin "$QS_BR_MAINLINE" "refs/tags/$REL_TAG" ||
+		git push -q origin "$QS_BR_MAINLINE" "refs/tags/$REL_TAG" 2>"$notes.push" ||
+			{
+				cat "$notes.push" >&2
+				publish_push_hint "$notes.push"
+				false
+			} ||
 			die "push failed: $QS_BR_MAINLINE and $REL_TAG are ready locally and $REL_RELEASE is kept. Fix the push and run git publicar again (it resumes)"
 		pushed=1
 		say "pushed $QS_BR_MAINLINE and $REL_TAG"

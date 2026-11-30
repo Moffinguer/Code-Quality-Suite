@@ -157,7 +157,7 @@ landed_one 9.6.0 "$four" && [ "$(git show develop:shared.txt)" = "$(printf 'from
 released_version 9.7.0 f f.txt 'from f' "feat(f): add module f" "2020-06-01T10:00:00"
 five="$(git rev-parse develop)"
 # shellcheck disable=SC2016
-printf '#!/bin/sh\nwhile read o n r; do [ "$r" = refs/heads/develop ] && exit 1; done; exit 0\n' \
+printf '#!/bin/sh\nwhile read o n r; do [ "$r" = refs/heads/develop ] && { echo "GH013: Repository rule violations found: protected branch" >&2; exit 1; }; done; exit 0\n' \
 	>"$CASE_REPO.git/hooks/pre-receive"
 chmod +x "$CASE_REPO.git/hooks/pre-receive"
 remote_before="$(git ls-remote origin)"
@@ -167,6 +167,26 @@ grep -q 'push failed' <<<"$out" && [ "$(git ls-remote origin)" = "$remote_before
 	[ "$(git rev-parse "9.7.0^{commit}")" = "$(git rev-parse develop)" ] &&
 	ok "a rejected push changes nothing on origin; develop, the tag and RELEASE stay ready locally" ||
 	fail "push failure: $out"
+# PW6: a push the server refuses for a pull request rule says so; PW2: the auto decision once
+grep -q 'the remote requires a pull request: set branches.delivery to pr' <<<"$out" &&
+	[ "$(grep -c 'delivery auto:' <<<"$out")" = 1 ] &&
+	ok "PW6/PW2: a GH013 refusal prints the delivery pr hint; the auto line is printed once" ||
+	fail "GH013 hint: $out"
+before="$(refs_state)"
+# why: the policy loader overwrites the environment, so delivery pr goes in the rules file
+cp .quality-rules.json "$CASE_REPO.rules.bak"
+python3 - <<'PY'
+import json
+p = ".quality-rules.json"
+d = json.load(open(p))
+d.setdefault("branches", {})["delivery"] = "pr"
+json.dump(d, open(p, "w"), indent=2)
+PY
+out="$(git publicar --version 9.7.0 --yes 2>&1)" && fail "delivery pr published without a provider"
+cp "$CASE_REPO.rules.bak" .quality-rules.json
+grep -q 'branches.delivery is pr but' <<<"$out" && [ "$(refs_state)" = "$before" ] &&
+	ok "PW2: delivery pr without a forge provider is refused before anything changes" ||
+	fail "delivery pr refusal: $out"
 rm -f "$CASE_REPO.git/hooks/pre-receive"
 out="$(git publicar --version 9.7.0 --yes 2>&1)" || fail "resume after the push: $out"
 landed_one 9.7.0 "$five" && grep -q 'already on develop' <<<"$out" &&
