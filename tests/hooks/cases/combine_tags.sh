@@ -12,18 +12,22 @@ set -euo pipefail
 # released VERSION OT FILE TEXT: tree VERSION with one OT adding FILE with TEXT; the OT release and
 # the version release. Fails with the step name.
 released() {
-	local v="$1" ot="$2" file="$3"
+	local v="$1" ot="$2" file="$3" c
 	git checkout -q develop
 	git np "$v" >/dev/null && git push -q origin "$v/ORIGINAL" 2>/dev/null || fail "tree $v"
 	git np "$ot" >/dev/null && git nr work >/dev/null || fail "OT $v/$ot"
 	printf '%s\n' "$4" >"$file"
 	git add "$file"
-	# REWRITE=1: the OT also rewrites a line of an older changelog section
-	if [ "${REWRITE:-0}" = 1 ]; then
-		sed -i 's/^- old line$/- old line rewritten/' CHANGELOG.md
-		git add CHANGELOG.md
-	fi
 	git commit -q -m "feat: add $file" || fail "commit $file"
+	# REWRITE=1: the OT also rewrites a line of an older changelog section (made with commit-tree:
+	# the branch rules let only the docs branch write the changelog)
+	if [ "${REWRITE:-0}" = 1 ]; then
+		git show HEAD:CHANGELOG.md | sed 's/^- old line$/- old line rewritten/' >"$T/cl.new"
+		GIT_INDEX_FILE="$T/cl.idx" git read-tree HEAD
+		GIT_INDEX_FILE="$T/cl.idx" git update-index --cacheinfo "100644,$(git hash-object -w "$T/cl.new"),CHANGELOG.md"
+		c="$(git commit-tree "$(GIT_INDEX_FILE="$T/cl.idx" git write-tree)" -p HEAD -m "docs: rewrite an older section")"
+		git reset -q --hard "$c"
+	fi
 	git integra --yes -m "feat($ot): add $file" >/dev/null 2>&1 || fail "integra $v/$ot"
 	git push -q origin "$v/$ot/ORIGINAL" 2>/dev/null || true
 	git release --yes >/dev/null 2>&1 || fail "OT release $v/$ot"
@@ -75,7 +79,7 @@ out="$(git combinar --incluir 9.4.0,9.5.0 --version 9.6.0 --yes 2>&1)" || rc=$?
 
 # --- T3: an absorbed version that rewrote an older changelog section keeps that rewrite --------
 case_sandbox squash
-printf '# Changelog\n\n## 8.0.0\n\n- old line\n' >CHANGELOG.md
+printf '# Changelog\n\n## [8.0.0] - 2026-01-01\n\n- old line\n\n[8.0.0]: https://example.com/8.0.0\n' >CHANGELOG.md
 git add CHANGELOG.md
 git commit -q -m "docs: add changelog" || fail "T3 fixture: changelog"
 git push -q origin develop 2>/dev/null || true
