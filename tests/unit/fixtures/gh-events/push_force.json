@@ -1,0 +1,10 @@
+{
+  "ref": "refs/heads/8.0.0/12345/login",
+  "before": "2222222222222222222222222222222222222222",
+  "after": "3333333333333333333333333333333333333333",
+  "created": false,
+  "deleted": false,
+  "forced": true,
+  "repository": { "full_name": "acme/suite" },
+  "sender": { "login": "dev" }
+}

@@ -1,0 +1,18 @@
+{
+  "action": "opened",
+  "number": 9,
+  "pull_request": {
+    "base": {
+      "ref": "develop",
+      "sha": "1111111111111111111111111111111111111111",
+      "repo": { "full_name": "acme/suite" }
+    },
+    "head": {
+      "ref": "dependabot/pip/pyyaml-6.1",
+      "sha": "2222222222222222222222222222222222222222",
+      "repo": { "full_name": "acme/suite" }
+    }
+  },
+  "repository": { "full_name": "acme/suite" },
+  "sender": { "login": "dependabot[bot]" }
+}

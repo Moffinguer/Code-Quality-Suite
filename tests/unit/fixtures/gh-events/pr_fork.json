@@ -1,0 +1,18 @@
+{
+  "action": "synchronize",
+  "number": 8,
+  "pull_request": {
+    "base": {
+      "ref": "develop",
+      "sha": "1111111111111111111111111111111111111111",
+      "repo": { "full_name": "acme/suite" }
+    },
+    "head": {
+      "ref": "feature",
+      "sha": "2222222222222222222222222222222222222222",
+      "repo": { "full_name": "stranger/suite" }
+    }
+  },
+  "repository": { "full_name": "acme/suite" },
+  "sender": { "login": "stranger" }
+}
