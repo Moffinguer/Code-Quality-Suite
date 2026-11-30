@@ -10,21 +10,27 @@ set -euo pipefail
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
-# mk_ot OT FILE TEXT: on the version ORIGINAL of $V, create the OT ORIGINAL with one squash-integrated
-# commit that writes FILE, push it and run the OT release.
+# mk_ot OT FILE TEXT [plumb]: on the version ORIGINAL of $V, create the OT ORIGINAL with one commit
+# that writes FILE (through integra; with 'plumb', as a commit someone else made, because a final
+# branch may not commit CHANGELOG.md) and run the OT release.
 mk_ot() {
 	local o="$1"
 	git checkout -q "$V/ORIGINAL" && git np "$o" >/dev/null && git push -q origin "$V/$o/ORIGINAL" 2>/dev/null || fail "OT $o"
-	git nr work >/dev/null || fail "nr work in $o"
-	case_commit "$2" "$3" "feat: work of $o"
-	git integra --yes -m "feat($o): change $2" >/dev/null 2>&1 || fail "integra in $o"
+	if [ "${4:-}" = plumb ]; then
+		plumb_commit both "$V/$o/ORIGINAL" "$2" "$3" "docs: $2 of $o" >/dev/null
+		git checkout -q "$V/$o/ORIGINAL"
+	else
+		git nr work >/dev/null || fail "nr work in $o"
+		case_commit "$2" "$3" "feat: work of $o"
+		git integra --yes -m "feat($o): change $2" >/dev/null 2>&1 || fail "integra in $o"
+	fi
 	out="$(git release --yes 2>&1)" || fail "OT release $o: $out"
 }
 
 V=9.9.0
 case_sandbox squash
 git np "$V" >/dev/null && git push -q origin "$V/ORIGINAL" 2>/dev/null || fail "tree $V"
-mk_ot c CHANGELOG.md 'older note carried by OT c'
+mk_ot c CHANGELOG.md $'# Changelog\n\nolder note carried by OT c' plumb
 mk_ot d d.py 'D = 1'
 git checkout -q develop
 out="$(git release --version "$V" --yes 2>&1)" || fail "version release failed: $out"
@@ -39,6 +45,8 @@ git np "$V" >/dev/null && git push -q origin "$V/ORIGINAL" 2>/dev/null || fail "
 mk_ot e e.py 'E = 1'
 git checkout -q "$V/ORIGINAL"
 git branch -q -f "$V/e/RELEASE" "$V/ORIGINAL"
+git push -q -f origin "$V/e/RELEASE" 2>/dev/null || true
+git fetch -q origin
 git checkout -q develop
 rc=0
 out="$(git release --version "$V" --yes 2>&1)" || rc=$?
