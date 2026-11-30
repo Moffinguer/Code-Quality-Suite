@@ -45,6 +45,7 @@ qs_publish_pr_complete() {
 	fi
 	has_origin || die "git publicar --completar needs the remote origin"
 	n="$(git config "qs.publish.$REL_VERSION.pr" 2>/dev/null || true)"
+	n="${n%% *}" # why: step 1 records "<number> <url>"; a bare number is accepted too
 	[ -n "$n" ] || die "no pull request is recorded for $REL_VERSION (qs.publish.$REL_VERSION.pr): run git publicar --version $REL_VERSION first"
 	fetch_origin || die "origin could not be fetched; nothing was changed"
 	qs_pr_ready || rc=$?

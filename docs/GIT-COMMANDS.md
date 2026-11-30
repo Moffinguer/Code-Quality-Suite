@@ -423,7 +423,9 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
 ### git publicar
 
 - **Syntax:** `git publicar [tag] [--version <v>] [--yes] [--no-push]`
-  and `git publicar --reset --version <v> [--yes]`
+  and `git publicar --reset --version <v> [--yes]`; with `branches.delivery = pr`:
+  `git publicar --version <v> --completar [tag]` and `git publicar --main [tag] [--completar]`
+  (any other mix of those flags is refused with the usage)
 - **Does:** `<version>/RELEASE` is rebased onto `develop` (if `develop` moved) and lands on it as
   **one commit** `chore(release): <tag>`, with `Commits:`, `Files:`, `Refs:` and `Squashed:` (and
   `Squashes:` for a combined version). The tag is annotated with its `CHANGELOG.md` entry and moved

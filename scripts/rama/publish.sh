@@ -563,8 +563,72 @@ publish_squash() {
 	return 0
 }
 
+# publish_usage: the forms of git publicar that the pull request routes accept, on stderr.
+# Arguments: none. Returns: 0.
+publish_usage() {
+	cat >&2 <<'USAGE'
+usage: git publicar [<tag>] [--version <v>] [--yes] [--no-push]
+       git publicar --version <v> --completar [<tag>]
+       git publicar --main [<tag>] [--completar]
+       git publicar --reset --version <v>
+USAGE
+}
+
+# publish_refuse <message>: print the usage and die with <message>.
+# Arguments: $1 the reason. Returns: never (exits through die).
+publish_refuse() {
+	publish_usage
+	die "$1"
+}
+
+# publish_route <argument>...: route the pull request flags of git publicar. --main (with an
+# optional tag and --completar) goes to qs_publish_pr_main; --completar with --version goes to
+# qs_publish_pr_complete with REL_* set. Any other combination of them is refused with the usage.
+# Arguments: the arguments of git publicar. Returns: 0 with PUB_ROUTED=1 when routed (the work is
+# done) or PUB_ROUTED=0 when no new flag is present; exits through die on a refused form.
+publish_route() {
+	local a main=0 comp=0 hasver=0 other=0 tag="" rest=()
+	PUB_ROUTED=0
+	for a in "$@"; do
+		case "$a" in
+		--main) main=1 ;;
+		--completar) comp=1 ;;
+		--version | --version=*) hasver=1 ;;
+		--reset | --no-push | -n | --preview | --ot | --ot=* | -o | --output) other=1 ;;
+		esac
+	done
+	[ "$main" = 1 ] || [ "$comp" = 1 ] || return 0
+	PUB_ROUTED=1
+	if [ "$main" = 1 ]; then
+		{ [ "$hasver" = 0 ] && [ "$other" = 0 ]; } || publish_refuse "--main takes only an optional tag and --completar"
+		for a in "$@"; do
+			case "$a" in
+			--main | --yes | -y) ;;
+			--completar) rest+=("$a") ;;
+			-*) publish_refuse "--main: unknown option '$a'" ;;
+			*)
+				[ -z "$tag" ] || publish_refuse "--main takes one tag only"
+				tag="$a"
+				rest+=("$a")
+				;;
+			esac
+		done
+		qs_publish_pr_main ${rest[@]+"${rest[@]}"}
+		return 0
+	fi
+	{ [ "$hasver" = 1 ] && [ "$other" = 0 ]; } || publish_refuse "--completar needs --version <v> (and no --reset, --no-push, --ot)"
+	for a in "$@"; do
+		[ "$a" = --completar ] || rest+=("$a")
+	done
+	release_args "${rest[@]}"
+	REL_RELEASE="$REL_VERSION/$QS_BR_RELEASE_LEAF"
+	qs_publish_pr_complete
+}
+
 cmd_publicar() { # step 2: RELEASE merged into develop, tagged, pushed, deleted
 	local tip base notes msg pushed=0 merged=0 root rels
+	publish_route "$@"
+	[ "$PUB_ROUTED" = 0 ] || return 0
 	# why: with several RELEASE branches, which one reaches develop is said explicitly, one at a time
 	rels="$(release_branches)"
 	if [ "$(grep -c . <<<"$rels")" -gt 1 ] && ! printf ' %s' "$@" | grep -qE ' --version(=| )'; then

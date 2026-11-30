@@ -52,6 +52,8 @@
 #                         '<v>/RELEASE' was deleted by hand is also forgotten by the next git release
 #   git publicar [tag]    step 2: '<version>/RELEASE' merged into develop, tagged (annotated with its
 #                         CHANGELOG.md entry), pushed, and deleted. --version <v>, --yes, --no-push
+#                         delivery pr: --version <v> --completar lands the pull request of step 1;
+#                         --main [<tag>] [--completar] moves main to a tagged develop commit
 #                         branches.flow = squash: '<v>/RELEASE' rebased onto develop (conflicts on
 #                         release-owned lines solved: badge, version, CHANGELOG entries; any other
 #                         conflict stops with the steps, re-run resumes), ONE commit on develop
