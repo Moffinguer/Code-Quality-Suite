@@ -337,6 +337,7 @@ charset to tools that accept it (PMD `--encoding`).
 | `types` | Conventional Commits types | allowed `<type>` values |
 | `subject_max` | `50` | maximum subject length |
 | `conventional` | `true` | `false` skips the Conventional Commits format check |
+| `forbidden_coauthors` | Claude, Anthropic, GPT, OpenAI, Copilot, Gemini, Aider, Codex, `*@anthropic.com`, `*@openai.com` | names or e-mail globs (case-insensitive) refused as co-authors |
 
 A rejected message prints the offending lines and an ASCII suggestion
 (`feat: anadir validacion` for `feat: añadir validación`).

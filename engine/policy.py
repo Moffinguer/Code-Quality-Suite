@@ -178,6 +178,9 @@ SPECIAL_DEFAULTS = {
 MODES = ("block", "warn", "off")  # enforcement of encoding.mojibake, commit.files, branches.enforce
 FLOWS = ("squash", "merge")  # values of branches.flow
 DELIVERIES = ("auto", "pr", "push")  # values of branches.delivery
+# a plain git branch name: no spaces, no leading '-' or '/', no '..', '//', '@{',
+# no trailing '/' or '.lock'
+MAIN_NAME_RX = re.compile(r"^(?![-/])(?!.*(\.\.|//|@\{|\.lock$|/$))[^\s~^:?*\[\\]+$")
 LEAF_MERGES = ("merge", "squash")  # values of branches.leaf_merge
 DATA_CLASSES = ("public", "internal", "regulated")  # values of the top-level data_class key
 # why: typed Any, the entries are sections (dict) and one top-level scalar (data_class)
@@ -211,11 +214,25 @@ DEFAULTS: dict[str, Any] = {
         "subject_max": 50,
         "conventional": True,
         "files": "block",  # block | warn | off: the 'Files:' block in every commit message
+        # names or e-mail globs (case-insensitive) refused as Co-Authored-By
+        "forbidden_coauthors": [
+            "Claude",
+            "Anthropic",
+            "GPT",
+            "OpenAI",
+            "Copilot",
+            "Gemini",
+            "Aider",
+            "Codex",
+            "*@anthropic.com",
+            "*@openai.com",
+        ],
     },
     "branches": {
         "enforce": "block",  # block | warn | off
         "parent_leaf": "ORIGINAL",
         "mainline": "develop",
+        "main": "main",  # production branch that git publicar --main and the main flow check move
         "protected": ["main", "master", "develop"],
         # level 1: the version, Semantic Versioning without build metadata (https://semver.org);
         # level 2: the OT (OT_RX)
@@ -712,6 +729,9 @@ def _validate_commit(com):
         errors.append("commit.types: must be a list of lowercase words")
     if not isinstance(com.get("subject_max"), int) or com["subject_max"] < 10:
         errors.append("commit.subject_max: must be an integer >= 10")
+    fc = com.get("forbidden_coauthors")
+    if not (isinstance(fc, list) and all(isinstance(x, str) and x.strip() for x in fc)):
+        errors.append("commit.forbidden_coauthors: must be a list of non-empty strings")
     return errors
 
 
@@ -775,6 +795,9 @@ def _validate_branch_paths(br):
             errors.append(f"branches.{key}: a path inside the repository ('' = off)")
     if not isinstance(br.get("publish_on_create"), bool):
         errors.append("branches.publish_on_create: must be true or false")
+    main = br.get("main")
+    if not isinstance(main, str) or not MAIN_NAME_RX.match(main):
+        errors.append("branches.main: a valid branch name (the production branch)")
     if br.get("delivery") not in DELIVERIES:
         errors.append("branches.delivery: must be auto, pr or push")
     return errors
@@ -827,9 +850,12 @@ def shell_env(data):
         "QS_COMMIT_SUBJECT_MAX": com["subject_max"],
         "QS_COMMIT_CONVENTIONAL": "1" if com.get("conventional", True) else "0",
         "QS_COMMIT_FILES": com["files"],
+        # globs joined by '|' (a name or e-mail glob never holds '|')
+        "QS_COMMIT_FORBIDDEN_COAUTHORS": "|".join(com["forbidden_coauthors"]),
         "QS_BR_ENFORCE": br["enforce"],
         "QS_BR_LEAF": br["parent_leaf"],
         "QS_BR_MAINLINE": br["mainline"],
+        "QS_BR_MAIN": br["main"],
         "QS_BR_PROTECTED": " ".join(br["protected"]),
         "QS_BR_SEGMENT": br["segment"],
         "QS_BR_LEAF_MERGE": br["leaf_merge"],

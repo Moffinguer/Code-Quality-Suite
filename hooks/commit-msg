@@ -86,6 +86,14 @@ utf-8)
 	;;
 esac
 
+# G4: no AI model credited as co-author, no "Generated with" line (AGENTS.md rule 10)
+CO_LIB="${QUALITY_SUITE_DIR:-}/scripts/flow-check/messages-coauthor.sh"
+if [ -f "$CO_LIB" ]; then
+	# shellcheck source=/dev/null
+	. "$CO_LIB"
+	fc_coauthor_check "$msg" || exit 1
+fi
+
 # Exempt merges, fixup/squash and automatic reverts from Conventional Commits (not from the charset).
 case "$subject" in "Merge "* | "fixup! "* | "squash! "* | "amend! "* | "Revert "*) exit 0 ;; esac
 if [ -n "$SP_KIND" ]; then

@@ -13,8 +13,10 @@ set -euo pipefail
 V=9.7.0 OT="$V/500"
 case_sandbox squash
 export QS_PUBLISH=0
-printf '# Known bugs\n\n| Date | Where | Symptom | Status |\n| --- | --- | --- | --- |\n' >KNOWN_BUGS.md
-git add KNOWN_BUGS.md && git commit -q -m "docs: known bugs" && git push -q origin develop || fail "seed develop"
+# why: plumbing, no hook: G1 refuses plain commits pushed to develop under flow squash; the seed
+# stands for history that develop already had
+plumb_commit both develop KNOWN_BUGS.md "$(printf '# Known bugs\n\n| Date | Where | Symptom | Status |\n| --- | --- | --- | --- |')" \
+	"docs: known bugs" >/dev/null || fail "seed develop"
 git np "$V" >/dev/null && git np 500 >/dev/null || fail "tree $OT"
 git nr a >/dev/null && case_commit a.py 'A = 1' "feat: add a" && git push -q origin "$OT/a" || fail "final a"
 git checkout -q "$OT/ORIGINAL" && git nr b >/dev/null && case_commit b.py 'B = 1' "feat: add b" &&

@@ -13267,6 +13267,26 @@
      "type": "boolean",
      "default": true
     },
+    "forbidden_coauthors": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "default": [
+      "Claude",
+      "Anthropic",
+      "GPT",
+      "OpenAI",
+      "Copilot",
+      "Gemini",
+      "Aider",
+      "Codex",
+      "*@anthropic.com",
+      "*@openai.com"
+     ],
+     "description": "co-author names or e-mail globs refused (case-insensitive)"
+    },
     "files": {
      "enum": [
       "block",
@@ -13298,6 +13318,11 @@
     "mainline": {
      "type": "string",
      "default": "develop"
+    },
+    "main": {
+     "type": "string",
+     "default": "main",
+     "description": "production branch that git publicar --main moves"
     },
     "protected": {
      "type": "array",

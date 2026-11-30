@@ -74,7 +74,8 @@ CHANGELOG_TEXT=$'# Changelog
 printf '# sandbox\n\nIntro line.\n\n<!-- qs:version -->[![version 1.0.0](v1)](CHANGELOG.md)<!-- /qs:version -->\n' >README.md
 git add README.md
 git commit -q -m "chore: add a version badge" || fail "badge commit on develop"
-git push -q origin develop
+# why: seed history of develop; G1 judges only squash-flow develop pushes
+case_push_merge_flow origin develop || fail "push badge"
 
 # --- HR1 paths
 on 6.0.0/ot1/TESTS

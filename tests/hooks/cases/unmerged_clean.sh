@@ -42,7 +42,8 @@ squash_local() {
 # squash BRANCH: squash_local, then publish develop (the command judges against origin/develop).
 squash() {
 	squash_local "$1"
-	git push -q origin develop || fail "push develop after squash of $1"
+	# why: the squash on develop stands for a historical shape; G1 judges only squash-flow pushes
+	case_push_merge_flow origin develop || fail "push develop after squash of $1"
 }
 
 # run_unmerged ARGS...: run git limpiar-unmerged, keeping its output in $OUT and status in $RC.
@@ -108,12 +109,13 @@ grep -q '^pending: unmerged/readme2$' <<<"$OUT" && grep -A1 '^pending: unmerged/
 grep -A1 '^pending: unmerged/p$' <<<"$OUT" | grep -q 'p.txt' && ok "U6 pending lists its file" || fail "U6 pending: $OUT"
 
 # --- U6 conflict and no merge base
+# why: plain develop commits stand for history; G1 judges only squash-flow pushes, so they go through case_push_merge_flow
 case_sandbox ""
 printf 'one\n' >f.txt
-git add f.txt && git commit -q -m "chore: f" && git push -q origin develop
+git add f.txt && git commit -q -m "chore: f" && case_push_merge_flow origin develop
 mkbranch unmerged/conf f.txt branch-version
 printf 'two\n' >f.txt
-git add f.txt && git commit -q -m "chore: f2" && git push -q origin develop
+git add f.txt && git commit -q -m "chore: f2" && case_push_merge_flow origin develop
 git checkout -q --orphan unmerged/orphan
 git rm -rfq . 2>/dev/null
 printf 'o\n' >o.txt
@@ -256,7 +258,7 @@ cat >package.json <<'JSON'
   }
 }
 JSON
-git add pom.xml package.json && git commit -q -m "chore: manifests" && git push -q origin develop
+git add pom.xml package.json && git commit -q -m "chore: manifests" && case_push_merge_flow origin develop
 git checkout -q -b unmerged/dep develop
 sed -i 's|<version>1.0</version>|<version>2.0</version>|' pom.xml
 git commit -q -am "chore: bump lib" && git push -q origin unmerged/dep

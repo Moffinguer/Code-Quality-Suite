@@ -203,6 +203,42 @@ if qs_hook_flow_lib; then
 		echo "[quality-suite] pre-push: push aborted (branch model)." >&2
 		exit 1
 	}
+	# --- flow checks stage: every scripts/flow-check/<check>.sh may define fc_<check>_local REF OLD NEW;
+	# a finding it reports refuses the push (block mode). No check files: nothing to do.
+	fc_dir="${QUALITY_SUITE_DIR:-}/scripts/flow-check"
+	if [ "$QS_BR_ENFORCE" != off ] && [ -f "${QUALITY_SUITE_DIR:-}/scripts/flow-check-lib.sh" ] && compgen -G "$fc_dir/*.sh" >/dev/null; then
+		# shellcheck source=/dev/null
+		. "${QUALITY_SUITE_DIR}/scripts/flow-check-lib.sh"
+		# FC_PUSH_DELETED: the remote refs this push deletes, one per line (a check may tell "also deleted here")
+		FC_PUSH_DELETED="$(for ref in ${REFS[@]+"${REFS[@]}"}; do
+			read -r _ ls rr _ <<<"$ref"
+			if [ "$ls" = "$Z40" ]; then printf '%s\n' "$rr"; fi
+		done)"
+		export FC_PUSH_DELETED
+		fc_names=()
+		for f in "$fc_dir"/*.sh; do
+			# shellcheck source=/dev/null
+			. "$f"
+			fc_names+=("$(basename "$f" .sh)")
+		done
+		for ref in ${REFS[@]+"${REFS[@]}"}; do
+			read -r local_ref local_sha remote_ref remote_sha <<<"$ref"
+			fc_ref="$remote_ref" # why: the full pushed ref (refs/heads/x, refs/tags/x) is what a check judges
+			for c in "${fc_names[@]}"; do
+				fn="fc_${c//-/_}_local"
+				declare -F "$fn" >/dev/null || continue
+				"$fn" "$fc_ref" "$remote_sha" "$local_sha" >&2 || true
+			done
+		done
+		if ! fc_status; then
+			echo "[quality-suite] pre-push: ${FC_FINDINGS} flow check finding(s)." >&2
+			if [ "$QS_BR_ENFORCE" = block ]; then
+				echo "[quality-suite] pre-push: push aborted (flow checks)." >&2
+				exit 1
+			fi
+		fi
+	fi
+	# --- end flow checks stage ---
 fi
 for ref in ${REFS[@]+"${REFS[@]}"}; do
 	read -r local_ref local_sha remote_ref remote_sha <<<"$ref"

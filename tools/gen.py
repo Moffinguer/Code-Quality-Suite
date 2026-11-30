@@ -373,6 +373,12 @@ def policy_schema():
                     "default": d["commit"]["subject_max"],
                 },
                 "conventional": {"type": "boolean", "default": d["commit"]["conventional"]},
+                "forbidden_coauthors": {
+                    "type": "array",
+                    "items": {"type": "string", "minLength": 1},
+                    "default": d["commit"]["forbidden_coauthors"],
+                    "description": "co-author names or e-mail globs refused (case-insensitive)",
+                },
                 "files": {
                     "enum": list(policy.MODES),
                     "default": d["commit"]["files"],
@@ -391,6 +397,11 @@ def policy_schema():
                     "description": "last segment of a branch that has children",
                 },
                 "mainline": {"type": "string", "default": d["branches"]["mainline"]},
+                "main": {
+                    "type": "string",
+                    "default": d["branches"]["main"],
+                    "description": "production branch that git publicar --main moves",
+                },
                 "protected": {
                     "type": "array",
                     "items": {"type": "string"},

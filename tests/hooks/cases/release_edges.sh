@@ -39,7 +39,8 @@ base_tree() {
 	printf 'l1\nl2\nl3\nl4\nl5\n' >f.txt
 	git add f.txt
 	git commit -q -m "chore: add f.txt" || fail "base f.txt"
-	git push -q origin develop 2>/dev/null || fail "push base"
+	# why: seed history of develop; G1 judges only squash-flow develop pushes
+	case_push_merge_flow origin develop 2>/dev/null || fail "push base"
 	git np "$1" >/dev/null && git push -q origin "$1/ORIGINAL" 2>/dev/null || fail "tree $1"
 }
 

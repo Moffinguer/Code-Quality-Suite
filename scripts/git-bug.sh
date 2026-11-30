@@ -139,7 +139,7 @@ kb_pr_deliver() {
 # Copy the commit onto one branch, update it and push it.
 # Arguments: $1 commit, $2 branch, $3 "plan" to only describe. Returns: 0; prints the report line.
 kb_one() {
-	local c="$1" b="$2" plan="$3" base new loc="" rem="" why mode="push" dres
+	local c="$1" b="$2" plan="$3" base new loc="" rem="" why skip mode="push" dres
 	loc="$(git rev-parse -q --verify "refs/heads/$b" || true)"
 	rem="$(git rev-parse -q --verify "refs/remotes/origin/$b" || true)"
 	base="$(best_ref "$b" || true)"
@@ -186,7 +186,10 @@ kb_one() {
 	fi
 	if [ -n "$loc" ]; then git update-ref -m "bug-conocido: $c" "refs/heads/$b" "$new" "$loc"; fi
 	if [ -n "$rem" ] || git remote get-url origin >/dev/null 2>&1; then
-		if ! why="$(git push -q origin "$new:refs/heads/$b" 2>&1)"; then
+		# why: a final gets the row after its parent did, so it is behind it until git subir (hint below)
+		skip=0
+		if [ "$b" != "$QS_BR_MAINLINE" ] && ! is_parent_branch "$b"; then skip=1; fi
+		if ! why="$(QUALITY_SKIP_PARENT_CHECK="$skip" git push -q origin "$new:refs/heads/$b" 2>&1)"; then
 			kb_say "$b: push refused (not forced): $(printf '%s' "$why" | tail -n1)"
 			return 0
 		fi

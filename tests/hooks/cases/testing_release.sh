@@ -17,7 +17,8 @@ printf '# Demo\n\nText.\n' >README.md
 printf '<project>\n  <groupId>g</groupId>\n  <artifactId>a</artifactId>\n  <version>6.22.6</version>\n</project>\n' >pom.xml
 git add README.md pom.xml
 git commit -q -m "build: maven project" || fail "pom on develop"
-git push -q origin develop 2>/dev/null || fail "push develop"
+# why: seed history of develop; G1 judges only squash-flow develop pushes
+case_push_merge_flow origin develop 2>/dev/null || fail "push develop"
 printf '%s\n  300200\n    RF1\n      a\n  300201\n    RF1\n      b\n' "$V" | git es --push >/dev/null 2>&1 || fail "release tree"
 
 # real sandboxes, built by 'git testing crear' from one source each
