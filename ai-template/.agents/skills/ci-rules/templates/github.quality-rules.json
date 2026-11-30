@@ -2,6 +2,7 @@
   "branches": {
     "flow": "squash",
     "model": 6,
-    "allow": ["^dependabot/"]
+    "allow": ["^dependabot/"],
+    "delivery": "pr"
   }
 }
