@@ -10,6 +10,9 @@
 #          branch is checked out and no hook runs. Each branch is updated locally (when it is not
 #          checked out in a work tree) and pushed with a plain fast-forward push; a refused push is
 #          reported, never forced.
+#          The develop copy follows branches.delivery: under pr (or auto with a provider that
+#          requires it) it is pushed to '<version>/bug/<slug>' and a pull request to develop is
+#          opened; without a provider or login under pr, develop is refused and the rest is done.
 #       3. Prints a report per branch (ok / conflict / skipped) and the 'git subir' that each final
 #          branch still needs so that the pre-push check "behind its parent" passes.
 #       -n shows the plan and changes nothing. Only after this, make the fix commits; the fix
@@ -18,6 +21,10 @@
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/git-flow-lib.sh
 . "$DIR/git-flow-lib.sh"
+# shellcheck source=scripts/forge/delivery.sh
+. "$DIR/forge/delivery.sh"
+# shellcheck source=scripts/forge/pr.sh
+. "$DIR/forge/pr.sh"
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then set -euo pipefail; fi
 
 KB_FILE=KNOWN_BUGS.md
@@ -97,10 +104,42 @@ kb_add_row() {
 	printf '%s\n' "$row" >>"$KB_FILE"
 }
 
+# Build the short-lived branch name that carries the develop row through a pull request.
+# Arguments: $1 commit, $2 text (the "where"). Returns: 0; prints a name valid for the branch model
+# (<version>/bug/<slug>-<sha>, the version from develop's VERSION or the current branch).
+kb_pr_branch() {
+	local ver slug name
+	ver="$(git show "$(best_ref "$QS_BR_MAINLINE" || echo HEAD):VERSION" 2>/dev/null | head -n1 | tr -d '[:space:]' || true)"
+	[ -n "$ver" ] || ver="$(current_branch | cut -d/ -f1)"
+	slug="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | sed 's/--*/-/g; s/^-//; s/-$//' | cut -c1-30 | sed 's/-$//')"
+	name="$ver/bug/${slug:+$slug-}${1:0:7}"
+	valid_branch_name "$name" >/dev/null 2>&1 || name="$ver/bug/known-${1:0:7}"
+	printf '%s' "$name"
+}
+
+# Deliver the develop copy through a pull request: push it to a short-lived branch and open the PR.
+# Arguments: $1 original commit, $2 new commit (based on develop). Returns: 0; prints the report line.
+kb_pr_deliver() {
+	local c="$1" new="$2" pr body out why
+	pr="$(kb_pr_branch "$c" "$(git log -n1 --format=%s "$c" | sed 's/^docs(bugs): //')")"
+	if ! why="$(git push -q origin "$new:refs/heads/$pr" 2>&1)"; then
+		kb_say "$QS_BR_MAINLINE: push refused (not forced): $(printf '%s' "$why" | tail -n1)"
+		return 0
+	fi
+	body="$(mktemp)"
+	git log -n1 --format=%b "$c" >"$body"
+	if out="$(qs_pr_open "$pr" "$QS_BR_MAINLINE" "$(git log -n1 --format=%s "$c")" "$body" 2>&1)"; then
+		kb_say "$QS_BR_MAINLINE: pull request opened from $pr: ${out##* }"
+	else
+		kb_say "$QS_BR_MAINLINE: branch $pr pushed but the pull request failed: $(printf '%s' "$out" | tail -n1)"
+	fi
+	rm -f "$body"
+}
+
 # Copy the commit onto one branch, update it and push it.
 # Arguments: $1 commit, $2 branch, $3 "plan" to only describe. Returns: 0; prints the report line.
 kb_one() {
-	local c="$1" b="$2" plan="$3" base new loc="" rem="" why
+	local c="$1" b="$2" plan="$3" base new loc="" rem="" why mode="push" dres
 	loc="$(git rev-parse -q --verify "refs/heads/$b" || true)"
 	rem="$(git rev-parse -q --verify "refs/remotes/origin/$b" || true)"
 	base="$(best_ref "$b" || true)"
@@ -130,8 +169,19 @@ kb_one() {
 		kb_say "$b: conflict (cherry-pick by hand: git cherry-pick -x $c)"
 		return 0
 	fi
+	if [ "$b" = "$QS_BR_MAINLINE" ]; then
+		if ! dres="$(qs_delivery_resolve "$b" 2>&1)"; then
+			kb_say "$b: refused (delivery pr needs a provider and a login): $(printf '%s' "$dres" | tail -n1)"
+			return 0
+		fi
+		mode="$(printf '%s\n' "$dres" | head -n1)"
+	fi
 	if [ "$plan" = plan ]; then
-		kb_say "$b: would add the row$(kb_subir_hint "$b")"
+		kb_say "$b: would add the row$([ "$mode" = pr ] && printf ' through a pull request')$(kb_subir_hint "$b")"
+		return 0
+	fi
+	if [ "$mode" = pr ]; then
+		kb_pr_deliver "$c" "$new"
 		return 0
 	fi
 	if [ -n "$loc" ]; then git update-ref -m "bug-conocido: $c" "refs/heads/$b" "$new" "$loc"; fi
