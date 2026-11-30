@@ -172,7 +172,10 @@ if qs_hook_flow_lib; then
 	for ref in ${REFS[@]+"${REFS[@]}"}; do
 		[ "$QS_BR_ENFORCE" = off ] && break
 		read -r local_ref local_sha remote_ref remote_sha <<<"$ref"
-		case "$local_ref" in refs/heads/*) b="${local_ref#refs/heads/}" ;; *) continue ;; esac
+		# why: the rules judge the REMOTE branch the push writes, whatever the source is (a sha pushed as
+		# <sha>:refs/heads/x skipped every rule); a sha source is a deliberate plumbing push (git
+		# bug-conocido) and keeps the behind-parent bypass
+		case "$remote_ref" in refs/heads/*) b="${remote_ref#refs/heads/}" ;; *) continue ;; esac
 		[ "$local_sha" = "$Z40" ] && continue
 		if ! why="$(valid_branch_name "$b")"; then
 			br_err "branch '$b' does not follow <version>/<ot>/.../$QS_BR_LEAF: $why"
@@ -191,7 +194,7 @@ if qs_hook_flow_lib; then
 			fi
 		elif is_ot_release_branch "$b"; then
 			: # why: an OT RELEASE is frozen at its OT release; the version release rebases it
-		elif [ "${QUALITY_SKIP_PARENT_CHECK:-0}" != 1 ]; then
+		elif [ "${QUALITY_SKIP_PARENT_CHECK:-0}" != 1 ] && [ "${local_ref#refs/heads/}" != "$local_ref" ]; then
 			p="$(parent_branch "$b")"
 			ptip="$(best_ref "$p" || true)"
 			if [ -n "$ptip" ] && ! git merge-base --is-ancestor "$ptip" "$local_sha"; then
