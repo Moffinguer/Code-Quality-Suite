@@ -146,11 +146,6 @@ combine_paths() {
 		[ -n "$f" ] || continue
 		case "$own$CB_ONLY" in *$'\n'"$f"$'\n'*) ;; *) CB_ONLY="$CB_ONLY$f"$'\n' ;; esac
 	done <<<"$CB_REL"
-	# why: with flow = squash the OT squashes carry changelog edits too, but the combined entry is
-	# rebuilt from the '## <v>' sections (combine_union_notes), so the file is never replayed
-	if [ "${QS_BR_FLOW:-merge}" = squash ] && [ -n "${QS_BR_CHANGELOG:-}" ]; then
-		case "$CB_ONLY" in *$'\n'"$QS_BR_CHANGELOG"$'\n'*) ;; *) CB_ONLY="$CB_ONLY$QS_BR_CHANGELOG"$'\n' ;; esac
-	fi
 	return 0
 }
 
