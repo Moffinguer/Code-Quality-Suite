@@ -407,6 +407,40 @@ version_squash_commit() {
 	git reset -q --hard "$c"
 }
 
+# version_carry_changelog <ot> <onto> <base> <tip>: inside the staged squash of an OT, handle
+# CHANGELOG.md: the OT section '## <v>' is rebuilt later from the OT sections (union), but every
+# other change the OT made to the file (base..tip) is carried: a three-way merge of the file without
+# its version section. On a conflict the file stays as '<v>/RELEASE' has it, with a warning.
+# Arguments: $1 OT, $2 RELEASE tip, $3 OT merge base, $4 OT RELEASE tip. Returns: 0.
+version_carry_changelog() {
+	local o="$1" onto="$2" base="$3" tip="$4" d f r rc=0
+	[ -n "$QS_BR_CHANGELOG" ] || return 0
+	d="$(mktemp -d)"
+	for f in onto base tip; do
+		case "$f" in onto) r="$onto" ;; base) r="$base" ;; *) r="$tip" ;; esac
+		if git cat-file -e "$r:$QS_BR_CHANGELOG" 2>/dev/null; then
+			git show "$r:$QS_BR_CHANGELOG" | tr -d '\r' | awk -v v="$REL_VERSION" '
+				/^## / { skip = (index($0, "## [" v "]") == 1 || index($0, "## " v " ") == 1 || $0 == "## " v) }
+				!skip { print }' >"$d/$f"
+		else : >"$d/$f"; fi
+	done
+	: >"$d/out"
+	if ! cmp -s "$d/base" "$d/tip"; then # else the OT left the rest of the file alone
+		git merge-file -p "$d/onto" "$d/base" "$d/tip" >"$d/out" || rc=$?
+	fi
+	if [ -s "$d/out" ] && [ "$rc" = 0 ]; then
+		cp "$d/out" "$QS_BR_CHANGELOG"
+		git add -- "$QS_BR_CHANGELOG"
+	else
+		[ "$rc" = 0 ] || echo "[rama] WARN: OT $o changed $QS_BR_CHANGELOG outside its section and it conflicts with $REL_RELEASE: those changes are not carried; apply them by hand" >&2
+		if git cat-file -e "$onto:$QS_BR_CHANGELOG" 2>/dev/null; then
+			git checkout -q "$onto" -- "$QS_BR_CHANGELOG"
+		else git rm -q -f --ignore-unmatch -- "$QS_BR_CHANGELOG"; fi
+	fi
+	rm -rf -- "$d"
+	return 0
+}
+
 # version_rebase_ot <ot>: put the work of '<v>/<ot>/RELEASE' on top of '<v>/RELEASE' as ONE squash
 # commit: the tree difference of the OT RELEASE against its base, applied (git merge --squash, on a
 # detached HEAD) onto the '<v>/RELEASE' tip, never its individual commits (the OT history may hold
@@ -453,10 +487,7 @@ version_rebase_ot() {
 	git checkout -q --detach "$onto"
 	msg="$gd/SQUASH_MSG"
 	git merge --squash --ff -q "$tip" >/dev/null || [ -n "$(git diff --name-only --diff-filter=U)" ] || die "the squash of $rel into $REL_RELEASE failed (see above); $REL_AGAIN"
-	# why: the changelog is rebuilt from the OT sections, never merged line by line
-	if git cat-file -e "$onto:$QS_BR_CHANGELOG" 2>/dev/null; then
-		git checkout -q "$onto" -- "$QS_BR_CHANGELOG"
-	else git rm -q -f --ignore-unmatch -- "$QS_BR_CHANGELOG"; fi
+	version_carry_changelog "$o" "$onto" "$base" "$tip"
 	version_squash_message "$o" "$rel" "$base" "$tip" "$msg"
 	if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
 		die "conflict while squashing OT $o into $REL_RELEASE, in: $(git diff --name-only --diff-filter=U | tr '\n' ' '). Solve it: edit the files, git add them, git commit (the message is ready); then run git release --version $REL_VERSION again: it resumes with the next OT. To start this OT again: git reset --hard $REL_RELEASE"
@@ -464,9 +495,8 @@ version_rebase_ot() {
 	if git diff --cached --quiet; then
 		rm -f "$msg"
 		git reset -q --hard "$onto"
-		version_rebase_done "$o"
-		say "OT $o: nothing to bring in ($REL_RELEASE already has it)"
-		return 0
+		git checkout -q "$REL_RELEASE"
+		die "OT $o ($rel) has nothing to bring into $REL_RELEASE: its squash is empty, so its work would be lost. Check the OT (git diff $base $tip); nothing was dropped silently"
 	fi
 	version_squash_commit "$msg" "$onto"
 	rm -f "$msg"
