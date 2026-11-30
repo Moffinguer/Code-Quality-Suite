@@ -18,6 +18,11 @@ released() {
 	git np "$ot" >/dev/null && git nr work >/dev/null || fail "OT $v/$ot"
 	printf '%s\n' "$4" >"$file"
 	git add "$file"
+	# REWRITE=1: the OT also rewrites a line of an older changelog section
+	if [ "${REWRITE:-0}" = 1 ]; then
+		sed -i 's/^- old line$/- old line rewritten/' CHANGELOG.md
+		git add CHANGELOG.md
+	fi
 	git commit -q -m "feat: add $file" || fail "commit $file"
 	git integra --yes -m "feat($ot): add $file" >/dev/null 2>&1 || fail "integra $v/$ot"
 	git push -q origin "$v/$ot/ORIGINAL" 2>/dev/null || true
@@ -67,3 +72,19 @@ out="$(git combinar --incluir 9.4.0,9.5.0 --version 9.6.0 --yes 2>&1)" || rc=$?
 [ "$rc" != 0 ] && grep -q 'another commit on origin' <<<"$out" &&
 	! git rev-parse -q --verify 9.6.0/RELEASE >/dev/null && git rev-parse -q --verify "refs/tags/$t1" >/dev/null &&
 	ok "T2: a tag on another commit on origin stops combinar before any change" || fail "T2: rc=$rc $out"
+
+# --- T3: an absorbed version that rewrote an older changelog section keeps that rewrite --------
+case_sandbox squash
+printf '# Changelog\n\n## 8.0.0\n\n- old line\n' >CHANGELOG.md
+git add CHANGELOG.md
+git commit -q -m "docs: add changelog" || fail "T3 fixture: changelog"
+git push -q origin develop 2>/dev/null || true
+REWRITE=1 released 9.7.0 907 a.txt A
+released 9.8.0 908 b.txt B
+git checkout -q develop
+out="$(git combinar --incluir 9.7.0,9.8.0 --version 9.9.0 --yes 2>&1)" || fail "T3: combinar: $out"
+cl="$(git show 9.9.0/RELEASE:CHANGELOG.md)"
+grep -q -- '- old line rewritten' <<<"$cl" && ! grep -q -- '^- old line$' <<<"$cl" &&
+	[ "$(grep -c '^## 9.9.0' <<<"$cl")" = 1 ] &&
+	ok "T3: the older section an absorbed version rewrote keeps the rewrite; one entry for the combined version" ||
+	fail "T3: changelog: $cl"

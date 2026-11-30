@@ -169,6 +169,28 @@ combine_normalize() {
 	rm -f "$idx"
 }
 
+# combine_strip_section <tree> <version>: the tree with the '## <version>' section of the changelog
+# removed (flow = squash). The squash of an absorbed RELEASE then replays only what its OTs did to
+# the rest of the file (a three-way merge by cherry-pick); the combined '## <v>' entry is rebuilt
+# from the sections by combine_union_notes.
+# Arguments: $1 a tree id; $2 the version of the RELEASE. Output: the tree id (the same when the
+# flow is not squash or the file is absent). Exit status: 0; non-zero when git fails.
+combine_strip_section() {
+	local idx="$CB_GD/combine.idx" blob
+	if [ "${QS_BR_FLOW:-merge}" != squash ] || [ -z "${QS_BR_CHANGELOG:-}" ] || ! git cat-file -e "$1:$QS_BR_CHANGELOG" 2>/dev/null; then
+		printf '%s\n' "$1"
+		return 0
+	fi
+	blob="$(git show "$1:$QS_BR_CHANGELOG" | awk -v v="$2" '
+		/^## / { skip = (index($0, "## [" v "]") == 1 || index($0, "## " v " ") == 1 || $0 == "## " v "\r" || $0 == "## " v) }
+		!skip { print }' | git hash-object -w --stdin)"
+	rm -f "$idx"
+	git_idx "$idx" read-tree "$1"
+	git_idx "$idx" update-index --cacheinfo "100644,$blob,$QS_BR_CHANGELOG"
+	git_idx "$idx" write-tree
+	rm -f "$idx"
+}
+
 # combine_take_mainline <tree> <ours> <merge base> <path>...: the merged tree with each conflicted
 # path solved for develop: a three-way file merge that keeps develop's side of the conflicting
 # hunks (git merge-file --theirs) and the other edits of <ours>; develop's file as it is when a
@@ -703,7 +725,7 @@ cmd_combinar() {
 			btree="$(combine_normalize "$CB_OUT" "$only")"
 			say "$r: copied from an earlier tree at $(git rev-parse --short "$c"); only what it added since is squashed"
 		fi
-		ntree="$(combine_normalize "${up[$r]}" "$only")"
+		ntree="$(combine_strip_section "$(combine_normalize "${up[$r]}" "$only")" "$(branch_version "$r")")"
 		combine_counts "$t" ${done_tips[@]+"${done_tips[@]}"}
 		if [ -n "${orig[$r]}" ]; then
 			sq="Squashes: ${orig[$r]//$'\n'/$'\n'Squashes: }"$'\n'"Squashes: $r $t"
