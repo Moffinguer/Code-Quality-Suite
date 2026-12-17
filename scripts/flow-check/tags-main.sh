@@ -43,7 +43,7 @@ sys.exit(0 if any((p.get("base") or {}).get("ref") == sys.argv[1] for p in prs) 
 
 # fc_tags_main_check REF OLD NEW REMOTE PREFER: judge one push of main (G2).
 # Arguments: $1 full ref, $2 old tip, $3 new tip, $4 remote, $5 "heads" or "remotes": where the
-# develop line is looked up first. Output: findings through fc_finding, notices on stdout.
+# develop line is looked up first (the other copy wins when it is newer and contains it). Output: findings through fc_finding, notices on stdout.
 # Return value: 0.
 fc_tags_main_check() {
 	local ref="$1" old="${2:-}" new="${3:-}" remote="${4:-origin}" prefer="${5:-heads}"
@@ -57,6 +57,15 @@ fc_tags_main_check() {
 		if git rev-parse -q --verify "$c^{commit}" >/dev/null 2>&1; then
 			dev="$c"
 			break
+		fi
+	done
+	# why: a stale copy must not hide a release already on the other one (local develop stays behind
+	# origin after git publicar --completar): when one contains the other, judge with the newer
+	for c in "${cands[@]}"; do
+		[ -n "$dev" ] && [ "$c" != "$dev" ] || continue
+		if git rev-parse -q --verify "$c^{commit}" >/dev/null 2>&1 &&
+			git merge-base --is-ancestor "$dev" "$c" 2>/dev/null; then
+			dev="$c"
 		fi
 	done
 	if [ -z "$dev" ]; then # why: G2 only governs repos that have the mainline branch
