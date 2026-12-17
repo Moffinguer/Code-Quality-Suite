@@ -17,11 +17,7 @@ serve() { printf '%s' "$3" >"$FAKE_GH/resp/${1}_$(printf '%s' "$2" | tr '/?&=:' 
 # o_ref REF: the commit REF points to on origin (empty when absent).
 o_ref() { git ls-remote origin "$1" | cut -f1; }
 
-export FAKE_GH="$T/gh"
-mkdir -p "$FAKE_GH/resp" "$T/bin"
-cp "$SUITE/tests/hooks/fake-gh-forge" "$T/bin/gh"
-chmod +x "$T/bin/gh"
-export PATH="$T/bin:$PATH"
+case_pr_forge_setup wrapper
 
 V=9.6.0
 case_publish_tree "$V"
@@ -40,18 +36,7 @@ d = json.load(open(p))
 d["branches"]["delivery"] = "pr"
 json.dump(d, open(p, "w"), indent=2)
 PY
-# the forge layer sees a GitHub origin while git pushes to the bare folder (see publish_pr_cli.sh)
-real_exec="$(git --exec-path)"
-mkdir -p "$T/exec"
-for f in "$real_exec"/*; do ln -s "$f" "$T/exec/$(basename "$f")"; done
-rm -f "$T/exec/git"
-cat >"$T/exec/git" <<WRAP
-#!/usr/bin/env bash
-if [ "\${FORGE_URL:-}" ] && [ "\$*" = "remote get-url origin" ]; then echo "\$FORGE_URL"; exit 0; fi
-exec "$real_exec/git" "\$@"
-WRAP
-chmod +x "$T/exec/git"
-export GIT_EXEC_PATH="$T/exec"
+# FORGE_URL is the origin the forge layer sees (case_pr_forge_setup wraps git for it)
 export FORGE_URL=git@github.com:o/r.git
 dev0="$(o_ref refs/heads/develop)"
 

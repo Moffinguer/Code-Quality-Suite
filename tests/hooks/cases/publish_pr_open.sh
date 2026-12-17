@@ -20,11 +20,7 @@ state() {
 # serve METHOD PATH JSON: store the fake gh's answer for METHOD PATH.
 serve() { printf '%s' "$3" >"$FAKE_GH/resp/${1}_$(printf '%s' "$2" | tr '/?&=:' '_____')"; }
 
-export FAKE_GH="$T/gh"
-mkdir -p "$FAKE_GH/resp" "$T/bin"
-cp "$SUITE/tests/hooks/fake-gh-forge" "$T/bin/gh"
-chmod +x "$T/bin/gh"
-export PATH="$T/bin:$PATH"
+case_pr_forge_setup wrapper
 
 V=9.5.0
 case_publish_tree "$V"
@@ -43,20 +39,7 @@ d = json.load(open(p))
 d["branches"]["delivery"] = "pr"
 json.dump(d, open(p, "w"), indent=2)
 PY
-# the forge layer sees a GitHub origin while git itself pushes to the bare folder: a git wrapper
-# answers only `git remote get-url origin` with $FORGE_URL (empty: the real answer). It lives in
-# a copy of git's exec path, which git puts first in PATH for the aliases and their scripts.
-real_exec="$(git --exec-path)"
-mkdir -p "$T/exec"
-for f in "$real_exec"/*; do ln -s "$f" "$T/exec/$(basename "$f")"; done
-rm -f "$T/exec/git"
-cat >"$T/exec/git" <<WRAP
-#!/usr/bin/env bash
-if [ "\${FORGE_URL:-}" ] && [ "\$*" = "remote get-url origin" ]; then echo "\$FORGE_URL"; exit 0; fi
-exec "$real_exec/git" "\$@"
-WRAP
-chmod +x "$T/exec/git"
-export GIT_EXEC_PATH="$T/exec"
+# FORGE_URL is the origin the forge layer sees (case_pr_forge_setup wraps git for it)
 export FORGE_URL=git@github.com:o/r.git
 serve GET "repos/o/r/pulls?state=open&head=o:$V/RELEASE&base=develop" '[]'
 serve POST 'repos/o/r/pulls' '{"number": 12, "html_url": "https://github.com/o/r/pull/12"}'

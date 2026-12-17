@@ -55,6 +55,40 @@ PY
 	git push -q origin develop 2>/dev/null || fail "push develop in $CASE_REPO"
 }
 
+# case_pr_forge_setup [wrapper]: the fixture of the pull request cases, private to the calling
+# case: a unique folder under $T holds the fake gh (tests/hooks/fake-gh-forge, put first on PATH,
+# state in FAKE_GH) and, with the word "wrapper", a git exec-path whose git answers
+# `git remote get-url origin` with $FORGE_URL (empty: the real answer; the case sets it), so the
+# forge layer sees a GitHub origin while git pushes to the bare folder. A git identity is exported
+# (GIT_AUTHOR_* and GIT_COMMITTER_*) so that every repo the case creates can commit, whatever
+# the global configuration holds. Exports FAKE_GH, PATH, FORGE_URL and, with the wrapper,
+# GIT_EXEC_PATH. Errors: exits 1 through fail when T is unset or a step does not work.
+case_pr_forge_setup() {
+	local dir real_exec f
+	[ -n "${T:-}" ] || fail "case_pr_forge_setup: T is not set; run the cases through tests/hooks/run.sh"
+	dir="$(mktemp -d "$T/prforge-XXXX")" || fail "cannot create a fixture folder in $T"
+	export FAKE_GH="$dir/gh"
+	mkdir -p "$FAKE_GH/resp" "$dir/bin"
+	cp "$SUITE/tests/hooks/fake-gh-forge" "$dir/bin/gh"
+	chmod +x "$dir/bin/gh"
+	export PATH="$dir/bin:$PATH"
+	export GIT_AUTHOR_NAME=tester GIT_AUTHOR_EMAIL=t@example.com
+	export GIT_COMMITTER_NAME=tester GIT_COMMITTER_EMAIL=t@example.com
+	export FORGE_URL=""
+	[ "${1:-}" = wrapper ] || return 0
+	real_exec="$(git --exec-path)"
+	mkdir -p "$dir/exec"
+	for f in "$real_exec"/*; do ln -s "$f" "$dir/exec/$(basename "$f")"; done
+	rm -f "$dir/exec/git"
+	cat >"$dir/exec/git" <<WRAP
+#!/usr/bin/env bash
+if [ "\${FORGE_URL:-}" ] && [ "\$*" = "remote get-url origin" ]; then echo "\$FORGE_URL"; exit 0; fi
+exec "$real_exec/git" "\$@"
+WRAP
+	chmod +x "$dir/exec/git"
+	export GIT_EXEC_PATH="$dir/exec"
+}
+
 # case_set_flow FLOW: write FLOW (squash or merge) to branches.flow of the sandbox rules file.
 # Errors: exits 1 through fail when the file cannot be edited.
 case_set_flow() {
