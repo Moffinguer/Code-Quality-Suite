@@ -26,6 +26,7 @@ reads. `scripts/ai-init.sh <repo>` creates them from `ai-template/`; existing fi
 | `dev-documents` | reading or writing the four `dev_documents/` files (RF, RNF, CU, CP ids): format, ID rules, who writes what |
 | `norms-review` | review a diff against the norms, the gate and the spec |
 | `lessons-learned` | record what went wrong so the next agent does not repeat it |
+| `cambio-minimo` | edit only what the task needs: no drive-by refactors or renames, note what is out of scope, check the diff before committing |
 | `recipe-template` | copy it to create a recipe of your own (not loaded automatically) |
 | `recipe-technical-doc` | example recipe: technical document of an OT in the team's format |
 
