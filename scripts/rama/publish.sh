@@ -151,6 +151,7 @@ publish_changelog_merge() {
 		END {
 			if (done || ns == 0) exit
 			if (NR && last != "") print ""
+			# flush the held section now: emit() is the helper defined above (prints it once)
 			emit()
 		}' "$1"
 }

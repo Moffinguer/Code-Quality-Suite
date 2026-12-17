@@ -12,7 +12,11 @@ SUITE_DIR="${QUALITY_SUITE_DIR:-}"
 if [ -f "$SUITE_DIR/log-lib.sh" ] && . "$SUITE_DIR/log-lib.sh"; then
 	:
 else
+	# qs_log LEVEL COMP MSG [FILE] [ACTION] [STATUS]: fallback no-op used when log-lib.sh is missing.
+	# Arguments: the log-lib.sh arguments, all ignored. Returns: 0. Errors: none.
 	qs_log() { :; }
+	# qs_result COMP FILE ACTION SUCCESS|ERROR [MSG]: fallback no-op used when log-lib.sh is missing.
+	# Arguments: the log-lib.sh arguments, all ignored. Returns: 0. Errors: none.
 	qs_result() { :; }
 fi
 cd "$REPO" || exit 1
