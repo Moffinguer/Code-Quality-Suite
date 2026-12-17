@@ -109,6 +109,8 @@ developer -> qa -> (findings: the same developer fixes on the same branch) -> qa
 reviewer for docs -> lead integrates. Record every finding in the project's known-bugs log (KNOWN_BUGS.md).
 (`team-flow` opens a `<final>/bugfix` branch for qa findings; follow it where it applies.)
 
+Work blocked by another feature: share a skeleton commit by cherry-pick (skill `base-compartida`).
+
 ## Rebases and conflicts (lead)
 
 - Every worktree's hooks and aliases run the scripts of the main checkout. Never rebase or
