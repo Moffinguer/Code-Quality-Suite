@@ -27,6 +27,8 @@ reads. `scripts/ai-init.sh <repo>` creates them from `ai-template/`; existing fi
 | `norms-review` | review a diff against the norms, the gate and the spec |
 | `lessons-learned` | record what went wrong so the next agent does not repeat it |
 | `cambio-minimo` | edit only what the task needs: no drive-by refactors or renames, note what is out of scope, check the diff before committing |
+| `salida-concisa` | every answer and agent report: short, no narration, the data first, and the fixed pros/cons summary when a change raises doubts or ends |
+| `base-compartida` | when work waits for another branch: build a stable skeleton commit and cherry-pick it into every feature branch that needs it |
 | `recipe-template` | copy it to create a recipe of your own (not loaded automatically) |
 | `recipe-technical-doc` | example recipe: technical document of an OT in the team's format |
 
