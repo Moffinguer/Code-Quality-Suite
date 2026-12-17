@@ -19,9 +19,9 @@ variables:
 
 steps:
   - checkout: self
-    fetchDepth: 0
-    submodules: true
-    persistCredentials: false
+    fetchDepth: "0"
+    submodules: "true"
+    persistCredentials: "false"
 
   - bash: |
       set -euo pipefail
