@@ -124,9 +124,9 @@ is needed).
 
 ## Release PR runbook
 
-Steps for a release when `branches.delivery` is `pr`. Step 1 may be run by the lead or a
-developer once the release is ready. Steps 2 to 4 need the human: `--completar` and `--main` are
-denied to agents.
+Steps for a release when `branches.delivery` is `pr`. Every step is run by the human: `git
+publicar` is human only (GIT-COMMANDS, `Who:`), and `--completar` and `--main` are also denied to
+agents by the permission lists (PG1).
 
 1. Build the release commit and open the PR:
 
