@@ -81,7 +81,7 @@ $end"
 }
 ensure_gitattributes
 
-"$SCRIPT_DIR/install.sh" "$REPO"
+bash "$SCRIPT_DIR/install.sh" "$REPO"
 
 # why: pre-install the tools of the languages already in the repository, so the first commit
 # is fast. Versions not found in the project are asked once (they end up in .quality-rules.json).

@@ -219,7 +219,7 @@ chmod +x .git/hooks/commit-msg
 out="$(git release --yes 2>&1)" && fail "O6: release passed a rejected changelog commit"
 [ -z "$(git status --porcelain)" ] && grep -q 'was restored' <<<"$out" ||
 	fail "O6 changelog commit failure: $out / $(git status --porcelain)"
-"$SUITE/install.sh" "$CASE_REPO" >/dev/null || fail "reinstall hooks"
+bash "$SUITE/install.sh" "$CASE_REPO" >/dev/null || fail "reinstall hooks"
 out="$(git release --yes 2>&1)" || fail "O6: resume after the rejected commit: $out"
 [ "$(git rev-list --count "$V/ORIGINAL..$OT/RELEASE")" = 2 ] &&
 	ok "O6: a rejected changelog commit leaves a clean tree; the rerun completes" || fail "O6 changelog resume: $out"

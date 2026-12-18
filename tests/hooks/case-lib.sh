@@ -37,7 +37,7 @@ case_sandbox() {
 	cd "$CASE_REPO" || fail "cannot enter $CASE_REPO"
 	git config user.email t@example.com
 	git config user.name tester
-	"$SUITE/install.sh" "$CASE_REPO" >/dev/null || fail "install in $CASE_REPO"
+	bash "$SUITE/install.sh" "$CASE_REPO" >/dev/null || fail "install in $CASE_REPO"
 	git remote add origin "$CASE_REPO.git"
 	printf '# sandbox\n' >README.md
 	git add README.md

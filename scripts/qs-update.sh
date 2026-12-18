@@ -146,7 +146,7 @@ qs_unlock
 # 4. repositories and global git setup
 n=0
 while IFS= read -r r; do
-	if QS_SKIP_IMAGE=1 QS_SKIP_RULES_UPGRADE=1 "$QUALITY_SUITE_DIR/install.sh" "$r" >/dev/null 2>&1; then
+	if QS_SKIP_IMAGE=1 QS_SKIP_RULES_UPGRADE=1 bash "$QUALITY_SUITE_DIR/install.sh" "$r" >/dev/null 2>&1; then
 		n=$((n + 1))
 		rules_upgrade "$r"
 		# why: the AI files carry the suite path and the manual of this version; they are not in git
