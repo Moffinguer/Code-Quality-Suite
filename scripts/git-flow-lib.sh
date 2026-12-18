@@ -668,14 +668,18 @@ squash_commit() {
 
 # children_pending <original> [<deleted>...]: print, space separated, the direct children of
 # <original> that are not integrated into it (branch_integrated) and are not in the list of
-# branches that the caller deletes in this very run (git arbol --limpiar).
+# branches that the caller deletes in this very run (git arbol --limpiar). Children of a special
+# type that is never integrated (integrates never or apply) are not pending.
 # Arguments: $1 the '<F>/ORIGINAL' branch, then the branches being deleted. Returns: 0; prints
 # nothing when every child is in.
 children_pending() {
-	local p="$1" c out="" d skip
+	local p="$1" c out="" d skip k
 	shift
 	while IFS= read -r c; do
 		[ -n "$c" ] || continue
+		# why: SPIKE, REVIEW, CHECKPOINT... never go up, so they must not block their node
+		k="$(special_kind "$c")"
+		case "${k:+$(special_prop "$k" INTEGRATES)}" in never | apply) continue ;; esac
 		skip=0
 		for d in "$@"; do [ "$d" != "$c" ] || skip=1; done
 		[ "$skip" = 1 ] || branch_integrated "$c" "$p" || out="$out $c"
