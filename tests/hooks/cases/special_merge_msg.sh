@@ -7,7 +7,7 @@ set -euo pipefail
 : "${SUITE:?run the cases through tests/hooks/run.sh}"
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
-case_sandbox merge
+case_sandbox squash
 
 V=6.0.0 N="6.0.0/ot1"
 git np "$V" >/dev/null && git np ot1 >/dev/null || fail "tree $N"
