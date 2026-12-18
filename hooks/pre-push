@@ -67,7 +67,7 @@ check_ref() {
 	docker run "${QS_DOCKER_OPTS[@]}" ${QS_GIT_OPTS[@]+"${QS_GIT_OPTS[@]}"} --env-file "$(qs_hostpath "$envf")" ${rmount[@]+"${rmount[@]}"} \
 		-e QUALITY_MODE=check -e QS_STATE=/qs-state -e QS_EXEC_FILES=/qs-state/exec-files.txt \
 		-e QS_FILES_FROM=/qs-state/files.lst -e QUALITY_LOG_FILE=/qs-state/quality-suite.log \
-		-e QS_BASE_REV="$base" -e QS_BRANCH="${PUSH_BRANCH:-}" -e QS_GATE_LEVEL="$glevel" \
+		-e QS_BASE_REV="$base" -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-hunks}" -e QS_BRANCH="${PUSH_BRANCH:-}" -e QS_GATE_LEVEL="$glevel" \
 		-v "$(qs_hostpath "$tree"):/workspace:ro" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 		"$QUALITY_SUITE_IMAGE" run || rc=$?
 	rm -f "$envf"
