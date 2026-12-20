@@ -11,6 +11,7 @@ version's spec and the changelog records what shipped.
 - Discuss new branch types: snapshot, beta, experimental.
 - Overlap detector `git solape`, if it is not built yet.
 - Extra Conventional Commit types beyond the current set.
+- Hybrid flow (`branches.flow: hybrid`), after the 7.1.1, 7.2.1 and 8.0.0 versions in flight are integrated: squash only the leaves (each task final is one commit) and cross every boundary to its ORIGINAL with `merge --no-ff` (module, OT, version, develop), so the graph shows where every change came from even after the branches are deleted, and `git log --first-parent` lists one entry per component, OT or version; tags mark when a version reached develop and main. Needs `git integra`, `git publicar`, `git release` and the FG4/G1 checks adapted.
 - Real Maven repository trial of the release flow: `pom.xml` version and the merge driver.
 
 ## Quality gate
