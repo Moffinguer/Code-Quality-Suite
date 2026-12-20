@@ -32,6 +32,7 @@ reads. `scripts/ai-init.sh <repo>` creates them from `ai-template/`; existing fi
 | `recursos-minimos` | every session and every agent: disconnect unneeded connectors and MCP, keep a live context summary in project memory, minimum external resources (network, docker images, cheapest model that works), read only what is needed, filter command output |
 | `base-compartida` | when work waits for another branch: build a stable skeleton commit and cherry-pick it into every feature branch that needs it |
 | `nunca-parado` | when waiting for the quality gate, a long command or another agent: run it in the background, keep working on what does not depend on it, review on notice, note what is in flight |
+| `salida-en-vivo` | whenever a script or long command is launched: the human sees its output live (log file followed by a visible terminal tab, or run in that tab), reused, closed at the end, no polling |
 | `recipe-template` | copy it to create a recipe of your own (not loaded automatically) |
 | `recipe-technical-doc` | example recipe: technical document of an OT in the team's format |
 
