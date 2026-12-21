@@ -15,9 +15,13 @@ RF="$OT/RF2"
 # --- B1 lease failure: origin moves between the fetch and the push (a pre-push hook moves it)
 case_fresh_tree "$V" 600 RF2
 case_local_has "$RF/a" && case_on_origin "$RF/a" || fail "B1 fixture"
-MOVED="$(git commit-tree "$RF/a^{tree}" -p "$RF/a" -m "feat: someone pushed")" || fail "B1 commit-tree"
-git push -q origin "$MOVED:refs/heads/tmp-moved" 2>/dev/null || fail "B1 stage the commit on origin"
-git push -q origin ":refs/heads/tmp-moved" 2>/dev/null || fail "B1 unstage"
+MOVED="$(case_tree_commit "$RF/a" "$RF/a^{tree}" "feat: someone pushed")"
+# why: the commit reaches origin's object store without a push (a temp branch name is refused by the
+# flow checks); the ref is dropped at once and the pre-push hook below moves the real branch to it
+git update-ref refs/plumb/tip "$MOVED"
+git -C "$CASE_REPO.git" fetch -q --no-tags "$CASE_REPO" "+refs/plumb/tip:refs/tmp-moved" || fail "B1 stage the commit on origin"
+git update-ref -d refs/plumb/tip
+git -C "$CASE_REPO.git" update-ref -d refs/tmp-moved || fail "B1 unstage"
 HOOK="$(git rev-parse --git-path hooks/pre-push)"
 {
 	printf '#!/bin/sh\n'

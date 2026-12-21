@@ -127,6 +127,36 @@ case_commit() {
 	fi
 }
 
+# case_tree_commit PARENT TREE SUBJECT: make a commit with git commit-tree (no hook runs), whose
+# message is SUBJECT plus the Files: block of the change from PARENT to TREE, so it also passes
+# the CI flow checks (messages) when it is pushed. Prints the new commit id.
+# Arguments: $1 parent commit, $2 tree-ish of the new commit, $3 subject (Conventional, ASCII).
+# Errors: exits 1 through fail when the commit cannot be made.
+case_tree_commit() {
+	local parent="$1" tree="$2" subject="$3" block
+	# shellcheck source=scripts/commit-files-lib.sh
+	. "$SUITE/scripts/commit-files-lib.sh"
+	block="$(qs_files_block "$parent" "$tree")"
+	git commit-tree "$tree" -p "$parent" -m "$subject" -m "$block" || fail "case_tree_commit: $subject"
+}
+
+# case_tree_with COMMIT FILE TEXT: print the id of a tree that is the tree of COMMIT plus FILE
+# holding TEXT (and a newline); nothing in the work tree or the index changes.
+# Arguments: $1 commit-ish, $2 file path, $3 file content. Errors: exits 1 through fail.
+case_tree_with() {
+	local idx blob tree
+	idx="$(git rev-parse --absolute-git-dir)/plumb-with.idx"
+	blob="$(printf '%s\n' "$3" | git hash-object -w --stdin)" || fail "case_tree_with: blob of $2"
+	if ! GIT_INDEX_FILE="$idx" git read-tree "$1" ||
+		! GIT_INDEX_FILE="$idx" git update-index --add --cacheinfo "100644,$blob,$2" ||
+		! tree="$(GIT_INDEX_FILE="$idx" git write-tree)"; then
+		rm -f "$idx"
+		fail "case_tree_with: tree of $1 plus $2"
+	fi
+	rm -f "$idx"
+	printf '%s\n' "$tree"
+}
+
 # case_flow_eval CODE | CMD [ARG...]: run in a subshell that has scripts/git-flow-lib.sh loaded
 # with the policy of the current case repo (qs_policy_load, as the hooks do). A single argument
 # is shell CODE and is eval'ed (it may set QS_* variables or chain commands); several arguments
