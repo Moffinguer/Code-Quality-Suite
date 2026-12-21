@@ -200,6 +200,22 @@ migration_subject() {
 	fi
 }
 
+# integra_target_stale <parent>: refuse (die) when the target ORIGINAL <parent> is behind its own
+# parent ORIGINAL on origin: a squash into it would carry the unrelated files of that gap. Only
+# an ORIGINAL whose parent is an ORIGINAL is checked (not a version ORIGINAL, whose parent is
+# develop); without an origin copy of that parent nothing is judged.
+# Arguments: $1 the target ORIGINAL. Returns: 0 when up to date or not applicable; dies when stale.
+integra_target_stale() {
+	local t="$1" pp
+	is_parent_branch "$t" || return 0
+	pp="$(parent_branch "$t")"
+	{ [ -n "$pp" ] && is_parent_branch "$pp"; } || return 0
+	qs_ref_exists "refs/remotes/origin/$pp" || return 0
+	git merge-base --is-ancestor "refs/remotes/origin/$pp" "$t" ||
+		die "'$t' is behind its parent '$pp' on origin: a squash into it would carry unrelated files. Nothing was changed. Run 'git subir' on '$t' first, then re-run git integra"
+	return 0
+}
+
 # integra_squash <branch> <parent>: git integra with branches.flow = squash. A final branch, or a
 # '<F>/ORIGINAL' below the OT whose children are all integrated (--force: even when not), is
 # rebased onto <parent> and lands there as ONE single-parent commit (message: subject and body
@@ -228,6 +244,7 @@ integra_squash() {
 			fi
 		fi
 	fi
+	integra_target_stale "$parent"
 	for m in "$cur" "$parent"; do
 		! checked_out_elsewhere "$m" || die "'$m' is checked out in another worktree: free it there first (git switch -)"
 	done
