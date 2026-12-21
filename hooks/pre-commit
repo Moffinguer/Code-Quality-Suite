@@ -143,7 +143,7 @@ rc=0
 docker run "${QS_DOCKER_OPTS[@]}" ${QS_GIT_OPTS[@]+"${QS_GIT_OPTS[@]}"} --env-file "$(qs_hostpath "$ENVF")" \
 	-e QUALITY_MODE=fix -e QS_PERSIST=1 -e QS_STATE=/qs-state -e QS_EXEC_FILES=/qs-state/exec-files.txt \
 	-e QS_FILES_FROM=/qs-state/files.lst -e QUALITY_LOG_FILE=/qs-state/quality-suite.log \
-	-e QS_BASE_REV=HEAD -e QS_GATE_LEVEL="$SP_LEVEL" -e QS_SCHEMA_REF="$(qs_schema_uri)" -e QS_BRANCH="$(git branch --show-current 2>/dev/null || true)" \
+	-e QS_BASE_REV=HEAD -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-hunks}" -e QS_GATE_LEVEL="$SP_LEVEL" -e QS_SCHEMA_REF="$(qs_schema_uri)" -e QS_BRANCH="$(git branch --show-current 2>/dev/null || true)" \
 	-v "$(qs_hostpath "$REPO_ROOT"):/workspace" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 	"$QUALITY_SUITE_IMAGE" run || rc=$?
 rm -f "$ENVF"

@@ -52,6 +52,7 @@ import qslog  # noqa: E402
 import repofiles  # noqa: E402
 import rules  # noqa: E402
 import runner  # noqa: E402
+import scope  # noqa: E402
 import semver  # noqa: E402
 import textio  # noqa: E402
 import versions  # noqa: E402
@@ -887,6 +888,10 @@ class App:
         ctx = runner.Ctx(self.root, self.mode, self.tmp, cfg_paths, exec_files, ambiguous)
         ctx.protect = protect
         ctx.policy = self.data
+        paths = sorted({f for steps, _ in plans.values() for _, _, fs in steps for f in fs})
+        ctx.scope = scope.build(
+            self.root, paths, old_blobs(self.root, os.environ.get("QS_BASE_REV", ""), paths)
+        )
         enc = policy.get(self.data, "encoding")
         ctx.charsets = {
             lid: policy.expected(enc, "", lid)[0].upper().replace("WINDOWS-", "windows-")

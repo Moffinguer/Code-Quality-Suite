@@ -6,6 +6,7 @@ fails the syntax step is dropped from the later steps (its errors would be noise
 
 import copy
 import fnmatch
+import functools
 import os
 import re
 import shutil
@@ -15,6 +16,7 @@ import tempfile
 import builtin
 import generated
 import qslog
+import scope
 import versions
 
 from registry import ROLE_LEVEL, level_rank
@@ -50,6 +52,8 @@ class Ctx:
         self.charsets = {}  # lang -> charset name for {charset} (e.g. PMD --encoding)
         # why: a format check runs on copies in a temp root; {repo} stays the real repository
         self.repo = root
+        # why: hunk scope: {file: changed ranges or None}; empty judges every file whole
+        self.scope = {}
 
 
 class StepResult:
@@ -606,7 +610,7 @@ def _stdout_format(tool, settings, ctx, files, version, res, env, timeout, args,
         if out == cur:
             res.status[f] = "SUCCESS"
         elif ctx.mode == "fix":
-            with open(p, "w", encoding="utf-8", newline="") as fh:
+            with open(p, "wb") as fh:
                 fh.write(out)
             res.status[f] = "SUCCESS"
         else:
@@ -838,7 +842,8 @@ def _diff_check(tool, ctx, groups, version, res, env, timeout, args, extra):  # 
     for f in files:
         if res.status.get(f) == "ERROR":
             continue
-        same = builtin.slurp(os.path.join(ctx.root, f)) == builtin.slurp(os.path.join(work, f))
+        cur = builtin.slurp(os.path.join(ctx.root, f))
+        same = cur == scope.merge_bytes(cur, builtin.slurp(os.path.join(work, f)), ctx.scope.get(f))
         res.status[f] = "SUCCESS" if same else "ERROR"
         if not same:
             res.output.append(f"{f}: not formatted (a commit formats it)")
@@ -901,6 +906,43 @@ def plan(reg, data, lang_id, lang_files, subtypes_by_file, env_level, rules_mod,
     return steps, lvl
 
 
+def _scoped(tool, ctx, files, call):
+    """Run a tool call under the hunk scope: only the changed lines are formatted or judged.
+
+    Args:
+        tool: the registry tool.
+        ctx: the run context (ctx.scope: {file: ranges or None}).
+        files: the files of the step.
+        call: zero-argument callable running the tool and returning its StepResult.
+
+    Returns:
+        StepResult: the result; findings outside the changed ranges are dropped, and in fix mode
+        the formatter changes outside them are undone.
+    """
+    role = tool["role"]
+    part = {f: ctx.scope[f] for f in files if ctx.scope.get(f) is not None}
+    if not part or role in ("syntax", "marker") or tool["id"] in SECRET_SCANNERS:
+        return call()
+    olds = {}
+    if role == "format" and ctx.mode == "fix":
+        olds = {f: builtin.slurp(os.path.join(ctx.root, f)) for f in part}
+    res = call()
+    for f, old in olds.items():
+        p = os.path.join(ctx.root, f)
+        new = builtin.slurp(p)
+        keep = scope.merge_bytes(old, new, part[f])
+        if keep != new:
+            with open(p, "wb") as fh:
+                fh.write(keep)
+    if res.output and any(s == "ERROR" for s in res.status.values()):
+        kept, seen = scope.filter_output(res.output, part)
+        for f, n in seen.items():
+            if n == 0 and res.status.get(f) == "ERROR":
+                res.status[f] = "SUCCESS"
+        res.output = kept if any(s == "ERROR" for s in res.status.values()) else []
+    return res
+
+
 def run_language(reg, lang_id, steps, ctx, version):
     """Run the planned steps of one language.
 
@@ -934,7 +976,12 @@ def run_language(reg, lang_id, steps, ctx, version):
             files = kept
         if not files:
             continue
-        r = run_tool(tool, st, lang, ctx, files, version, lang_id)
+        r = _scoped(
+            tool,
+            ctx,
+            files,
+            functools.partial(run_tool, tool, st, lang, ctx, files, version, lang_id),
+        )
         results.append(r)
         if tool["role"] == "syntax":
             failed = {f for f, s in r.status.items() if s == "ERROR"}
