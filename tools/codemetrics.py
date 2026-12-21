@@ -26,9 +26,15 @@ DEFAULT_WINDOW = 6
 SKIP_DIRS = {"__pycache__", ".git", "node_modules"}
 SH_CLOSERS = {"fi", "done", "esac", "}", ";;", ")", "fi;", "done;"}
 PY_CLOSERS = {")", "]", "}", "),", "],", "},"}
-SH_FUNC = re.compile(
-    r"^\s*(?:function\s+)?([A-Za-z_][A-Za-z0-9_:.-]*)\s*\(\)\s*\{?|^\s*function\s+([A-Za-z_][A-Za-z0-9_:.-]*)"
-)
+SH_NAME = r"([A-Za-z_][A-Za-z0-9_:.-]*)"
+# "function name" (with or without "()" and brace) defines a shell function.
+SH_FUNC_KEYWORD = re.compile(r"^\s*function\s+" + SH_NAME + r"\b")
+# "name()" defines a function when the line ends there or continues with "{".
+SH_FUNC_PARENS = re.compile(r"^\s*" + SH_NAME + r"\s*\(\)\s*(\{.*)?$")
+# awk invoked as a command word; the quoted program that follows is not shell code.
+AWK_CALL = re.compile(r"(?<![\w./-])awk(?![\w.-])")
+# Heredoc start: <<WORD, <<-WORD, <<'WORD' or <<"WORD" (a here-string <<< does not count).
+HEREDOC = re.compile(r"(?<![<\w])<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 
 
 def load_config(path=CONFIG):
@@ -272,6 +278,67 @@ def run_dup(areas, window):
     return result
 
 
+def shell_code_rows(lines):
+    """Select the shell lines that can hold a function definition.
+
+    Bodies of awk programs (quoted text after an awk command, up to the closing quote) and
+    heredoc bodies (up to the delimiter line) are skipped; comment lines are kept.
+
+    Args:
+        lines: source lines of a shell file.
+    Returns:
+        List of (index, raw) with the 0-based index of every code line.
+    """
+    rows = []
+    awk_parity = 0  # 1 while inside a quoted awk program
+    heredoc = None  # (delimiter, strip_tabs) while inside a heredoc body
+    for index, raw in enumerate(lines):
+        if heredoc is not None:
+            delim, strip_tabs = heredoc
+            if (raw.lstrip("\t") if strip_tabs else raw) == delim:
+                heredoc = None
+            continue
+        if awk_parity:
+            awk_parity = (awk_parity + raw.count("'")) % 2
+            continue
+        rows.append((index, raw))
+        if raw.lstrip().startswith("#"):
+            continue
+        call = AWK_CALL.search(raw)
+        if call:
+            awk_parity = raw[call.end() :].count("'") % 2
+            continue
+        start = HEREDOC.search(raw)
+        if start:
+            heredoc = (start.group(3), start.group(1) == "-")
+    return rows
+
+
+def defined_name(lines, index):
+    """Return the shell function name defined by one line, if any.
+
+    Args:
+        lines: source lines of the shell file.
+        index: 0-based index of the candidate line.
+    Returns:
+        The function name, or None when the line is not a definition. A bare "name()" line
+        counts only when the next non-blank line starts with "{".
+    """
+    raw = lines[index]
+    match = SH_FUNC_KEYWORD.match(raw)
+    if match:
+        return match.group(1)
+    match = SH_FUNC_PARENS.match(raw)
+    if not match:
+        return None
+    if match.group(2):
+        return match.group(1)
+    for following in lines[index + 1 :]:
+        if following.strip():
+            return match.group(1) if following.lstrip().startswith("{") else None
+    return None
+
+
 def sh_missing(rel):
     """List shell functions without a doc comment.
 
@@ -279,23 +346,20 @@ def sh_missing(rel):
         rel: path relative to ROOT.
     Returns:
         List of (line_number, name) for functions with no comment line directly above and no
-        comment on the same line.
+        comment on the same line. Awk programs and heredoc bodies are not scanned.
     """
     lines = read_lines(rel)
     missing = []
-    for number, raw in enumerate(lines, 1):
-        match = SH_FUNC.match(raw)
-        if not match:
-            continue
-        name = match.group(1) or match.group(2)
-        if name in {"if", "while", "for", "until", "case"}:
+    for index, raw in shell_code_rows(lines):
+        name = defined_name(lines, index)
+        if name is None or name in {"if", "while", "for", "until", "case"}:
             continue
         if re.search(r"\s#\s", raw):
             continue
-        above = lines[number - 2].strip() if number > 1 else ""
+        above = lines[index - 1].strip() if index > 0 else ""
         if above.startswith("#") and not above.startswith("#!"):
             continue
-        missing.append((number, name))
+        missing.append((index + 1, name))
     return missing
 
 
