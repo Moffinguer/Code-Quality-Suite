@@ -258,14 +258,14 @@ cat >package.json <<'JSON'
 JSON
 git add pom.xml package.json && git commit -q -m "chore: manifests" && git push -q origin develop
 git checkout -q -b unmerged/dep develop
-sed -i 's|<version>1.0</version>|<version>2.0</version>|' pom.xml
+sedi 's|<version>1.0</version>|<version>2.0</version>|' pom.xml
 git commit -q -am "chore: bump lib" && git push -q origin unmerged/dep
 git checkout -q -b unmerged/npmdep develop
-sed -i 's|"1.0.0" }|"2.0.0" }|' package.json
+sedi 's|"1.0.0" }|"2.0.0" }|' package.json
 git commit -q -am "chore: bump npm dep" && git push -q origin unmerged/npmdep
 git checkout -q -b unmerged/ownver develop
-sed -i 's|<version>1.0.0</version>|<version>1.1.0</version>|' pom.xml
-sed -i 's|^  "version": "1.0.0"|  "version": "1.1.0"|' package.json
+sedi 's|<version>1.0.0</version>|<version>1.1.0</version>|' pom.xml
+sedi 's|^  "version": "1.0.0"|  "version": "1.1.0"|' package.json
 git commit -q -am "chore: own version" && git push -q origin unmerged/ownver
 git checkout -q develop
 run_unmerged -n

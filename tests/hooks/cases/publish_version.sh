@@ -60,7 +60,7 @@ git checkout -q "$V/a/ORIGINAL" && git release --yes >/dev/null 2>&1 || fail "OT
 ahash="$(git log -1 --format=%h "refs/ot/$V/a")"
 bhash="$(git log -1 --format=%h "refs/ot/$V/b")"
 grep -q "^- Add module a ($ahash; a)$" CHANGELOG.md || fail "OT a section: $(cat CHANGELOG.md)"
-sed -i "s/^- Add module a ($ahash; a)$/- Add module a, reviewed by hand ($ahash; a)/" CHANGELOG.md
+sedi "s/^- Add module a ($ahash; a)$/- Add module a, reviewed by hand ($ahash; a)/" CHANGELOG.md
 git add CHANGELOG.md && git commit -q -m "docs(changelog): review a" && git push -q origin "$V/a/RELEASE" 2>/dev/null ||
 	fail "review commit on $V/a/RELEASE"
 git checkout -q develop

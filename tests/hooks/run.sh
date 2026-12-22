@@ -399,6 +399,7 @@ git np patch >np.out 2>&1 && [ "$(git branch --show-current)" = 7.1.1/ORIGINAL ]
 if git checkout -q develop && git np 7.2 >np.out 2>&1; then fail "non-semver version accepted"; else ok "version root must be semver"; fi
 rm -f np.out
 # another release reached develop: bringing develop into a tree keeps the tree's version, merges the rest
+# why: GNU-only \n in the replacement; this case runs on Linux only
 sed -i 's|<version>7.1.0</version>|<version>7.1.5</version>\n  <description>d</description>|' pom.xml && printf '7.1.5\n' >VERSION &&
 	git add pom.xml VERSION && git update-ref HEAD "$(git commit-tree "$(git write-tree)" -p HEAD -m "chore(version): 7.1.5")" || fail "develop 7.1.5"
 git checkout -q 7.1.1/ORIGINAL && git merge -q --no-edit develop >m.out 2>&1 && [ "$(cat VERSION)" = 7.1.1 ] &&
@@ -505,8 +506,9 @@ combine_tree() {
 # and README.md badge, as git publicar of another release would leave them. Exit status: that of git.
 develop_moves() {
 	git checkout -q develop && printf 'D = 1\n' >"$2" && git add "$2" && git commit -q -m "fix(${2%.py}): hotfix on develop" &&
+		# why: GNU-only `0,/re/` address and \n in the replacement; this case runs on Linux only
 		sed -i "0,/^## /s//## $1 - 2026-01-01\n\n### Fixed\n\n- Hotfix on develop\n\n## /" CHANGELOG.md &&
-		sed -i -E "s/(qs:version.*version )[0-9][0-9.]*/\1$1/" README.md && git add CHANGELOG.md README.md &&
+		sedi -E "s/(qs:version.*version )[0-9][0-9.]*/\1$1/" README.md && git add CHANGELOG.md README.md &&
 		git commit -q -m "docs: published $1" && git push -q origin develop 2>/dev/null
 }
 # combine_checks <target> <A> <B> <file>...: ACs 2-6 of a combination of A and B into the target,
@@ -706,7 +708,7 @@ push="$(sed -n 's/^  \(git push --atomic .*\)$/\1/p' rel.out)"
 	fail "combinar push failure"
 }
 [ "$(git log --format=%s develop..12.1.0/RELEASE | tac | sed -n 1,2p | tr '\n' '|')" = "chore(combine): 12.0.0 changes|chore(combine): 12.0.1 changes|" ] &&
-	[ "$(git log -1 --format=%at --grep='^chore(combine): 12.0.0' develop..12.1.0/RELEASE)" = "$(date -d 2030-01-01T10:00:00Z +%s)" ] &&
+	[ "$(git log -1 --format=%at --grep='^chore(combine): 12.0.0' develop..12.1.0/RELEASE)" = "1893492000" ] &&
 	ok "git combinar: trees ordered by the author date of their version commit; the squash keeps it" || {
 	git log --format='%s %ad %cd' develop..12.1.0/RELEASE
 	fail "combinar order by author date"
