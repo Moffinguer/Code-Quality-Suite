@@ -31,22 +31,6 @@ usage() {
 	exit "${1:-2}"
 }
 
-# Derive owner/repo from a GitHub remote URL (https or ssh form).
-# Arguments: url. Output: owner/repo on stdout. Returns: 0, or 1 when not a GitHub URL.
-repo_from_url() {
-	local u="$1"
-	case "$u" in
-	https://github.com/* | http://github.com/*) u="${u#*://github.com/}" ;;
-	git@github.com:*) u="${u#git@github.com:}" ;;
-	ssh://git@github.com/*) u="${u#ssh://git@github.com/}" ;;
-	*) return 1 ;;
-	esac
-	u="${u%.git}"
-	u="${u%/}"
-	[[ $u =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || return 1
-	printf '%s\n' "$u"
-}
-
 mode="diff" prune=0 repo="" config="$SUITE/.github/repo-settings.json"
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -76,7 +60,7 @@ gh auth status >/dev/null 2>&1 || die "gh is not logged in. Run: gh auth login"
 forge_refuse_tracked_token || exit 1
 if [ -z "$repo" ]; then
 	url="$(git remote get-url origin 2>/dev/null)" || die "no 'origin' remote; use --repo owner/repo"
-	repo="$(repo_from_url "$url")" || die "origin is not a GitHub URL: use --repo owner/repo"
+	repo="$(forge_github_slug "$url")" || die "origin is not a GitHub URL: use --repo owner/repo"
 fi
 [[ $repo =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die "bad --repo: $repo"
 

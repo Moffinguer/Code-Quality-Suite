@@ -249,10 +249,7 @@ version_release_analyse() {
 		REL_ERRORS+=("'$REL_TOP' does not exist (git arbol $v)")
 		return 0
 	fi
-	REL_TIP="$(branch_tip "$REL_TOP")"
-	[ "$REL_TIP" = diverged ] && REL_ERRORS+=("$REL_TOP: local and origin diverged; run git subir on it first")
-	REL_BASE="$(best_ref "$QS_BR_MAINLINE" || true)"
-	[ -n "$REL_BASE" ] || REL_ERRORS+=("'$QS_BR_MAINLINE' does not exist")
+	rel_tip_and_base "$REL_TOP"
 	if [ -n "$REL_BASE" ] && [ "$(branch_tip "$QS_BR_MAINLINE")" = diverged ]; then
 		REL_ERRORS+=("$QS_BR_MAINLINE: local and origin diverged; pull it first")
 	fi
@@ -310,17 +307,7 @@ version_release_analyse() {
 			REL_ERRORS+=("$([ "$tb" = diverged ] && echo "$b" || echo "$p"): local and origin diverged; run git subir on it first")
 			continue
 		fi
-		if is_testing_branch "$b"; then
-			if ot_testing_clean "$b"; then
-				REL_OK+=("$b"$'\t'"$p (TESTING sandbox, nothing left to distribute)")
-				continue
-			fi
-		elif ot_branch_in "$b" "$p"; then
-			REL_OK+=("$b"$'\t'"$p")
-			continue
-		fi
-		n="$(git rev-list --count --no-merges "$tp..$tb")"
-		rel_archive_add "$b" "$p" "$n" || continue
+		rel_sort_branch "$b" "$p" "$tp" "$tb"
 	done < <(all_branches | awk -v p="$v/" 'index($0, p) == 1')
 	for o in ${REL_VOTS[@]+"${REL_VOTS[@]}"}; do REL_OK+=("$v/$o/$QS_BR_RELEASE_LEAF"$'\t'"$REL_RELEASE (rebased into it)"); done
 	rel_check_branches "$v"

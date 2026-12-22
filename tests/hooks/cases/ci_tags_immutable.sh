@@ -5,11 +5,9 @@
 # shellcheck disable=SC2015
 set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
-fail() {
-	echo "FAIL: ci_tags_immutable: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_tags_immutable: $*"; }
+CASE_NAME=ci_tags_immutable
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
 
 CLI="$SUITE/scripts/ci-flow-check.sh"
 A=1111111111111111111111111111111111111111

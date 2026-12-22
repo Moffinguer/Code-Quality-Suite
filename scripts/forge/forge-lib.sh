@@ -19,6 +19,9 @@
 #   forge_logged_in              the CLI holds credentials (its own store only).
 #   forge_requires_pr <branch>   read-only: 0 the branch requires a pull request, 1 it does
 #                                not, 2 the answer could not be read (API error).
+#   forge_commit_has_pr <sha> [<base>]
+#                                0 a merged PR (with <base>: any PR into it) holds the commit,
+#                                1 none, 2 API or parse error.
 #   forge_pr_open <head> <base> <title> <body-file>
 #                                print "<number> <url>"; reuses an open PR with that head
 #                                and base.

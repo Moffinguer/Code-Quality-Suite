@@ -358,17 +358,7 @@ ot_release_analyse() {
 			REL_ERRORS+=("$([ "$tb" = diverged ] && echo "$b" || echo "$p"): local and origin diverged; run git subir on it first")
 			continue
 		fi
-		if is_testing_branch "$b"; then
-			if [ "$REL_TIP" != diverged ] && ot_testing_clean "$b"; then
-				REL_OK+=("$b"$'\t'"$p (TESTING sandbox, nothing left to distribute)")
-				continue
-			fi
-		elif ot_branch_in "$b" "$p"; then
-			REL_OK+=("$b"$'\t'"$p")
-			continue
-		fi
-		n="$(git rev-list --count --no-merges "$tp..$tb")"
-		rel_archive_add "$b" "$p" "$n" || continue
+		rel_sort_branch "$b" "$p" "$tp" "$tb"
 	done < <(all_branches | awk -v p="$REL_OT/" 'index($0, p) == 1')
 	rel_check_branches "$REL_OT"
 	return 0

@@ -7,11 +7,9 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_names: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_names: $*"; }
+CASE_NAME=ci_names
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
 export GIT_CONFIG_GLOBAL="$T/gitconfig" QUALITY_SUITE_DIR="$SUITE"
 : >"$GIT_CONFIG_GLOBAL"
 CLI="$SUITE/scripts/ci-flow-check.sh"
@@ -36,6 +34,8 @@ git commit -q --allow-empty -m parent-moves
 git push -q origin main 8.0.0/github/ORIGINAL 8.0.0/github/final
 git fetch -q origin
 
+# run REF: run the names check on the tip of REF; prints its output (stdout and stderr) and
+# returns its exit code.
 run() { bash "$CLI" names --ref "$1" --after "$(git rev-parse "$1")" 2>&1; }
 for b in 8.0.0/github/Original 8.0.0/github/testing 8.0.0/DOCS/x; do
 	out="$(run "$b")" && fail "$b accepted" || ok "refused $b"

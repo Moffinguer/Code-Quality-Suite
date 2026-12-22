@@ -12,37 +12,17 @@ set -euo pipefail
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
-# serve METHOD PATH JSON: store the fake gh's answer for METHOD PATH.
-serve() { printf '%s' "$3" >"$FAKE_GH/resp/${1}_$(printf '%s' "$2" | tr '/?&=:' '_____')"; }
 # o_ref REF: the commit REF points to on origin (empty when absent).
 o_ref() { git ls-remote origin "$1" | cut -f1; }
 
 case_pr_forge_setup wrapper
 
 V=9.6.0
-case_publish_tree "$V"
-git np 100 >/dev/null && git push -q origin "$V/100/ORIGINAL" 2>/dev/null || fail "OT 100"
-git nr work >/dev/null || fail "nr work"
-case_commit feature.txt f "feat: add feature"
-git integra --yes -m "feat(feature): add the feature" >/dev/null 2>&1 || fail "integra"
-git push -q origin "$V/100/ORIGINAL" 2>/dev/null || fail "push OT ORIGINAL"
-git release --yes >/dev/null 2>&1 || fail "OT release"
-git release --version "$V" --yes >/dev/null 2>&1 || fail "version release"
-git checkout -q develop
-python3 - <<'PY'
-import json
-p = ".quality-rules.json"
-d = json.load(open(p))
-d["branches"]["delivery"] = "pr"
-json.dump(d, open(p, "w"), indent=2)
-PY
-# FORGE_URL is the origin the forge layer sees (case_pr_forge_setup wraps git for it)
-export FORGE_URL=git@github.com:o/r.git
+case_pr_release_fixture "$V"
 dev0="$(o_ref refs/heads/develop)"
 
 # --- 1. step 1: the PR is open, develop and main are untouched ---------------------------------
-serve GET "repos/o/r/pulls?state=open&head=o:$V/RELEASE&base=develop" '[]'
-serve POST 'repos/o/r/pulls' '{"number": 21, "html_url": "https://github.com/o/r/pull/21"}'
+case_serve_new_pr "$V" 21
 out="$(git publicar --version "$V" --yes 2>&1)" || fail "step 1 failed (a flow check refused?): $out"
 rel="$(git rev-parse "refs/heads/$V/RELEASE")"
 [ "$(o_ref "refs/heads/$V/RELEASE")" = "$rel" ] && [ "$(o_ref refs/heads/develop)" = "$dev0" ] &&

@@ -9,11 +9,9 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_settings: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_settings: $*"; }
+CASE_NAME=ci_settings
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
 
 export FAKE_GH="$T/gh"
 mkdir -p "$FAKE_GH/resp" "$T/bin"
@@ -74,7 +72,9 @@ if "extra" in tweak:
 w("_rulesets", lst)
 PY
 }
+# reset_calls: forget the calls and request bodies the fake gh has logged so far. No output.
 reset_calls() { rm -f "$FAKE_GH/calls.log" "$FAKE_GH/bodies.log"; }
+# writes: print how many logged fake gh calls were not GET (0 when there is no log).
 writes() { { grep -vc '^GET ' "$FAKE_GH/calls.log" 2>/dev/null || true; } | head -1; }
 GS="bash $SUITE/scripts/gh-settings.sh --repo o/r --config $CFG"
 

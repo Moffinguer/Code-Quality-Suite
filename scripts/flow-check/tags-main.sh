@@ -25,20 +25,12 @@ fc_tags_main_mode() {
 # Arguments: $1 commit sha, $2 remote name. Output: nothing. Return value: 0 a PR into main
 # lists the commit; 1 the API answered and none does; 2 no API (provider, gh, login or answer).
 fc_tags_main_pr() {
-	local sha="$1" remote="${2:-origin}" main="${QS_BR_MAIN:-main}" out py
+	local sha="$1" remote="${2:-origin}" main="${QS_BR_MAIN:-main}"
 	declare -F qs_python >/dev/null || . "$FC_TAGS_MAIN_DIR/qs-common.sh"
 	. "$FC_TAGS_MAIN_DIR/forge/delivery.sh"
 	forge_load "$remote" || return 2
 	forge_logged_in || return 2
-	out="$(forge_gh api "repos/$QS_FORGE_REPO/commits/$sha/pulls" 2>/dev/null)" || return 2
-	py="$(qs_python)" || return 2
-	printf '%s' "$out" | "$py" -I -c '
-import json, sys
-try:
-    prs = json.load(sys.stdin)
-except ValueError:
-    sys.exit(2)
-sys.exit(0 if any((p.get("base") or {}).get("ref") == sys.argv[1] for p in prs) else 1)' "$main"
+	forge_commit_has_pr "$sha" "$main"
 }
 
 # fc_tags_main_check REF OLD NEW REMOTE PREFER: judge one push of main (G2).

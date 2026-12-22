@@ -22,7 +22,9 @@ git config --global user.email t@t
 git config --global init.defaultBranch develop
 
 DIR="$SUITE/scripts"
+# die MESSAGE...: stand-in of the caller's die: print the message to stderr and exit 1.
 die() { echo "die: $*" >&2 && exit 1; }
+# say MESSAGE...: stand-in of the caller's say: print the message to stdout.
 say() { echo "[rama] $*"; }
 . "$SUITE/scripts/rama/publish-main.sh"
 # why: the origin of the test is a bare folder; the forge layer must still see a GitHub remote
@@ -43,6 +45,7 @@ rc() {
 	(qs_publish_pr_main "$@") >"$T/out" 2>&1 || r=$?
 	echo "$r"
 }
+# o_main: print the commit of main on the origin, or "none" when it has no main.
 o_main() { git --git-dir="$T/origin.git" rev-parse -q --verify refs/heads/main || echo none; }
 
 mk v1.0.0
@@ -74,7 +77,6 @@ git push -q origin develop
 [ ! -f "$FAKE_GH/calls.log" ] || ! grep -q '^POST' "$FAKE_GH/calls.log" && ok "publish_pr_main: no PR call was made" || fail "publish_pr_main: PR opened"
 mk v2.0.0
 git push -q origin develop
-serve() { printf '%s' "$3" >"$FAKE_GH/resp/${1}_$(printf '%s' "$2" | tr '/?&=:' '_____')"; }
 serve GET 'repos/o/r/pulls?state=open&head=o:develop&base=main' '[]'
 serve POST 'repos/o/r/pulls' '{"number": 9, "html_url": "https://github.com/o/r/pull/9"}'
 [ "$(rc v2.0.0)" = 0 ] && grep -q "pull/9" "$T/out" && grep -q '^POST repos/o/r/pulls' "$FAKE_GH/calls.log" && [ "$(o_main)" = "$before" ] &&

@@ -68,6 +68,36 @@ rel_archive_add() {
 	REL_ARCHIVE+=("$1"$'\t'"$new"$'\t'"$2"$'\t'"$3")
 }
 
+# rel_sort_branch <branch> <parent> <parent tip> <branch tip>: sort one branch of an OT or version
+# release: a clean TESTING sandbox or a branch contained in its parent goes to REL_OK, any other one
+# is planned to be set aside (rel_archive_add).
+# Arguments: $1 the branch; $2 its ORIGINAL; $3 and $4 their tips (not 'diverged'). Reads REL_TIP.
+# Returns: 0 (a missing free name is added to REL_ERRORS).
+rel_sort_branch() {
+	local b="$1" p="$2" tp="$3" tb="$4" n
+	if is_testing_branch "$b"; then
+		if [ "$REL_TIP" != diverged ] && ot_testing_clean "$b"; then
+			REL_OK+=("$b"$'\t'"$p (TESTING sandbox, nothing left to distribute)")
+			return 0
+		fi
+	elif ot_branch_in "$b" "$p"; then
+		REL_OK+=("$b"$'\t'"$p")
+		return 0
+	fi
+	n="$(git rev-list --count --no-merges "$tp..$tb")"
+	rel_archive_add "$b" "$p" "$n" || return 0
+}
+
+# rel_tip_and_base <top>: read the tips a release works with: REL_TIP (of <top>) and REL_BASE (develop),
+# adding to REL_ERRORS when <top> diverged or develop does not exist.
+# Arguments: $1 the top branch of the release. Returns: 0.
+rel_tip_and_base() {
+	REL_TIP="$(branch_tip "$1")"
+	[ "$REL_TIP" = diverged ] && REL_ERRORS+=("$1: local and origin diverged; run git subir on it first")
+	REL_BASE="$(best_ref "$QS_BR_MAINLINE" || true)"
+	[ -n "$REL_BASE" ] || REL_ERRORS+=("'$QS_BR_MAINLINE' does not exist")
+}
+
 # rel_check_branches <scope> [<extra branch> [<top>]]: after the branches of a tree are sorted into
 # REL_OK and REL_ARCHIVE, fill REL_DELETE_REMOTE and REL_DELETE_LOCAL (the integrated ones, the old
 # names of those set aside, the top) and add an error for every branch of the tree checked out in

@@ -6,28 +6,13 @@
 # shellcheck disable=SC2015
 set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
-T="$(mktemp -d)"
-trap 'rm -rf "$T"' EXIT
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
-export FAKE_GH="$T/gh"
-mkdir -p "$FAKE_GH/resp" "$T/bin"
-cp "$SUITE/tests/hooks/fake-gh-forge" "$T/bin/gh"
-chmod +x "$T/bin/gh"
-export PATH="$T/bin:$PATH"
-export GIT_CONFIG_GLOBAL="$T/gitconfig" HOME="$T/home"
-: >"$GIT_CONFIG_GLOBAL"
-mkdir -p "$HOME"
-git init -q "$T/repo"
-cd "$T/repo"
+case_forge_fixture repo
 # shellcheck source=scripts/forge/pr.sh
 . "$SUITE/scripts/forge/pr.sh"
 
-# serve METHOD PATH JSON: store the fake's answer for METHOD PATH.
-serve() {
-	printf '%s' "$3" >"$FAKE_GH/resp/${1}_$(printf '%s' "$2" | tr '/?&=:' '_____')"
-}
 # rc CMD...: run CMD, print its return code (never aborts under set -e).
 rc() {
 	local r=0
@@ -61,7 +46,10 @@ rm "$FAKE_GH/apierror"
 
 # --- state with checks ------------------------------------------------------------------------
 serve GET 'repos/o/r/rules/branches/develop' '[]'
+# pr STATE MERGED: the fake gh answers pull request 7 with STATE and MERGED (head aaa, base
+# develop, no merge commit).
 pr() { serve GET 'repos/o/r/pulls/7' "{\"state\": \"$1\", \"merged\": $2, \"head\": {\"sha\": \"aaa\"}, \"base\": {\"ref\": \"develop\"}, \"merge_commit_sha\": null}"; }
+# runs JSON: the fake gh answers the check runs of commit aaa with JSON.
 runs() { serve GET 'repos/o/r/commits/aaa/check-runs?per_page=100' "$1"; }
 runs '{"check_runs": [{"name": "a", "status": "in_progress", "conclusion": null}]}'
 pr open false

@@ -9,11 +9,9 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_tags_main: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_tags_main: $*"; }
+CASE_NAME=ci_tags_main
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
 
 CLI="$SUITE/scripts/ci-flow-check.sh"
 export FAKE_GH="$T/gh"
@@ -49,6 +47,8 @@ git tag -a 0.9.0 -m x "$side"
 git update-ref refs/heads/main "$c1"
 M=refs/heads/main
 
+# run BEFORE AFTER: run the tags check on a push of main ($M) from BEFORE to AFTER; sets OUT
+# (stdout and stderr) and RC (its exit code).
 run() { OUT="$(bash "$CLI" tags --ref "$M" --before "$1" --after "$2" 2>&1)" && RC=0 || RC=$?; }
 
 run "$c1" "$c2"

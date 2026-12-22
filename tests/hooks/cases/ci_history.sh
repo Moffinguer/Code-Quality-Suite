@@ -7,28 +7,12 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_history: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_history: $*"; }
+CASE_NAME=ci_history
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
+case_isolate
+case_history_fixture
 
-CLI="$SUITE/scripts/ci-flow-check.sh"
-export GIT_CONFIG_GLOBAL="$T/gitconfig" HOME="$T/home"
-mkdir -p "$HOME"
-: >"$GIT_CONFIG_GLOBAL"
-unset QUALITY_SUITE_DIR QS_POLICY_LOADED
-
-# run_check REF BEFORE AFTER: run the history check in the fixture; sets OUT and RC.
-run_check() {
-	OUT="$(bash "$CLI" history --ref "$1" --before "$2" --after "$3" 2>&1)" && RC=0 || RC=$?
-}
-
-git init -q -b develop "$T/r"
-cd "$T/r"
-git config user.email t@example.com
-git config user.name tester
-git commit -q --allow-empty -m "chore: root"
 O=1.0.0/100/ORIGINAL
 git checkout -q -b 1.0.0/ORIGINAL
 git checkout -q -b "$O"

@@ -8,11 +8,9 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_specials: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_specials: $*"; }
+CASE_NAME=ci_specials
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
 export GIT_CONFIG_GLOBAL="$T/gitconfig" QUALITY_SUITE_DIR="$SUITE"
 : >"$GIT_CONFIG_GLOBAL"
 CLI="$SUITE/scripts/ci-flow-check.sh"
@@ -42,6 +40,8 @@ mk() {
 	c="$(git commit-tree "$tree" -p "$base" -m "chore: change $2")"
 	git branch -f "$1" "$c"
 }
+# run REF: run the specials check on base..tip of REF; prints its output (stdout and stderr) and
+# returns its exit code.
 run() { bash "$CLI" specials --ref "$1" --before "$base" --after "$(git rev-parse "$1")" 2>&1; }
 
 mk 8.0.0/github/TESTS src/main.c "int x;"

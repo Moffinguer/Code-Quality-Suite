@@ -11,8 +11,6 @@ set -euo pipefail
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
-# serve METHOD PATH JSON: store the fake gh's answer for METHOD PATH.
-serve() { printf '%s' "$3" >"$FAKE_GH/resp/${1}_$(printf '%s' "$2" | tr '/?&=:' '_____')"; }
 # snap: every ref, the refs of origin and the publish config.
 snap() {
 	git for-each-ref --format='%(refname) %(objectname)' refs
@@ -23,26 +21,8 @@ snap() {
 case_pr_forge_setup wrapper
 
 V=9.5.0
-case_publish_tree "$V"
-git np 100 >/dev/null && git push -q origin "$V/100/ORIGINAL" 2>/dev/null || fail "OT 100"
-git nr work >/dev/null || fail "nr work"
-case_commit feature.txt f "feat: add feature"
-git integra --yes -m "feat(feature): add the feature" >/dev/null 2>&1 || fail "integra"
-git push -q origin "$V/100/ORIGINAL" 2>/dev/null || fail "push OT ORIGINAL"
-git release --yes >/dev/null 2>&1 || fail "OT release"
-git release --version "$V" --yes >/dev/null 2>&1 || fail "version release"
-git checkout -q develop
-python3 - <<'PY'
-import json
-p = ".quality-rules.json"
-d = json.load(open(p))
-d["branches"]["delivery"] = "pr"
-json.dump(d, open(p, "w"), indent=2)
-PY
-# FORGE_URL is the origin the forge layer sees (case_pr_forge_setup wraps git for it)
-export FORGE_URL=git@github.com:o/r.git
-serve GET "repos/o/r/pulls?state=open&head=o:$V/RELEASE&base=develop" '[]'
-serve POST 'repos/o/r/pulls' '{"number": 12, "html_url": "https://github.com/o/r/pull/12"}'
+case_pr_release_fixture "$V"
+case_serve_new_pr "$V" 12
 
 # --- refused combinations, nothing changes -----------------------------------------------------
 before="$(snap)"

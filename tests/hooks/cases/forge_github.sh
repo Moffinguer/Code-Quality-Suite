@@ -7,23 +7,10 @@
 # shellcheck disable=SC2015
 set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
-T="$(mktemp -d)"
-trap 'rm -rf "$T"' EXIT
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
-export FAKE_GH="$T/gh"
-mkdir -p "$FAKE_GH/resp" "$T/bin"
-cp "$SUITE/tests/hooks/fake-gh-forge" "$T/bin/gh"
-chmod +x "$T/bin/gh"
-export PATH="$T/bin:$PATH"
-export GIT_CONFIG_GLOBAL="$T/gitconfig" HOME="$T/home"
-: >"$GIT_CONFIG_GLOBAL"
-mkdir -p "$HOME"
-git init -q "$T/repo"
-cd "$T/repo"
-git config user.email t@example.com
-git config user.name tester
+case_forge_fixture repo
 
 # shellcheck source=scripts/forge/forge-lib.sh
 . "$SUITE/scripts/forge/forge-lib.sh"
@@ -32,11 +19,6 @@ git config user.name tester
 set_origin() {
 	git remote remove origin 2>/dev/null || true
 	git remote add origin "$1"
-}
-
-# serve METHOD PATH JSON: store the fake's answer for METHOD PATH.
-serve() {
-	printf '%s' "$3" >"$FAKE_GH/resp/${1}_$(printf '%s' "$2" | tr '/?&=:' '_____')"
 }
 
 # --- PP1: detection, no network -------------------------------------------------------------
@@ -93,6 +75,7 @@ ok "forge_github: pr_state fails for an unknown PR"
 # --- PP4: checks ------------------------------------------------------------------------------
 serve GET 'repos/o/r/pulls/7' '{"state": "open", "merged": false, "head": {"sha": "aaa"}, "base": {"ref": "develop"}, "merge_commit_sha": null}'
 serve GET 'repos/o/r/rules/branches/develop' '[{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "ci / flow"}, {"context": "ci / quality"}]}}]'
+# runs JSON: the fake gh answers the check runs of commit aaa with JSON.
 runs() { serve GET 'repos/o/r/commits/aaa/check-runs?per_page=100' "$1"; }
 runs '{"check_runs": [{"name": "ci / flow", "status": "completed", "conclusion": "success"}, {"name": "ci / quality", "status": "completed", "conclusion": "success"}, {"name": "other", "status": "completed", "conclusion": "failure"}]}'
 [ "$(forge_pr_checks 7)" = green ] && ok "forge_github: pr_checks green (a non-required failure is ignored)" || fail "forge_github: checks green"

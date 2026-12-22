@@ -6,27 +6,12 @@
 # shellcheck disable=SC2015
 set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
-T="$(mktemp -d)"
-trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_develop_pr: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_develop_pr: $*"; }
+CASE_NAME=ci_develop_pr
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
+case_forge_fixture r -b develop
 
 CLI="$SUITE/scripts/ci-flow-check.sh"
-export FAKE_GH="$T/gh"
-mkdir -p "$FAKE_GH/resp" "$T/bin"
-cp "$SUITE/tests/hooks/fake-gh-forge" "$T/bin/gh"
-chmod +x "$T/bin/gh"
-export PATH="$T/bin:$PATH"
-export GIT_CONFIG_GLOBAL="$T/gitconfig" HOME="$T/home"
-: >"$GIT_CONFIG_GLOBAL"
-mkdir -p "$HOME"
-git init -q -b develop "$T/r"
-cd "$T/r"
-git config user.email t@example.com
-git config user.name tester
 git remote add origin git@github.com:o/r.git
 export QS_BR_MAINLINE=develop
 

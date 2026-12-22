@@ -13,11 +13,12 @@ done
 unset _pub_mod
 
 # --- git publicar with branches.flow = squash ----------------------------------------------------
-# State of one run, set by publish_local_release: PUB_TIP the '<v>/RELEASE' tip being published.
+# State of one run: PUB_TIP the '<v>/RELEASE' tip being published, PUB_BASE the develop commit it
+# lands on, PUB_OLD the tip before git publicar rebased it (empty when it did not).
 # PUB_AGAIN: the command that resumes after a stopped rebase (git subir sets it; empty means
 # git publicar --version <v>). PUB_TOKEN: the placeholder of a release-owned line while
 # publish_solve_file merges a release file; PUB_POMS: the "|a|b|" artifactIds of the RELEASE side.
-PUB_MODE=push PUB_TIP="" PUB_AGAIN="" PUB_TOKEN='@@qs:release-owned@@' PUB_POMS="|"
+PUB_MODE=push PUB_TIP="" PUB_BASE="" PUB_OLD="" PUB_AGAIN="" PUB_TOKEN='@@qs:release-owned@@' PUB_POMS="|"
 
 # publish_delivery <branch>: resolve how a release lands on <branch> (branches.delivery through
 # qs_delivery_resolve) and print the line of an `auto` decision that fell back to a direct push,
@@ -415,24 +416,86 @@ publish_versions_trailer() {
 	done < <(git log --reverse --format=%B "$tip" "^$base" -- | sed -n 's/^Squashes: \([^ ]*\) \([0-9a-f]\{40\}\)[[:space:]]*$/\1 \2/p' | awk '!seen[$0]++')
 }
 
+# publish_write_commit <base> <tip>: commit the index as the release commit, with the message of
+# publish_message; the hooks run. The one place both delivery modes write that commit.
+# Arguments: $1 the develop commit; $2 the RELEASE tip. Returns: 0 when committed with the tree of
+# <tip>, 1 otherwise (the caller undoes what it staged).
+publish_write_commit() {
+	local base="$1" tip="$2" msg
+	msg="$(git rev-parse --absolute-git-dir)/quality-suite/PUBLISH_MSG"
+	mkdir -p "$(dirname "$msg")"
+	publish_message "$base" "$tip" >"$msg"
+	git commit -q --cleanup=whitespace -F "$msg" &&
+		[ "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$tip^{tree}")" ]
+}
+
+# publish_begin: the checks git publicar makes before anything else: forget a stale publish state,
+# resume a stopped rebase of REL_RELEASE, require a clean tree, fetch, require REL_RELEASE.
+# Arguments: none; reads REL_RELEASE REL_VERSION. Returns: 0; exits through die on a refusal.
+publish_begin() {
+	publish_forget_stale
+	if rebase_in_progress; then
+		[ "$(rebase_state head-name)" = "refs/heads/$REL_RELEASE" ] ||
+			die "a rebase is stopped: finish it (git rebase --continue) or give it up (git rebase --abort), then run git publicar again"
+		say "resuming the rebase of $REL_RELEASE onto $QS_BR_MAINLINE..."
+		publish_rebase "$(rebase_state onto)"
+	fi
+	require_clean || die "working tree not clean: commit or stash first"
+	fetch_origin
+	exists_branch "$REL_RELEASE" || die "'$REL_RELEASE' does not exist: prepare it first with git release --version $REL_VERSION"
+}
+
+# publish_ends: the two commits git publicar works with: the local RELEASE tip
+# (publish_local_release) and the develop commit it lands on.
+# Arguments: none. Sets PUB_TIP and PUB_BASE. Returns: 0; exits through die when local and origin
+# diverged or develop does not exist.
+publish_ends() {
+	publish_local_release
+	[ "$(branch_tip "$QS_BR_MAINLINE")" = diverged ] && die "$QS_BR_MAINLINE: local and origin diverged; pull it first"
+	PUB_BASE="$(best_ref "$QS_BR_MAINLINE" || true)"
+	[ -n "$PUB_BASE" ] || die "'$QS_BR_MAINLINE' does not exist"
+	PUB_BASE="$(git rev-parse "$PUB_BASE^{commit}")"
+}
+
+# publish_rebase_release <base> <tip>: rebase REL_RELEASE onto <base> when <tip> does not contain
+# it, recording the origin tip first (git config qs.publish.<v>.from).
+# Arguments: $1 the develop commit; $2 the RELEASE tip. Sets PUB_TIP to the tip to publish and
+# PUB_OLD to <tip> when it was rebased, else empty. Returns: 0; exits through die on a stop.
+publish_rebase_release() {
+	local base="$1" tip="$2"
+	PUB_TIP="$tip" PUB_OLD=""
+	! git merge-base --is-ancestor "$base" "$tip" || return 0
+	[ -n "$(git config "qs.publish.$REL_VERSION.from" 2>/dev/null || true)" ] ||
+		git config "qs.publish.$REL_VERSION.from" "$(git rev-parse -q --verify "refs/remotes/origin/$REL_RELEASE" || echo "$tip")"
+	publish_rebase "$base"
+	PUB_OLD="$tip"
+	PUB_TIP="$(git rev-parse "refs/heads/$REL_RELEASE")"
+}
+
+# publish_unrebase: after a failed release commit, put REL_RELEASE back where it was before
+# publish_rebase_release (HEAD is left detached); nothing when it did not rebase.
+# Arguments: none; reads PUB_OLD PUB_TIP. Returns: 0.
+publish_unrebase() {
+	[ -n "$PUB_OLD" ] || return 0
+	git checkout -q --detach
+	git update-ref "refs/heads/$REL_RELEASE" "$PUB_OLD" "$PUB_TIP"
+	git config --unset "qs.publish.$REL_VERSION.from" 2>/dev/null || true
+}
+
 # publish_commit <base> <tip>: ONE single-parent commit on develop with the tree of <tip> (the
 # rebased RELEASE, which contains <base>) and publish_message; the hooks run. Local develop is
 # first brought to <base> (a fast-forward to origin). On any failure develop goes back to where it
 # was and the RELEASE branch is checked out.
 # Arguments: $1 the develop commit; $2 the RELEASE tip. Returns: 0 when committed, 1 otherwise.
 publish_commit() {
-	local base="$1" tip="$2" msg old
-	msg="$(git rev-parse --absolute-git-dir)/quality-suite/PUBLISH_MSG"
-	mkdir -p "$(dirname "$msg")"
-	publish_message "$base" "$tip" >"$msg"
+	local base="$1" tip="$2" old
 	old="$(git rev-parse -q --verify "refs/heads/$QS_BR_MAINLINE" || true)"
 	if [ -n "$old" ]; then
 		git checkout -q "$QS_BR_MAINLINE"
 	else git checkout -q -b "$QS_BR_MAINLINE" --track "origin/$QS_BR_MAINLINE"; fi
 	if { [ "$(git rev-parse HEAD)" = "$base" ] || git merge -q --ff-only "$base"; } &&
 		quiet_merge -c merge.ff=true merge -q --squash "$tip" &&
-		git commit -q --cleanup=whitespace -F "$msg" &&
-		[ "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$tip^{tree}")" ]; then
+		publish_write_commit "$base" "$tip"; then
 		return 0
 	fi
 	if [ -n "$old" ]; then git reset -q --hard "$old"; else git reset -q --hard HEAD; fi
@@ -540,28 +603,15 @@ publish_reset() {
 # Arguments: none; reads the REL_* variables of release_args. Returns: 0; exits through die on a
 # refusal, a stop or a failure.
 publish_squash() {
-	local start base tip old remote dev landed=0 rebased=0 entry
+	local start base tip remote dev landed=0 entry
 	cd "$(git rev-parse --show-toplevel)"
-	publish_forget_stale
-	if rebase_in_progress; then
-		[ "$(rebase_state head-name)" = "refs/heads/$REL_RELEASE" ] ||
-			die "a rebase is stopped: finish it (git rebase --continue) or give it up (git rebase --abort), then run git publicar again"
-		say "resuming the rebase of $REL_RELEASE onto $QS_BR_MAINLINE..."
-		publish_rebase "$(rebase_state onto)"
-	fi
-	require_clean || die "working tree not clean: commit or stash first"
-	fetch_origin
-	exists_branch "$REL_RELEASE" || die "'$REL_RELEASE' does not exist: prepare it first with git release --version $REL_VERSION"
+	publish_begin
 	for start in "$REL_RELEASE" "$QS_BR_MAINLINE"; do
 		! checked_out_elsewhere "$start" || die "'$start' is checked out in another worktree: free it there first (git switch -)"
 	done
 	start="$(current_branch || true)"
-	publish_local_release
-	tip="$PUB_TIP"
-	[ "$(branch_tip "$QS_BR_MAINLINE")" = diverged ] && die "$QS_BR_MAINLINE: local and origin diverged; pull it first"
-	base="$(best_ref "$QS_BR_MAINLINE" || true)"
-	[ -n "$base" ] || die "'$QS_BR_MAINLINE' does not exist"
-	base="$(git rev-parse "$base^{commit}")"
+	publish_ends
+	tip="$PUB_TIP" base="$PUB_BASE"
 	dev="$(git rev-parse -q --verify "refs/heads/$QS_BR_MAINLINE" || true)"
 	if [ -n "$dev" ] && git log -1 --format=%B "$dev" | grep -xF "Squashed: $REL_RELEASE $tip" >/dev/null; then
 		landed=1 # resumed after the develop commit
@@ -582,20 +632,10 @@ publish_squash() {
 	fi
 	confirm "Publish $REL_VERSION as $REL_TAG?" || die "cancelled; nothing was changed"
 	if [ "$landed" = 0 ]; then
-		old="$tip"
-		if ! git merge-base --is-ancestor "$base" "$tip"; then
-			[ -n "$(git config "qs.publish.$REL_VERSION.from" 2>/dev/null || true)" ] ||
-				git config "qs.publish.$REL_VERSION.from" "$(git rev-parse -q --verify "refs/remotes/origin/$REL_RELEASE" || echo "$old")"
-			publish_rebase "$base"
-			rebased=1
-			tip="$(git rev-parse "refs/heads/$REL_RELEASE")"
-		fi
+		publish_rebase_release "$base" "$tip"
+		tip="$PUB_TIP"
 		if ! publish_commit "$base" "$tip"; then
-			if [ "$rebased" = 1 ]; then
-				git checkout -q --detach
-				git update-ref "refs/heads/$REL_RELEASE" "$old" "$tip"
-				git config --unset "qs.publish.$REL_VERSION.from" 2>/dev/null || true
-			fi
+			publish_unrebase
 			git checkout -q "${start:-$REL_RELEASE}" 2>/dev/null || git checkout -q "$REL_RELEASE"
 			die "the commit on $QS_BR_MAINLINE failed (see the hook messages above); nothing was changed"
 		fi

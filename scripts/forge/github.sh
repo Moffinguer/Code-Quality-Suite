@@ -43,6 +43,27 @@ except ValueError:
 sys.exit(0 if any(r.get("type") == "pull_request" for r in rules) else 1)'
 }
 
+# Ask whether a commit belongs to a pull request (GET repos/<repo>/commits/<sha>/pulls).
+# Arguments: sha [base]. Without base a merged PR is asked for, with it any PR into that branch.
+# Returns: 0 such a PR holds the commit, 1 none does, 2 no Python 3, API or parse error.
+forge_commit_has_pr() {
+	local out py
+	py="$(qs_python)" || return 2
+	out="$(forge_gh api "repos/$QS_FORGE_REPO/commits/$1/pulls" 2>/dev/null)" || return 2
+	printf '%s' "$out" | "$py" -I -c '
+import json, sys
+try:
+    prs = json.load(sys.stdin)
+except ValueError:
+    sys.exit(2)
+base = sys.argv[1]
+if base:
+    found = any((p.get("base") or {}).get("ref") == base for p in prs)
+else:
+    found = any(p.get("merged_at") for p in prs)
+sys.exit(0 if found else 1)' "${2:-}"
+}
+
 # Open a pull request, or reuse the open one with the same head and base.
 # Arguments: head base title body-file. Output: "<number> <url>". Returns: 0, 1 on failure.
 forge_pr_open() {

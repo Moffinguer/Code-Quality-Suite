@@ -4,9 +4,10 @@
 # the isolated git/HOME settings, then calls run_cases. A case file is run as its own bash
 # process; it sources this file and uses ok, fail and case_sandbox.
 
-# fail MESSAGE...: print "FAIL: <message>" to stderr and exit 1.
+# fail MESSAGE...: print "FAIL: <message>" to stderr and exit 1. A case that sets CASE_NAME
+# gets "<CASE_NAME>: " in front of the message.
 fail() {
-	echo "FAIL: $*" >&2
+	echo "FAIL: ${CASE_NAME:+$CASE_NAME: }$*" >&2
 	exit 1
 }
 
@@ -16,8 +17,8 @@ sedi() {
 	sed -i.bak "$@" && rm -f "$f.bak"
 }
 
-# ok MESSAGE...: print "ok   <message>" to stdout.
-ok() { echo "ok   $*"; }
+# ok MESSAGE...: print "ok   <message>" to stdout, prefixed like fail when CASE_NAME is set.
+ok() { echo "ok   ${CASE_NAME:+$CASE_NAME: }$*"; }
 
 # case_sandbox [FLOW]: create a fresh repo with the suite installed, a bare "origin" and an
 # initial commit on branch develop, then cd into it. Sets CASE_REPO (a unique "$T/case-XXXX"
@@ -50,13 +51,7 @@ case_sandbox() {
 	# why: the rules file is created by the first commit
 	git commit -q -m "chore: initial" || fail "initial commit in $CASE_REPO"
 	if [ -n "$flow" ]; then
-		python3 - "$flow" <<'PY'
-import json, sys
-p = ".quality-rules.json"
-d = json.load(open(p))
-d.setdefault("branches", {})["flow"] = sys.argv[1]
-json.dump(d, open(p, "w"), indent=2)
-PY
+		case_set_flow "$flow"
 	fi
 	git push -q origin develop 2>/dev/null || fail "push develop in $CASE_REPO"
 }
@@ -95,17 +90,21 @@ WRAP
 	export GIT_EXEC_PATH="$dir/exec"
 }
 
-# case_set_flow FLOW: write FLOW (squash or merge) to branches.flow of the sandbox rules file.
+# case_set_branch KEY VALUE: write VALUE to branches.KEY of the rules file of the current repo.
 # Errors: exits 1 through fail when the file cannot be edited.
-case_set_flow() {
-	python3 - "$1" <<'PY' || fail "case_set_flow: cannot set flow $1"
+case_set_branch() {
+	python3 - "$1" "$2" <<'PY' || fail "case_set_branch: cannot set $1 to $2"
 import json, sys
 p = ".quality-rules.json"
 d = json.load(open(p))
-d.setdefault("branches", {})["flow"] = sys.argv[1]
+d.setdefault("branches", {})[sys.argv[1]] = sys.argv[2]
 json.dump(d, open(p, "w"), indent=2)
 PY
 }
+
+# case_set_flow FLOW: write FLOW (squash or merge) to branches.flow of the sandbox rules file.
+# Errors: exits 1 through fail when the file cannot be edited.
+case_set_flow() { case_set_branch flow "$1"; }
 
 # case_push_merge_flow PUSH_ARGS...: run "git push -q PUSH_ARGS" with branches.flow = merge in the
 # sandbox rules file, then put flow = squash back. A case needs it to push a merge commit that
@@ -329,6 +328,94 @@ case_tag_of() {
 		printf '%s' "$t"
 		return 0
 	done
+}
+
+# serve METHOD PATH JSON: store the fake gh's answer for METHOD PATH under $FAKE_GH/resp.
+serve() { printf '%s' "$3" >"$FAKE_GH/resp/${1}_$(printf '%s' "$2" | tr '/?&=:' '_____')"; }
+
+# case_serve_new_pr VERSION NUMBER: the fake gh has no open pull request of VERSION/RELEASE into
+# develop and answers the next creation with pull request NUMBER.
+case_serve_new_pr() {
+	serve GET "repos/o/r/pulls?state=open&head=o:$1/RELEASE&base=develop" '[]'
+	serve POST 'repos/o/r/pulls' "{\"number\": $2, \"html_url\": \"https://github.com/o/r/pull/$2\"}"
+}
+
+# case_isolate: point GIT_CONFIG_GLOBAL (emptied) and HOME (created) at files under $T, so a case
+# never reads or writes the real global configuration. Exports both.
+case_isolate() {
+	export GIT_CONFIG_GLOBAL="$T/gitconfig" HOME="$T/home"
+	: >"$GIT_CONFIG_GLOBAL"
+	mkdir -p "$HOME"
+}
+
+# case_repo DIR [GIT_INIT_ARG...]: git init DIR with those arguments, cd into it and set the test
+# identity. No suite is installed. Errors: exits 1 through fail when a step does not work.
+case_repo() {
+	local dir="$1"
+	shift
+	git init -q "$@" "$dir" || fail "case_repo: git init $dir"
+	cd "$dir" || fail "cannot enter $dir"
+	git config user.email t@example.com
+	git config user.name tester
+}
+
+# case_forge_fixture NAME [GIT_INIT_ARG...]: the standalone fixture of the forge cases: a new temp
+# dir T (removed on exit), an isolated git configuration, the fake gh of case_pr_forge_setup and
+# the repo $T/NAME (cd into it). Errors: exits 1 through fail when a step does not work.
+case_forge_fixture() {
+	local name="$1"
+	shift
+	T="$(mktemp -d)" || fail "case_forge_fixture: mktemp"
+	trap 'rm -rf "$T"' EXIT
+	case_isolate
+	case_pr_forge_setup
+	case_repo "$T/$name" "$@"
+}
+
+# run_check REF BEFORE AFTER: run the history check of $CLI in the current repo; sets OUT (stdout
+# and stderr) and RC (its exit code).
+run_check() {
+	# shellcheck disable=SC2034 # OUT and RC are read by the calling case
+	OUT="$(bash "$CLI" history --ref "$1" --before "$2" --after "$3" 2>&1)" && RC=0 || RC=$?
+}
+
+# case_history_fixture: the fixture of the history check cases: sets CLI, drops the inherited
+# suite variables and makes the repo $T/r (branch develop, one root commit), then cd into it.
+# Errors: exits 1 through fail when a step does not work.
+case_history_fixture() {
+	CLI="$SUITE/scripts/ci-flow-check.sh"
+	unset QUALITY_SUITE_DIR QS_POLICY_LOADED
+	case_repo "$T/r" -b develop
+	git commit -q --allow-empty -m "chore: root" || fail "case_history_fixture: root commit"
+}
+
+# case_messages_fixture: the fixture of the message check cases: exports QUALITY_SUITE_DIR, sets
+# CLI and makes the repo $T/r (branch main, one root commit made without hooks), then cd into it.
+# Errors: exits 1 through fail when a step does not work.
+case_messages_fixture() {
+	export QUALITY_SUITE_DIR="$SUITE"
+	CLI="$SUITE/scripts/ci-flow-check.sh"
+	case_repo "$T/r" -b main
+	git commit -q --allow-empty -m "chore: root" --no-verify || fail "case_messages_fixture: root commit"
+}
+
+# case_pr_release_fixture VERSION: the fixture of the end to end pull request cases: the tree
+# VERSION with OT 100 (one feature) integrated, the OT and the version released, develop checked
+# out with branches.delivery = pr and FORGE_URL exported as a GitHub origin. Call
+# case_pr_forge_setup wrapper first. Errors: exits 1 through fail when a step does not work.
+case_pr_release_fixture() {
+	case_publish_tree "$1"
+	if ! { git np 100 >/dev/null && git push -q origin "$1/100/ORIGINAL" 2>/dev/null; }; then fail "OT 100"; fi
+	git nr work >/dev/null || fail "nr work"
+	case_commit feature.txt f "feat: add feature"
+	git integra --yes -m "feat(feature): add the feature" >/dev/null 2>&1 || fail "integra"
+	git push -q origin "$1/100/ORIGINAL" 2>/dev/null || fail "push OT ORIGINAL"
+	git release --yes >/dev/null 2>&1 || fail "OT release"
+	git release --version "$1" --yes >/dev/null 2>&1 || fail "version release"
+	git checkout -q develop
+	case_set_branch delivery pr
+	# why: FORGE_URL is the origin the forge layer sees (case_pr_forge_setup wraps git for it)
+	export FORGE_URL=git@github.com:o/r.git
 }
 
 # run_cases DIR: run every DIR/*.sh in name order, each as its own bash process. Stops at the

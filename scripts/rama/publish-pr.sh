@@ -14,14 +14,10 @@
 # Arguments: $1 the develop commit; $2 the RELEASE tip. Returns: 0 when committed (REL_RELEASE is
 # checked out at the new commit), 1 otherwise.
 publish_pr_build() {
-	local base="$1" tip="$2" msg
-	msg="$(git rev-parse --absolute-git-dir)/quality-suite/PUBLISH_MSG"
-	mkdir -p "$(dirname "$msg")"
-	publish_message "$base" "$tip" >"$msg"
+	local base="$1" tip="$2"
 	git checkout -q "$REL_RELEASE" || return 1
 	if git reset -q --soft "$base" &&
-		git commit -q --cleanup=whitespace -F "$msg" &&
-		[ "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$tip^{tree}")" ]; then
+		publish_write_commit "$base" "$tip"; then
 		return 0
 	fi
 	git reset -q --hard "$tip"
@@ -63,7 +59,7 @@ publish_pr_push() {
 # Arguments: none; reads the REL_* variables of release_args. Returns: 0; exits through die on a
 # refusal, a stop or a failure.
 qs_publish_pr_open() {
-	local start base tip old rebased=0 entry rc=0 out num url body
+	local start base tip entry rc=0 out num url body
 	cd "$(git rev-parse --show-toplevel)" || die "cannot enter the top of the work tree"
 	has_origin || die "branches.delivery is pr but there is no origin remote; nothing was changed"
 	[ "$REL_PUSH" = 1 ] || die "--no-push cannot open a pull request; nothing was changed"
@@ -73,24 +69,11 @@ qs_publish_pr_open() {
 	3) die "branches.delivery is pr but the origin host has no forge provider: set branches.delivery to push; nothing was changed" ;;
 	*) die "branches.delivery is pr but gh is missing or not logged in: gh auth login, or set branches.delivery to push; nothing was changed" ;;
 	esac
-	publish_forget_stale
-	if rebase_in_progress; then
-		[ "$(rebase_state head-name)" = "refs/heads/$REL_RELEASE" ] ||
-			die "a rebase is stopped: finish it (git rebase --continue) or give it up (git rebase --abort), then run git publicar again"
-		say "resuming the rebase of $REL_RELEASE onto $QS_BR_MAINLINE..."
-		publish_rebase "$(rebase_state onto)"
-	fi
-	require_clean || die "working tree not clean: commit or stash first"
-	fetch_origin
-	exists_branch "$REL_RELEASE" || die "'$REL_RELEASE' does not exist: prepare it first with git release --version $REL_VERSION"
+	publish_begin
 	! checked_out_elsewhere "$REL_RELEASE" || die "'$REL_RELEASE' is checked out in another worktree: free it there first (git switch -)"
 	start="$(current_branch || true)"
-	publish_local_release
-	tip="$PUB_TIP"
-	[ "$(branch_tip "$QS_BR_MAINLINE")" = diverged ] && die "$QS_BR_MAINLINE: local and origin diverged; pull it first"
-	base="$(best_ref "$QS_BR_MAINLINE" || true)"
-	[ -n "$base" ] || die "'$QS_BR_MAINLINE' does not exist"
-	base="$(git rev-parse "$base^{commit}")"
+	publish_ends
+	tip="$PUB_TIP" base="$PUB_BASE"
 	[ -z "$(publish_remote_tag)" ] || die "tag '$REL_TAG' is already on origin; give another: git publicar <tag> --version $REL_VERSION"
 	entry="$(version_section "$tip" | sed '1d' | sed '/./,$!d')"
 	[ -n "$entry" ] || echo "[rama] WARN: $QS_BR_CHANGELOG on $REL_RELEASE has no entry for $REL_VERSION" >&2
@@ -100,20 +83,10 @@ qs_publish_pr_open() {
 	echo "Plan: $(git merge-base --is-ancestor "$base" "$tip" || echo "rebase $REL_RELEASE onto $QS_BR_MAINLINE, ")ONE release commit on $REL_RELEASE (\"$(release_subject "$REL_TAG")\"), tag $REL_TAG local (not pushed), push $REL_RELEASE, open the pull request into $QS_BR_MAINLINE; $QS_BR_MAINLINE does not move"
 	confirm "Open the pull request for $REL_VERSION as $REL_TAG?" || die "cancelled; nothing was changed"
 	if ! publish_pr_built "$base"; then
-		old="$tip"
-		if ! git merge-base --is-ancestor "$base" "$tip"; then
-			[ -n "$(git config "qs.publish.$REL_VERSION.from" 2>/dev/null || true)" ] ||
-				git config "qs.publish.$REL_VERSION.from" "$(git rev-parse -q --verify "refs/remotes/origin/$REL_RELEASE" || echo "$old")"
-			publish_rebase "$base"
-			rebased=1
-			tip="$(git rev-parse "refs/heads/$REL_RELEASE")"
-		fi
+		publish_rebase_release "$base" "$tip"
+		tip="$PUB_TIP"
 		if ! publish_pr_build "$base" "$tip"; then
-			if [ "$rebased" = 1 ]; then
-				git checkout -q --detach
-				git update-ref "refs/heads/$REL_RELEASE" "$old" "$tip"
-				git config --unset "qs.publish.$REL_VERSION.from" 2>/dev/null || true
-			fi
+			publish_unrebase
 			git checkout -q "${start:-$REL_RELEASE}" 2>/dev/null || true
 			die "the release commit on $REL_RELEASE failed (see the hook messages above); nothing was pushed"
 		fi

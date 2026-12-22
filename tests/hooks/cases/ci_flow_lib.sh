@@ -7,11 +7,9 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_flow_lib: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_flow_lib: $*"; }
+CASE_NAME=ci_flow_lib
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
 
 CLI="$SUITE/scripts/ci-flow-check.sh"
 mkdir -p "$T/checks"

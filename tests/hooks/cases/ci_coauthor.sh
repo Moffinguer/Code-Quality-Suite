@@ -7,20 +7,11 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_coauthor: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_coauthor: $*"; }
+CASE_NAME=ci_coauthor
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
+case_messages_fixture
 
-export QUALITY_SUITE_DIR="$SUITE"
-CLI="$SUITE/scripts/ci-flow-check.sh"
-
-git init -q -b main "$T/r"
-cd "$T/r"
-git config user.email t@example.com
-git config user.name tester
-git commit -q --allow-empty -m "chore: root" --no-verify
 base="$(git rev-parse HEAD)"
 
 # commit_msg SUBJECT [BODY]: an empty commit with that message, made without hooks.

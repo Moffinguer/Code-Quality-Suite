@@ -7,11 +7,9 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_tags_trace: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_tags_trace: $*"; }
+CASE_NAME=ci_tags_trace
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
 
 CLI="$SUITE/scripts/ci-flow-check.sh"
 R=refs/heads/2.0.0/RELEASE
@@ -24,8 +22,9 @@ git remote add origin "$T/o.git"
 # why: the sandbox origin is edited with plumbing, never pushed to: the installed pre-push would
 # judge the fixture (immutable tags, messages) and this case tests the CI check only
 echo "$T/r/.git/objects" >"$T/o.git/objects/info/alternates"
-# oset REF SHA / odel REF: set or delete a ref of the sandbox origin. Arguments as named.
+# oset REF SHA: point REF of the sandbox origin at SHA. No output.
 oset() { git -C "$T/o.git" update-ref "$1" "$2"; }
+# odel REF: delete REF of the sandbox origin. No output.
 odel() { git -C "$T/o.git" update-ref -d "$1"; }
 
 # mk VERSION SECTIONS MESSAGE PARENT...: commit-tree (no hook) with that VERSION and changelog.

@@ -7,23 +7,10 @@
 # shellcheck disable=SC2015
 set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
-T="$(mktemp -d)"
-trap 'rm -rf "$T"' EXIT
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
-export FAKE_GH="$T/gh"
-mkdir -p "$FAKE_GH/resp" "$T/bin"
-cp "$SUITE/tests/hooks/fake-gh-forge" "$T/bin/gh"
-chmod +x "$T/bin/gh"
-export PATH="$T/bin:$PATH"
-export GIT_CONFIG_GLOBAL="$T/gitconfig" HOME="$T/home"
-: >"$GIT_CONFIG_GLOBAL"
-mkdir -p "$HOME"
-git init -q "$T/repo"
-cd "$T/repo"
-git config user.email t@example.com
-git config user.name tester
+case_forge_fixture repo
 git remote add origin git@github.com:o/r.git
 
 # shellcheck source=scripts/forge/delivery.sh

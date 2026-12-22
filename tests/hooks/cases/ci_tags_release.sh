@@ -7,11 +7,9 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_tags_release: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_tags_release: $*"; }
+CASE_NAME=ci_tags_release
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
 
 CLI="$SUITE/scripts/ci-flow-check.sh"
 git init -q -b main "$T/r"

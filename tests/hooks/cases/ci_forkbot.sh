@@ -7,20 +7,10 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_forkbot: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_forkbot: $*"; }
-
-export QUALITY_SUITE_DIR="$SUITE"
-CLI="$SUITE/scripts/ci-flow-check.sh"
-
-git init -q -b main "$T/r"
-cd "$T/r"
-git config user.email t@example.com
-git config user.name tester
-git commit -q --allow-empty -m "chore: root" --no-verify
+CASE_NAME=ci_forkbot
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
+case_messages_fixture
 
 # mk SUBJECT BODY [AUTHOR_EMAIL] [COMMITTER_NAME] [COMMITTER_EMAIL]: empty commit without hooks.
 mk() {

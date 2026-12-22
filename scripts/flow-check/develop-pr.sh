@@ -7,24 +7,6 @@
 # Loaded by scripts/ci-flow-check.sh after develop.sh (fc_develop_pr). Needs the forge layer
 # (scripts/forge/delivery.sh) and QUALITY_SUITE_DIR. Mainline name: QS_BR_MAINLINE.
 
-# fc_develop_pr_merged SHA: ask the forge whether a merged pull request holds the commit
-# (GET repos/<repo>/commits/<sha>/pulls; the forge layer has no such function yet, so it lives
-# here). Needs forge_load done (QS_FORGE_REPO, forge_gh). Arguments: $1 commit sha.
-# Return value: 0 a merged PR holds it, 1 none, 2 API or parse error or no Python 3 (qs_python
-# from scripts/qs-common.sh, sourced by the forge layer).
-fc_develop_pr_merged() {
-	local out py
-	py="$(qs_python)" || return 2
-	out="$(forge_gh api "repos/$QS_FORGE_REPO/commits/$1/pulls" 2>/dev/null)" || return 2
-	printf '%s' "$out" | "$py" -I -c '
-import json, sys
-try:
-    prs = json.load(sys.stdin)
-except ValueError:
-    sys.exit(2)
-sys.exit(0 if any(p.get("merged_at") for p in prs) else 1)'
-}
-
 # fc_develop_pr REF BEFORE AFTER REMOTE: CI entry of the part.
 # Arguments: as ci-flow-check.sh. Output: findings through fc_finding, notices on stdout.
 # Return value: 0 (findings counted by fc_finding).
@@ -46,7 +28,7 @@ fc_develop_pr() {
 		[ -n "$c" ] || continue
 		short="${c:0:10}"
 		rc=0
-		fc_develop_pr_merged "$c" || rc=$?
+		forge_commit_has_pr "$c" || rc=$?
 		case "$rc" in
 		0) ;;
 		1) fc_finding develop "$main" "commit $short has no merged pull request" "delivery is pr: land commits on $main through a pull request" ;;

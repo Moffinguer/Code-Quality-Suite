@@ -136,10 +136,7 @@ release_analyse() {
 		REL_ERRORS+=("'$REL_TOP' does not exist (git arbol $v)")
 		return 0
 	}
-	REL_TIP="$(branch_tip "$REL_TOP")"
-	[ "$REL_TIP" = diverged ] && REL_ERRORS+=("$REL_TOP: local and origin diverged; run git subir on it first")
-	REL_BASE="$(best_ref "$QS_BR_MAINLINE" || true)"
-	[ -n "$REL_BASE" ] || REL_ERRORS+=("'$QS_BR_MAINLINE' does not exist")
+	rel_tip_and_base "$REL_TOP"
 	[ "$REL_TIP" = diverged ] || REL_CL_BASE="$REL_BASE"
 	if exists_ref "refs/heads/$QS_BR_MAINLINE" && exists_ref "refs/remotes/origin/$QS_BR_MAINLINE" &&
 		[ "$(branch_tip "$QS_BR_MAINLINE")" = diverged ]; then

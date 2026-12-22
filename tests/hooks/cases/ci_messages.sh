@@ -7,11 +7,9 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "$0")/../../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-fail() {
-	echo "FAIL: ci_messages: $*" >&2
-	exit 1
-}
-ok() { echo "ok   ci_messages: $*"; }
+CASE_NAME=ci_messages
+# shellcheck source=tests/hooks/case-lib.sh
+. "$SUITE/tests/hooks/case-lib.sh"
 
 export QUALITY_SUITE_DIR="$SUITE"
 CLI="$SUITE/scripts/ci-flow-check.sh"
@@ -24,9 +22,9 @@ git config user.name tester
 git commit -q --allow-empty -m "chore: root" --no-verify
 base="$(git rev-parse HEAD)"
 
+n=0
 # commit_with SUBJECT [FILES_MODE]: stage one new file and commit it with a message whose Files:
 # block is "good" (matches the diff, default), "none", "missing" or "extra".
-n=0
 commit_with() {
 	local subject="$1" mode="${2:-good}" block
 	n=$((n + 1))
