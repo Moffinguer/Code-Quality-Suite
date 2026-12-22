@@ -43,7 +43,7 @@ def _evaluate(condition, ctx):
     code = "".join(out)
     if re.search(r"__|import|\bexec\b", code):
         raise ValueError(code)
-    return bool(eval(code, {"__builtins__": {}}, {"ctx": ctx}))  # noqa: S307
+    return bool(eval(code, {"__builtins__": {}}, {"ctx": ctx}))
 
 
 def _ctx(result="failure", event="push", ref="refs/heads/develop", ref_type="branch", fork=False):
