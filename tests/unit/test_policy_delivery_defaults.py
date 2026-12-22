@@ -58,7 +58,9 @@ class DeliveryDefaultsTest(unittest.TestCase):
         data = copy.deepcopy(load_json(RULES))
         self.assertEqual(policy.validate(data), [])
         schema_keys = load_json(SCHEMA)["properties"]["branches"]["properties"]
-        unknown = sorted(k for k in data["branches"] if k not in schema_keys)
+        # why: a "why" or "<key>_why" sibling explains a value for the drift tool (G8)
+        keys = [k for k in data["branches"] if k != "why" and not k.endswith("_why")]
+        unknown = sorted(k for k in keys if k not in schema_keys)
         self.assertEqual(unknown, [], "branches keys missing from the schema")
         self.assertIn(data["branches"].get("delivery", "auto"), policy.DELIVERIES)
 

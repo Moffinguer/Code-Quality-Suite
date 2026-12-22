@@ -60,8 +60,16 @@ class CiRulesTemplateTest(unittest.TestCase):
         self.assertEqual(out, [])
 
     def test_equals_tracked_file(self):
-        """The template is what the repository's own tracked CI rules file holds."""
-        self.assertEqual(_load(TEMPLATE), _load(TRACKED))
+        """The template is what the repository's own tracked CI rules file holds.
+
+        A branches key justified by "<key>_why" is a temporary exception of this repository.
+        """
+        template, tracked = _load(TEMPLATE), _load(TRACKED)
+        for key in [k[: -len("_why")] for k in tracked["branches"] if k.endswith("_why")]:
+            template["branches"].pop(key, None)
+            tracked["branches"].pop(key, None)
+            tracked["branches"].pop(key + "_why")
+        self.assertEqual(template, tracked)
 
 
 if __name__ == "__main__":

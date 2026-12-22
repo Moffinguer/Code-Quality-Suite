@@ -39,6 +39,22 @@ qs_state_dir() { echo "$(git rev-parse --absolute-git-dir)/quality-suite"; }
 # Arguments: $1 image; $2 label key. Returns: 0. Errors: none; an unknown image or label prints nothing.
 qs_label() { docker image inspect -f "{{ index .Config.Labels \"$2\" }}" "$1" 2>/dev/null || true; }
 
+# Print the files a diff adds or changes, NUL-separated (a renamed file by its new name). A file whose
+# only change is its mode is left out: its content was already judged, and the whole file would
+# count as changed.
+# Arguments: $1 the repository folder; then the git diff arguments that select the two sides
+# (--cached, or two revisions). Returns: 0, or git's status when the diff fails.
+qs_changed_files() {
+	local dir="$1" meta path
+	shift
+	git -C "$dir" diff --raw -z --abbrev=40 --diff-filter=ACMR "$@" | while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+		case "$meta" in *" R"* | *" C"*) IFS= read -r -d '' path ;; esac # rename/copy: source, then target
+		# meta is ":<old mode> <new mode> <old sha> <new sha> <status>", every field of fixed width
+		case "$meta" in *" M") [ "${meta:15:40}" != "${meta:56:40}" ] || continue ;; esac
+		printf '%s\0' "$path"
+	done
+}
+
 # Read a NUL-separated list file into the QS_FILES array (names with spaces/accents are safe).
 qs_read_list() {
 	QS_FILES=()

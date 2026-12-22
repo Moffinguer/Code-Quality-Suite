@@ -34,7 +34,7 @@ rules="${REPO_ROOT}/.quality-rules.json"
 check_ref() {
 	local sha="$1" base="$2" tree list n
 	list="${STATE}/files.lst"
-	git diff --name-only -z --diff-filter=ACMR "$base" "$sha" >"$list"
+	qs_changed_files . "$base" "$sha" >"$list"
 	qs_read_list "$list"
 	n="${#QS_FILES[@]}"
 	if [ "$n" -eq 0 ]; then

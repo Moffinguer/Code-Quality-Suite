@@ -76,7 +76,7 @@ fi
 
 # Staged files as a NUL-separated list (spaces, accents and long lists are safe).
 LIST="${STATE}/files.lst"
-git diff --cached --name-only -z --diff-filter=ACMR >"$LIST"
+qs_changed_files . --cached >"$LIST"
 # why: qs_read_list (sets QS_FILES) comes from scripts/qs-docker-lib.sh, loaded by qs_hook_docker_lib
 qs_read_list "$LIST"
 # shellcheck disable=SC2153

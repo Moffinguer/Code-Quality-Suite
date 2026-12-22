@@ -83,7 +83,7 @@ if [ "$PUSH" = "1" ]; then
 		: >"$LIST"
 	else
 		pb="$(ci_push_base "$PUSH_REF" "$PUSH_BEFORE" "$PUSH_AFTER")"
-		git -C "$REPO_ROOT" diff --name-only -z --diff-filter=ACMR "$pb" "$PUSH_AFTER" >"$LIST"
+		qs_changed_files "$REPO_ROOT" "$pb" "$PUSH_AFTER" >"$LIST"
 	fi
 elif [ "${ALL:-0}" = "1" ]; then
 	git -C "$REPO_ROOT" ls-files -z >"$LIST"
@@ -95,7 +95,7 @@ else
 			exit 2
 		}
 	mb="$(git merge-base HEAD "$BASE")"
-	git -C "$REPO_ROOT" diff --name-only -z --diff-filter=ACMR "$mb" HEAD >"$LIST"
+	qs_changed_files "$REPO_ROOT" "$mb" HEAD >"$LIST"
 fi
 qs_read_list "$LIST"
 if [ "${#QS_FILES[@]}" -eq 0 ]; then
