@@ -196,14 +196,14 @@ class FromGit(unittest.TestCase):
         shutil.rmtree(self.d, ignore_errors=True)
 
     def test_ot_forced(self):
-        items, _ = changelog.entries(GIT + ["-C", self.d], self.tip, self.base, ot="git")
+        items, _ = changelog.entries([*GIT, "-C", self.d], self.tip, self.base, ot="git")
         self.assertEqual(changelog.without_ot(items), [])
         block = changelog.render("5.0.0", "2026-11-02", items)
         self.assertIn(f"- Tighten generated-file matching ({self.tip[:7]}; git)", block)
         self.assertIn("### Fixed", block)
 
     def test_no_ot_is_reported(self):
-        items, _ = changelog.entries(GIT + ["-C", self.d], self.tip, self.base)
+        items, _ = changelog.entries([*GIT, "-C", self.d], self.tip, self.base)
         self.assertEqual([c["hash"] for c in changelog.without_ot(items)], [self.tip])
         self.assertIsNone(items[0]["ot"])
         self.assertNotIn(";", changelog.render("5.0.0", "2026-11-02", items).split("- ")[1])
@@ -243,7 +243,7 @@ class MigrationLine(unittest.TestCase):
         self.assertIsNone(changelog._ot_of("6.0.0/ORIGINAL", changelog.policy.OT_RX))
 
     def test_lines_have_ot_migration_breaking_first(self):
-        items, _ = changelog.entries(GIT + ["-C", self.d], self.tip, self.base)
+        items, _ = changelog.entries([*GIT, "-C", self.d], self.tip, self.base)
         self.assertEqual(changelog.without_ot(items), [])
         block = changelog.render("6.0.0", "2026-11-16", items)
         lines = [ln for ln in block.splitlines() if ln.startswith("- ")]
@@ -253,7 +253,7 @@ class MigrationLine(unittest.TestCase):
         self.assertTrue(lines[1].endswith("; MIGRATION)"))
 
     def test_build_breaking_first_under_changed(self):
-        items, _ = changelog.entries(GIT + ["-C", self.d], self.tip, self.base)
+        items, _ = changelog.entries([*GIT, "-C", self.d], self.tip, self.base)
         block = changelog.render("6.0.0", "2026-11-16", items)
         self.assertIn("### Changed\n\n- **Breaking:** Raise the Java baseline (", block)
         self.assertLess(block.index("Raise the Java baseline"), block.index("Move to Java 17"))
@@ -299,10 +299,10 @@ class Hidden(unittest.TestCase):
             _run(d, "add", f"f{i}")
             _run(d, "commit", "-q", "-m", msg)
         base, tip = _run(d, "rev-parse", "HEAD~2"), _run(d, "rev-parse", "HEAD")
-        items, omitted = changelog.entries(GIT + ["-C", d], tip, base, special=SPECIAL)
+        items, omitted = changelog.entries([*GIT, "-C", d], tip, base, special=SPECIAL)
         self.assertEqual([e["text"] for e in items], ["Module a"])
         self.assertEqual(omitted, ["refactor(ot1): tidy"])
-        items, _ = changelog.entries(GIT + ["-C", d], tip, base)
+        items, _ = changelog.entries([*GIT, "-C", d], tip, base)
         self.assertEqual(len(items), 2)
 
 
