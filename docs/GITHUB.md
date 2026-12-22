@@ -25,6 +25,23 @@ programación semanal y lanzamiento manual. Tiene estos jobs:
 Las comprobaciones de estado obligatorias son `ci / plan`, `ci / flow`, `ci / quality` y
 `ci / selftest`. Sus valores están en `.github/repo-settings.json` (clave `required_checks`).
 
+### Plataformas de selftest
+
+El job `selftest` de `selftest.yml` une dos jobs, así que la comprobación de estado conserva su
+nombre.
+
+| Sistema | Cuándo | Qué se ejecuta |
+| --- | --- | --- |
+| Linux (`linux`) | en cada ejecución de `selftest` | tests unitarios, `gen.py --check`, la batería completa de hooks |
+| Windows, Git for Windows (`portable`) | cada semana, en etiquetas y a mano | tests unitarios, los casos de `tests/hooks/portable.list`, una instalación con `bootstrap.ps1` |
+| macOS (`portable`) | cada semana, en etiquetas y a mano | `brew install bash` (hace falta bash 5), tests unitarios, los casos de `tests/hooks/portable.list` |
+
+El push de una rama o una pull request omiten `portable`, y `selftest` acepta la omisión. Un fallo en
+Windows o en macOS deja `selftest` en rojo. La imagen Docker solo se prueba en Linux: los casos de
+hooks usan un comando `docker` falso y las herramientas instaladas en el runner.
+
+Los casos que no se ejecutan ahí figuran en `portable.list` con su motivo.
+
 ## Límites de lo que la suite impone en GitHub
 
 - github.com no tiene hooks pre-receive. Actions se ejecuta después de aceptar el push. Marca la

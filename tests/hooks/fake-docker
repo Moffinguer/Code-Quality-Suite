@@ -304,7 +304,8 @@ if cmd == "run":
     while i < len(args):
         a = args[i]
         if a == "-v":
-            src, cont = args[i + 1].split(":")[:2]
+            # why: a Windows source (C:/dir) holds a colon of its own
+            src, cont = re.split(r"(?<!^[A-Za-z]):", args[i + 1])[:2]
             mounts[cont] = src
             i += 2
         elif a == "-w":
