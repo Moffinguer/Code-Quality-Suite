@@ -192,7 +192,8 @@ class ConfigTests(unittest.TestCase):
         cm.ROOT = ROOT
         config = cm.load_config(os.path.join(ROOT, ".codemetrics.json"))
         self.assertEqual(config.get("mode"), "enforce")
-        areas = config["areas"]
+        areas = {name: cm.collect(paths) for name, paths in config["areas"].items()}
+        self.assertTrue(all(areas.values()), "every area must scan at least one file")
         found = cm.breaches("dup", cm.run_dup(areas, config["window"]), config["thresholds"])
         found += cm.breaches("doc", cm.run_doc(areas), config["thresholds"])
         self.assertEqual(found, [])

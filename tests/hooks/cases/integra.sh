@@ -17,7 +17,7 @@ parents_of() { git rev-list --parents -n1 "$1" | awk '{ print NF - 1 }'; }
 body_of() { git log -1 --format=%B "$1"; }
 
 # files_of REV: print only the "<status> <path>" lines of the Files: block of REV.
-files_of() { body_of "$1" | awk '$0 == "Files:" { on = 1; next } on && $0 == "" { exit } on'; }
+files_of() { body_of "$1" | awk '$0 == "Files:" { on = 1; next } on && $0 == "" { on = 0 } on'; }
 
 # gone BRANCH: succeed when BRANCH exists neither locally nor on origin.
 gone() {

@@ -30,7 +30,7 @@ c2="$(plumb_commit local "$R" f2.txt two "chore: proposal two")"
 git switch -q "$A"
 ! rev --aplicar "$(git rev-parse develop)" >/dev/null 2>&1 && ok "RV2 a commit that is no proposal is refused" || fail "RV2: foreign commit accepted"
 rev --aplicar "$c1" >/dev/null 2>&1 || fail "RV2: --aplicar c1"
-[ -f f1.txt ] && [ ! -f f2.txt ] && git log -n1 --format=%B | grep -q "cherry picked from commit $c1" &&
+[ -f f1.txt ] && [ ! -f f2.txt ] && git log -n1 --format=%B | grep "cherry picked from commit $c1" >/dev/null &&
 	ok "RV2 --aplicar <c1> brings only c1 (cherry-pick -x)" || fail "RV2: only c1"
 [ "$(git rev-parse "$R")" = "$c2" ] && ok "RV2 REVIEW is untouched" || fail "RV2: REVIEW moved"
 rev --aplicar >/dev/null 2>&1 || fail "RV2: --aplicar all"

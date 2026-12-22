@@ -196,7 +196,7 @@ ot_change_in() {
 	pid="$(git diff "$c^" "$c" | git patch-id --stable | cut -d' ' -f1)"
 	[ -n "$pid" ] || return 0
 	if git log -p --no-merges --format='commit %H' "$rev" ${REL_CL_BASE:+"^$REL_CL_BASE"} -- |
-		git patch-id --stable | cut -d' ' -f1 | grep -qxF "$pid"; then
+		git patch-id --stable | cut -d' ' -f1 | grep -xF "$pid" >/dev/null; then
 		return 0
 	fi
 	idx="$(mktemp)"
@@ -476,14 +476,20 @@ ot_release_report() {
 	return 0
 }
 
-# ot_release_changes: the first-parent changes of the OT ORIGINAL since the version ORIGINAL,
-# oldest first, '- <short hash> <subject>'. Arguments: none. Returns: 0.
+# ot_release_changes: the changes of the OT ORIGINAL since the version ORIGINAL that the writer
+# will write (the engine's list, '- <text> (<hash>; <ot>)'); without the engine, the first-parent
+# commits, '- <short hash> <subject>'. Arguments: none. Returns: 0.
 ot_release_changes() {
 	echo "# OT release $REL_OT"
 	echo
 	echo "From \`$REL_TOP\` ($(git rev-parse --short "$REL_TIP")) since \`$REL_VTOP\` ($(git rev-parse --short "$REL_CL_BASE")):"
 	echo
-	git log --first-parent --no-merges --reverse --format='- %h %s' "$REL_TIP" "^$REL_CL_BASE" --
+	local notes
+	# why: the engine's own selection (it descends into merges) is what the writer will write
+	notes="$(ot_release_notes 2>/dev/null | grep '^- ' || true)"
+	if [ -n "$notes" ]; then
+		printf '%s\n' "$notes"
+	else git log --first-parent --no-merges --reverse --format='- %h %s' "$REL_TIP" "^$REL_CL_BASE" --; fi
 }
 
 # ot_changelog_preview: git changelog inside an OT (AC O1): the OT changes, the CHANGELOG.md section

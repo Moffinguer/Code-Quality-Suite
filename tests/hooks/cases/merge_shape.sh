@@ -36,7 +36,7 @@ lib() {
 xfail_row() {
 	local log="$SUITE/dev_documents/KNOWN-BUGS.md"
 	[ -f "$log" ] || return 0
-	grep -F "| $1 |" "$log" | grep -qF -- "$2" || echo "WARN: no KNOWN-BUGS.md row '$1 | $2'" >&2
+	grep -F "| $1 |" "$log" | grep -F -- "$2" >/dev/null || echo "WARN: no KNOWN-BUGS.md row '$1 | $2'" >&2
 }
 
 # xfail DATE WHERE TEXT CMD...: TEXT describes a check that fails today because of a known bug
@@ -97,12 +97,12 @@ count_in() { grep -cF -- "$2" <<<"$1" || true; }
 once() { [ "$(count_in "$1" "$2")" = 1 ]; }
 
 # preview_lists_all TEXT: succeed when the change list of a 'git changelog --ot' preview (the
-# "- <hash> <subject>" lines before the CHANGELOG.md section) has as many lines as the section has
+# "- <text> (<hash>; OT)" lines before the CHANGELOG.md section) has as many lines as the section has
 # "(<hash>; git)" lines.
 preview_lists_all() {
 	local list sect
-	list="$(sed -n '/^From /,/^## CHANGELOG/p' <<<"$1" | grep -c '^- [0-9a-f]\{7\} ' || true)"
-	sect="$(grep -c "; $OT)\$" <<<"$1" || true)"
+	list="$(sed -n "/^From /,/^## CHANGELOG/p" <<<"$1" | grep -c "^- " || true)"
+	sect="$(sed -n '/^## CHANGELOG/,$p' <<<"$1" | grep -c "; $OT)\$" || true)"
 	[ "$list" = "$sect" ]
 }
 
@@ -132,12 +132,13 @@ once "$notes" "- Own work of the OT (" && once "$notes" "- Bugfix integrated by 
 	ok "changelog: the merge integration and each plain change are listed once (a style: commit is no group)" ||
 	fail "changelog: $notes"
 out="$(git changelog --ot "$V/$OT" 2>&1)" || fail "git changelog --ot: $out"
-once "$out" "- Own work of the OT (" && once "$out" "- Bugfix integrated by merge (" && once "$out" "- Gatefix change (" &&
+sect="$(sed -n '/^## CHANGELOG/,$p' <<<"$out")"
+once "$sect" "- Own work of the OT (" && once "$sect" "- Bugfix integrated by merge (" && once "$sect" "- Gatefix change (" &&
 	grep -qF "[ok] $GF/ORIGINAL: contained in $V/$OT/ORIGINAL" <<<"$out" &&
 	grep -qF "[ok] $GF/bugfix: contained in $GF/ORIGINAL" <<<"$out" && ! grep -qF '[!!]' <<<"$out" &&
 	ok "git changelog --ot: each change once; both merged branches are 'contained', none set aside" || fail "preview: $out"
-xfail 2026-11-23 "OT release preview" "the preview change list shows the merged integrations like the section" \
-	preview_lists_all "$out"
+preview_lists_all "$out" && ok "OT release preview: the change list shows the merged integrations like the section" ||
+	fail "OT release preview list differs from the section: $out"
 
 # --- integrated checks: by ancestry -------------------------------------------------------------
 lib branch_integrated "$GF/bugfix" "$GF/ORIGINAL" && lib branch_integrated "$GF/ORIGINAL" "$V/$OT/ORIGINAL" &&

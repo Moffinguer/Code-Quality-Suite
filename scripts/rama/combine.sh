@@ -225,7 +225,7 @@ combine_take_mainline() {
 	rm -f "$t.idx"
 	git_idx "$t.idx" read-tree "$tree"
 	for f in "$@"; do
-		mode="$(git ls-tree --full-tree "$CB_BASE" -- "$f" | awk '{ print $1; exit }')"
+		mode="$(git ls-tree --full-tree "$CB_BASE" -- "$f" | awk '{ print $1 }')"
 		if [ -z "$mode" ]; then
 			git_idx "$t.idx" update-index --force-remove -- "$f"
 			continue

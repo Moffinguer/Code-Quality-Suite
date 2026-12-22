@@ -427,7 +427,7 @@ special_check_staged() {
 			echo "$f: only the DOCS branch writes the changelog (git docs)"
 			bad=1
 		done
-		if printf '%s\n' "$@" | grep -qxF -- "$QS_BR_README" && special_badge_changed; then
+		if printf '%s\n' "$@" | grep -xF -- "$QS_BR_README" >/dev/null && special_badge_changed; then
 			echo "$QS_BR_README: the version badge changes only on the DOCS branch (git docs)"
 			bad=1
 		fi
@@ -464,7 +464,7 @@ special_check_trailers() {
 	[ -n "$list" ] || return 0
 	local IFS='|'
 	for tr in $list; do
-		printf '%s\n' "$msg" | grep -qiE "^${tr}:[[:space:]]*[^[:space:]]" && continue
+		printf '%s\n' "$msg" | grep -iE "^${tr}:[[:space:]]*[^[:space:]]" >/dev/null && continue
 		echo "missing trailer '$tr:' (required on $t branches)"
 		bad=1
 	done

@@ -206,7 +206,7 @@ git branch -q -D "$F/leak"
 
 # --- L2: no false positives
 a_tip="$(git rev-parse "$F/a")"
-git log "$ORIG..$F/a" --format=%B | grep -q "cherry picked from commit" || fail "L2: fixture lost its -x lines"
+git log "$ORIG..$F/a" --format=%B | grep "cherry picked from commit" >/dev/null || fail "L2: fixture lost its -x lines"
 out="$(git merge --ff-only "$F/a" 2>&1)" || fail "L2: ff of non-TESTING work failed: $out"
 grep -q "TESTING" <<<"$out" && fail "L2: false positive on ff (cherry-picks with -x): $out"
 [ "$(git rev-parse HEAD)" = "$a_tip" ] || fail "L2: ff did not land"

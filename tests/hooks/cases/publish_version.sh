@@ -90,8 +90,8 @@ cl="$(git show "$V/RELEASE:CHANGELOG.md")"
 # --- V4: annotated tag on the RELEASE tip, local only, message = the entry ---------------------
 [ "$(git cat-file -t "$V")" = tag ] && [ "$(git rev-parse "$V^{commit}")" = "$(git rev-parse "$V/RELEASE")" ] &&
 	[ -z "$(git ls-remote --tags origin "refs/tags/$V")" ] &&
-	git tag -l --format='%(contents)' "$V" | grep -q 'reviewed by hand' &&
-	git tag -l --format='%(contents)' "$V" | grep -q '^### Fixed' &&
+	git tag -l --format='%(contents)' "$V" | grep 'reviewed by hand' >/dev/null &&
+	git tag -l --format='%(contents)' "$V" | grep '^### Fixed' >/dev/null &&
 	ok "V4: annotated tag $V on the $V/RELEASE tip, local only, message = the entry" ||
 	fail "V4: $(git tag -l --format='%(contents)' "$V")"
 
@@ -172,7 +172,7 @@ out="$(git release --version "$V" --yes 2>&1)" || fail "flow = merge: 4.x releas
 grep -q "$V prepared on $V/RELEASE" <<<"$out" && ! grep -q 'Version release' <<<"$out" &&
 	! git rev-parse -q --verify "refs/tags/$V" >/dev/null &&
 	[ -n "$(git rev-list --merges "develop..$V/RELEASE")" ] &&
-	git log --format=%s "develop..$V/RELEASE" | grep -q "^docs(changelog): $V$" &&
+	git log --format=%s "develop..$V/RELEASE" | grep "^docs(changelog): $V$" >/dev/null &&
 	ok "flow = merge: git release keeps the 4.x one-level release (no OT check, no tag)" || fail "merge flow: $out"
 
 # --- an abandoned release: stopped after the rebases (the tag cannot go), its RELEASE deleted by

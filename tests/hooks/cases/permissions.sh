@@ -97,7 +97,7 @@ open(p, "w", encoding="utf-8").write(
     '\ufeff// mine\n{"model": "x", /* c */ "permissions": {"allow": ["Bash(a://b:*)"]}}\n')
 PY
 bash "$SUITE/scripts/ai-init.sh" --actualizar "$P" >/dev/null 2>&1
-head -c 3 "$P/.claude/settings.json" | od -An -tx1 | grep -q 'ef bb bf' && ok "PM3 BOM kept" || fail "PM3 BOM lost"
+head -c 3 "$P/.claude/settings.json" | od -An -tx1 | grep 'ef bb bf' >/dev/null && ok "PM3 BOM kept" || fail "PM3 BOM lost"
 python3 - "$P/.claude/settings.json" <<'PY' && ok "PM3 comments accepted, rows kept" || fail "PM3 comments"
 import json, sys
 d = json.loads(open(sys.argv[1], encoding="utf-8-sig").read())

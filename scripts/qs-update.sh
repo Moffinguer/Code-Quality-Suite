@@ -105,7 +105,8 @@ if [ "$STATUS" = 1 ]; then
 	while IFS= read -r r; do
 		n=$((n + 1))
 		s="$(qs_repo_suite "$r")"
-		if [ "$s" = "$QUALITY_SUITE_DIR" ]; then echo "  $r"; else echo "  $r  (points to ${s:-?}: run git actualizar-suite)"; fi
+		# why: a pinned copy (install.sh) is current when it has this suite version
+		if [ "$s" = "$QUALITY_SUITE_DIR" ] || [ "$(tr -d '[:space:]' <"$s/VERSION" 2>/dev/null)" = "$QS_VERSION" ]; then echo "  $r"; else echo "  $r  (points to ${s:-?}: run git actualizar-suite)"; fi
 	done < <(qs_repos)
 	[ "$n" -gt 0 ] || echo "  none registered yet (install.sh / bootstrap.sh registers them)"
 	exit 0
@@ -146,7 +147,7 @@ qs_unlock
 # 4. repositories and global git setup
 n=0
 while IFS= read -r r; do
-	if QS_SKIP_IMAGE=1 QS_SKIP_RULES_UPGRADE=1 "$QUALITY_SUITE_DIR/install.sh" "$r" >/dev/null 2>&1; then
+	if QS_SKIP_IMAGE=1 QS_SKIP_RULES_UPGRADE=1 bash "$QUALITY_SUITE_DIR/install.sh" "$r" >/dev/null 2>&1; then
 		n=$((n + 1))
 		rules_upgrade "$r"
 		# why: the AI files carry the suite path and the manual of this version; they are not in git

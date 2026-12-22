@@ -130,6 +130,8 @@ git add -A && git commit -m "chore: initial project skeleton"
 ### git actualizar-suite
 
 - **Syntax:** `git actualizar-suite [--status | --langs "java python" | --lazy | --yes]`
+- **Pinned copy:** repositories are moved to the copy of the new version under `$QS_HOME/suite/`; for
+  the suite's own repository run `install.sh --dev` instead (points at the checkout).
 - **Does:** after unzipping a new suite version: removes every suite image, builds the new base,
   re-points every repository (hooks, aliases, AI files), runs the machine setup again, and applies
   the rules-file migration to each registered repository. The first commit in each repository

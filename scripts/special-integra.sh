@@ -157,7 +157,7 @@ si_merge_refusal() {
 		[ -n "$first" ] || first="$s:$t"
 	done <<<"$2"
 	[ -n "$first" ] || return 1
-	echo "[pre-merge-commit] '${first%%:*}' (${first##*:}) is never merged into '$target': $(si_never_message "${first%%:*}" "${first##*:}")"
+	echo "[pre-merge-commit] never merged into '$target': $(si_never_message "${first%%:*}" "${first##*:}")"
 }
 
 # pre-rebase: refuse rebasing a branch that is never rebased (FORMAT) and rebasing anything onto a

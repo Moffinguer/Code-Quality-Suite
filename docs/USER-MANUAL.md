@@ -110,6 +110,18 @@ git instalar
 `git instalar` is idempotent: run it again whenever in doubt. Use it when a clone has no hooks
 or no aliases, or when `git actualizar-suite` could not re-point it.
 
+### 2.2.1 Pinned suite copy
+
+When the suite folder is a git checkout, `install.sh` does not point your repositories at it. It
+extracts the release tag named in `VERSION` into `$QS_HOME/suite/<version>/` (once per version;
+default `QS_HOME` is `~/.config/code-quality-suite`) and writes that folder as `QUALITY_SUITE_DIR`
+in each repository's `.git/hooks/quality-suite.env`. Switching branches in the suite checkout
+therefore never changes the hooks of your projects. A dirty tree installs the tag anyway with a
+warning; with no tag for `VERSION` it pins `HEAD` (folder `<version>-<sha>`) and refuses a dirty tree.
+`git actualizar-suite` moves every repository to the pinned copy of the new version. To work on
+the suite itself, point a repository at the working checkout: `./install.sh --dev <repo>` (or
+`QS_DEV_SUITE=1`).
+
 ### 2.3 Update the suite on this machine
 
 Unzip the new suite version, then:

@@ -5494,6 +5494,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.renovate",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5525,6 +5527,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.github-actions",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5556,6 +5560,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.dependabot",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5587,6 +5593,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.gitlab-ci",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5618,6 +5626,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.azure-pipelines",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5649,6 +5659,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.bitbucket-pipelines",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5680,6 +5692,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.circle-ci",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5711,6 +5725,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.taskfile",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5742,6 +5758,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.readthedocs",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5773,6 +5791,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.travis",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5804,6 +5824,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.woodpecker-ci",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5835,6 +5857,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.drone-ci",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5866,6 +5890,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.cloudbuild",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5897,6 +5923,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.mergify",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5928,6 +5956,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.buildkite",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5959,6 +5989,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.codecov",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -5990,6 +6022,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.citation-file-format",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -6021,6 +6055,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.github-issue-forms",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -6052,6 +6088,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.github-issue-config",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"
@@ -6083,6 +6121,8 @@
      "check-jsonschema",
      "--builtin-schema",
      "vendor.snapcraft",
+     "--regex-variant",
+     "python",
      "--output-format",
      "text",
      "{files}"

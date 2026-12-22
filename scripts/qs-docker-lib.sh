@@ -189,7 +189,7 @@ qs_repos() {
 qs_repo_suite() {
 	local env
 	env="$(git -C "$1" rev-parse --path-format=absolute --git-path hooks 2>/dev/null)/quality-suite.env"
-	sed -n 's/^QUALITY_SUITE_DIR="\(.*\)"$/\1/p' "$env" 2>/dev/null | head -n1
+	sed -n 's/^QUALITY_SUITE_DIR="\(.*\)"$/\1/p' "$env" 2>/dev/null | sed -n 1p
 }
 
 # Suite version used by each installed repository, as `<version><TAB><repo>` lines. Only
@@ -248,13 +248,13 @@ qs_clean_run() {
 				continue
 			fi
 		fi
-		cid="$(printf '%s' "$running" | awk -v t="$tag" '$1 == t { print $2; exit }')"
+		cid="$(printf '%s' "$running" | awk -v t="$tag" '$1 == t && !n++ { print $2 }')"
 		if [ -n "$cid" ]; then
 			kept="${kept}WARN|${tag}: container ${cid} is running (run the cleanup again when it ends: git actualizar-suite)"$'\n'
 			continue
 		fi
 		if [ "$all" != 1 ]; then
-			user="$(printf '%s' "$repos_ver" | awk -F'\t' -v v="$ver" '$1 == v { print $2; exit }')"
+			user="$(printf '%s' "$repos_ver" | awk -F'\t' -v v="$ver" '$1 == v && !n++ { print $2 }')"
 			if [ -n "$user" ]; then
 				kept="${kept}note|${tag}: used by ${user} (git actualizar-suite moves every repository to ${QS_VERSION})"$'\n'
 				continue
@@ -383,7 +383,7 @@ qs_docker_opts() {
 		# why: rootless Docker/Podman maps --user to a sub-uid that cannot write the bind mount
 		if [ -z "${QS_ROOTLESS:-}" ]; then
 			QS_ROOTLESS=0
-			docker info -f '{{.SecurityOptions}}' 2>/dev/null | grep -q rootless && QS_ROOTLESS=1
+			docker info -f '{{.SecurityOptions}}' 2>/dev/null | grep rootless >/dev/null && QS_ROOTLESS=1
 			export QS_ROOTLESS
 		fi
 		[ "$QS_ROOTLESS" = "1" ] || QS_DOCKER_OPTS+=(--user "$(id -u):$(id -g)")

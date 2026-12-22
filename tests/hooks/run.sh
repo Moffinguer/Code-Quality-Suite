@@ -10,6 +10,8 @@ SUITE="$(cd "$(dirname "$0")/../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 export SUITE T
+# why: cases install from the working checkout; install_pinned.sh unsets this to test pinning
+export QS_DEV_SUITE=1
 export FAKE_DOCKER_DIR="$T/docker" QS_SUITE_HOST="$SUITE" QS_NO_PROMPT=1 QS_REPO_FILES=0
 # why: never touch the real global git config or the real list of installed repositories
 export GIT_CONFIG_GLOBAL="$T/gitconfig" QS_HOME="$T/qs-home"
@@ -37,11 +39,11 @@ printf 'select a from t\n' >q.sql
 git add app.py run.sh q.sql
 git commit -q -m "feat: add sample files" || fail "first commit was blocked"
 ok "first commit"
-git show HEAD:app.py | grep -q 'def f(a):' && ok "formatting committed" || fail "app.py not formatted in the commit"
-git show HEAD:run.sh | head -1 | grep -q '^#!/usr/bin/env bash' && ok "shebang committed" || fail "no shebang"
-git show HEAD:q.sql | grep -q '^SELECT a' && ok "SQL formatted" || fail "sql"
+git show HEAD:app.py | grep 'def f(a):' >/dev/null && ok "formatting committed" || fail "app.py not formatted in the commit"
+git show HEAD:run.sh | sed -n 1p | grep '^#!/usr/bin/env bash' >/dev/null && ok "shebang committed" || fail "no shebang"
+git show HEAD:q.sql | grep '^SELECT a' >/dev/null && ok "SQL formatted" || fail "sql"
 [ -f .quality-rules.json ] && ok "rules file created" || fail "no rules file"
-git status --porcelain --ignored | grep -q '^!! .quality-rules.json' && ok "rules file ignored" || fail "rules file not ignored"
+git status --porcelain --ignored | grep '^!! .quality-rules.json' >/dev/null && ok "rules file ignored" || fail "rules file not ignored"
 grep -q 'action=ruff-format status=SUCCESS' .git/quality-suite/quality-suite.log && ok "per-tool log" || fail "log"
 grep -q 'qs.langs=_global' "$FAKE_DOCKER_DIR/calls.log" && grep -q 'python' "$FAKE_DOCKER_DIR/calls.log" &&
 	ok "on-demand install layer" || fail "no install layer"
@@ -77,9 +79,9 @@ git add part.py
 # shellcheck disable=SC2059
 printf "${body/return 1/return  2}SECRET_DEBUG = True\n" >part.py
 git commit -q -m "fix: partial" || fail "partial commit"
-git show HEAD:part.py | grep -q SECRET_DEBUG && fail "unstaged edit was committed" || ok "unstaged edit not committed"
+git show HEAD:part.py | grep SECRET_DEBUG >/dev/null && fail "unstaged edit was committed" || ok "unstaged edit not committed"
 grep -q SECRET_DEBUG part.py && ok "unstaged edit kept in the working tree" || fail "unstaged edit lost"
-git show HEAD:part.py | grep -q '    return 2' && ok "staged part formatted" || fail "staged part not formatted"
+git show HEAD:part.py | grep '    return 2' >/dev/null && ok "staged part formatted" || fail "staged part not formatted"
 git checkout -q -- part.py
 # overlap: the formatter changes the very lines next to the unstaged edit -> nothing changes
 printf 'def k():\n    return  1\n' >near.py
@@ -88,7 +90,7 @@ printf 'def k():\n    return  1\nNEAR = 1\n' >near.py
 before="$(cat near.py)"
 if git commit -q -m "feat: near" 2>/dev/null; then fail "overlapping partial commit went through"; fi
 [ "$(cat near.py)" = "$before" ] && ok "overlap: working tree untouched" || fail "overlap changed the working tree"
-git show :near.py | grep -q 'return  1' && ok "overlap: index untouched" || fail "overlap changed the index"
+git show :near.py | grep 'return  1' >/dev/null && ok "overlap: index untouched" || fail "overlap changed the index"
 git reset -q HEAD near.py
 rm -f near.py
 
@@ -96,7 +98,7 @@ rm -f near.py
 printf 'x=1\n' >"configuración.py"
 git add "configuración.py"
 git commit -q -m "feat: accent" || fail "accent commit"
-git show "HEAD:configuración.py" | grep -q '^x = 1' && ok "accented file name checked" || fail "accented file skipped"
+git show "HEAD:configuración.py" | grep '^x = 1' >/dev/null && ok "accented file name checked" || fail "accented file skipped"
 
 # encoding: text damaged by a wrong-encoding save stops the commit and names the files
 printf 'msg = "Canci\303\263n"\n' >enc.py
@@ -182,7 +184,7 @@ mkdir -p legacy
 printf 'msg=Espa\xf1a\n' >legacy/m.properties
 git add legacy/m.properties
 git commit -q -m "feat: legacy properties" || fail "declared ISO-8859-1 file rejected"
-git show HEAD:legacy/m.properties | od -An -tx1 | grep -q f1 && ok "legacy charset kept byte-exact" || fail "legacy file altered"
+git show HEAD:legacy/m.properties | od -An -tx1 | grep f1 >/dev/null && ok "legacy charset kept byte-exact" || fail "legacy file altered"
 
 # branch model: <version>/<ot>/.../ORIGINAL, final branches beside it (git aliases)
 export GIT_EDITOR="sed -i.bak -e s/DESCRIPCION_BREVE/integrate/"
@@ -217,14 +219,14 @@ git add bank.py
 git commit -q -m "feat: bank" || fail "commit bank"
 git push -q origin 6.22.6/188858/RF001/bank 2>/dev/null || fail "push final branch"
 git convertir-padre --yes >/dev/null 2>&1 && [ "$(git branch --show-current)" = 6.22.6/188858/RF001/bank/ORIGINAL ] &&
-	git ls-remote --heads origin | grep -q 'RF001/bank/ORIGINAL$' && ! git ls-remote --heads origin | grep -q 'RF001/bank$' &&
+	git ls-remote --heads origin | grep 'RF001/bank/ORIGINAL$' >/dev/null && ! git ls-remote --heads origin | grep 'RF001/bank$' >/dev/null &&
 	ok "convertir-padre renames local and remote" || fail "convertir-padre"
 git nr bugfix >/dev/null
 printf 'F = 1\n' >fix.py
 git add fix.py
 git commit -q -m "fix: bank bug" || fail "commit bugfix"
 git integra >/dev/null 2>&1 && [ "$(git branch --show-current)" = 6.22.6/188858/RF001/bank/ORIGINAL ] &&
-	git log -1 --format=%s | grep -q '^feat(bugfix): integrate' && ok "integra: final -> its ORIGINAL" || fail "integra final"
+	git log -1 --format=%s | grep '^feat(bugfix): integrate' >/dev/null && ok "integra: final -> its ORIGINAL" || fail "integra final"
 git checkout -q 6.22.6/188858/RF001/ORIGINAL
 if git integra >/dev/null 2>&1; then fail "integrated with pending children"; else ok "integra waits for the children"; fi
 git checkout -q 6.22.6/188858/RF001/bank/ORIGINAL && git integra >/dev/null 2>&1 || fail "integra bank"
@@ -254,7 +256,7 @@ git worktree add -q -b worktree-agent1 ../wt HEAD >/dev/null 2>&1 || fail "workt
 	git add task1.py && git commit -q -m "feat: task one" && git subir >/dev/null 2>&1 && git switch -q -) ||
 	fail "final branch created from a worktree (git nr --from)"
 git checkout -q 6.22.7/200001/task1 && git integra -m "feat(task1): add task one" -m "Norms: none" >/dev/null 2>&1 &&
-	[ "$(git log -1 --format=%s)" = "feat(task1): add task one" ] && git log -1 --format=%b | grep -q '^Refs: ' &&
+	[ "$(git log -1 --format=%s)" = "feat(task1): add task one" ] && git log -1 --format=%b | grep '^Refs: ' >/dev/null &&
 	[ "$(git branch --show-current)" = 6.22.7/200001/ORIGINAL ] &&
 	ok "agent flow: worktree + git nr --from + git integra -m" || fail "worktree agent flow"
 git worktree remove --force ../wt
@@ -266,7 +268,7 @@ printf '6.22.8\n  300001\n    RF1\n      a\n      b\n' | git estructura >/dev/nu
 before="$(git rev-parse 6.22.8/300001/RF1/a)"
 out="$(printf '6.22.8/300001/RF1/a\n6.22.8/300001/RF1/c\n' | git es --push 2>&1)" || fail "estructura sibling: $out"
 [ "$(git rev-parse 6.22.8/300001/RF1/a)" = "$before" ] && grep -q '= 6.22.8/300001/RF1/a ' <<<"$out" &&
-	grep -q '+ 6.22.8/300001/RF1/c ' <<<"$out" && git ls-remote --heads origin | grep -q '6.22.8/300001/RF1/ORIGINAL$' &&
+	grep -q '+ 6.22.8/300001/RF1/c ' <<<"$out" && git ls-remote --heads origin | grep '6.22.8/300001/RF1/ORIGINAL$' >/dev/null &&
 	ok "git estructura keeps existing branches, adds siblings, pushes" || fail "estructura sibling: $out"
 if printf '6.22.8/x-1/y\n' | git es >/dev/null 2>&1 || git rev-parse -q --verify 6.22.8/x-1/y >/dev/null; then
 	fail "estructura accepted an invalid OT"
@@ -331,7 +333,7 @@ printf '#!/bin/sh\nwhile read o n r; do case "$r" in */RELEASE) exit 1 ;; esac; 
 	>"$T/remote.git/hooks/pre-receive"
 chmod +x "$T/remote.git/hooks/pre-receive"
 if git release v7.1.0 --version 7.1.0 --yes >rel.out 2>&1; then fail "release passed a refused push"; fi
-grep -q "push of 7.1.0/RELEASE failed" rel.out && git ls-remote --heads origin | grep -q 'refs/heads/7.1.0/ORIGINAL$' &&
+grep -q "push of 7.1.0/RELEASE failed" rel.out && git ls-remote --heads origin | grep 'refs/heads/7.1.0/ORIGINAL$' >/dev/null &&
 	git rev-parse -q --verify 7.1.0/RELEASE >/dev/null && ok "a failed push leaves the branch tree untouched" || {
 	cat rel.out
 	fail "push failure"
@@ -344,14 +346,14 @@ git release --version 7.1.0 --yes >rel.out 2>&1 || {
 subjects="$(git log -n2 --format=%s develop..7.1.0/RELEASE | tr '\n' '|')"
 [ "$subjects" = "docs(readme): version 7.1.0|docs(changelog): 7.1.0|" ] &&
 	[ "$(git branch --show-current)" = 7.1.0/RELEASE ] && [ "$(git show 7.1.0/RELEASE:VERSION)" = 7.1.0 ] &&
-	git show 7.1.0/RELEASE:pom.xml | grep -q '<version>7.1.0</version>' &&
-	git show 7.1.0/RELEASE:CHANGELOG.md | grep -q '^## 7.1.0 - [0-9-]*$' &&
-	git show 7.1.0/RELEASE:CHANGELOG.md | grep -q '^- Login page (' &&
-	git show 7.1.0/RELEASE:README.md | grep -q 'qs:version.*version 7.1.0' &&
+	git show 7.1.0/RELEASE:pom.xml | grep '<version>7.1.0</version>' >/dev/null &&
+	git show 7.1.0/RELEASE:CHANGELOG.md | grep '^## 7.1.0 - [0-9-]*$' >/dev/null &&
+	git show 7.1.0/RELEASE:CHANGELOG.md | grep '^- Login page (' >/dev/null &&
+	git show 7.1.0/RELEASE:README.md | grep 'qs:version.*version 7.1.0' >/dev/null &&
 	[ "$(git for-each-ref --format='%(refname:short)' refs/heads/7.1.0/)" = 7.1.0/RELEASE ] &&
 	[ "$(git ls-remote --heads origin | grep -c 'refs/heads/7.1.0/')" = 1 ] &&
 	git rev-parse -q --verify unmerged/7.1.0/300100/RF1/pay-2 >/dev/null &&
-	git ls-remote --heads origin | grep -q 'refs/heads/unmerged/7.1.0/300100/RF1/pay-2$' &&
+	git ls-remote --heads origin | grep 'refs/heads/unmerged/7.1.0/300100/RF1/pay-2$' >/dev/null &&
 	ok "git release: RELEASE with version, CHANGELOG.md and README badge commits; tree deleted; unmerged set aside" ||
 	{
 		echo "subjects: $subjects"
@@ -379,9 +381,9 @@ git publicar --version 7.1.0 --yes >rel.out 2>&1 || {
 	fail "publicar resume"
 }
 [ -z "$(git for-each-ref refs/heads/7.1.0/ refs/remotes/origin/7.1.0/)" ] &&
-	git ls-remote --tags origin | grep -q 'refs/tags/v7.1.0$' && git tag -l --format='%(contents)' v7.1.0 | grep -q 'Login page' &&
+	git ls-remote --tags origin | grep 'refs/tags/v7.1.0$' >/dev/null && git tag -l --format='%(contents)' v7.1.0 | grep 'Login page' >/dev/null &&
 	[ "$(git log -1 --format=%s develop)" = "chore(release): v7.1.0" ] && git show develop:l1.py >/dev/null &&
-	git show develop:CHANGELOG.md | grep -q '^## 7.1.0' && ! git show develop:p1.py >/dev/null 2>&1 &&
+	git show develop:CHANGELOG.md | grep '^## 7.1.0' >/dev/null && ! git show develop:p1.py >/dev/null 2>&1 &&
 	[ "$(git branch --show-current)" = develop ] &&
 	ok "git publicar: merged into develop, tag annotated with the notes, RELEASE deleted" || {
 	cat rel.out
@@ -389,7 +391,7 @@ git publicar --version 7.1.0 --yes >rel.out 2>&1 || {
 }
 # SemVer: the next version comes from tags, version trees and VERSION
 git np patch >np.out 2>&1 && [ "$(git branch --show-current)" = 7.1.1/ORIGINAL ] && [ "$(git show HEAD:VERSION)" = 7.1.1 ] &&
-	git show HEAD:pom.xml | grep -q '<version>7.1.1</version>' && [ "$(git log -1 --format=%s)" = "chore(version): 7.1.1" ] &&
+	git show HEAD:pom.xml | grep '<version>7.1.1</version>' >/dev/null && [ "$(git log -1 --format=%s)" = "chore(version): 7.1.1" ] &&
 	ok "git np patch: next semver, VERSION and pom.xml committed on the ORIGINAL" || {
 	cat np.out
 	fail "np patch"
@@ -417,7 +419,7 @@ out="$(git nv 8.0.0-SNAPSHOT --from 8.0.0/400001/ORIGINAL 2>&1)" || {
 	fail "nueva-version"
 }
 [ "$(git show 8.0.0-SNAPSHOT/ORIGINAL:VERSION)" = 8.0.0-SNAPSHOT ] &&
-	git show 8.0.0-SNAPSHOT/ORIGINAL:pom.xml | grep -q '<version>8.0.0-SNAPSHOT</version>' &&
+	git show 8.0.0-SNAPSHOT/ORIGINAL:pom.xml | grep '<version>8.0.0-SNAPSHOT</version>' >/dev/null &&
 	git show 8.0.0-SNAPSHOT/400001/b:b8.py >/dev/null && git show 8.0.0-SNAPSHOT/400001/ORIGINAL:a8.py >/dev/null &&
 	[ "$(git show 8.0.0-SNAPSHOT/400001/b:VERSION)" = 8.0.0-SNAPSHOT ] &&
 	git merge-base --is-ancestor 8.0.0-SNAPSHOT/400001/ORIGINAL 8.0.0-SNAPSHOT/400001/b &&
@@ -452,13 +454,13 @@ git combinar --incluir 8.0.0,8.0.0-SNAPSHOT --version 8.1.0 --yes >rel.out 2>&1 
 }
 cl="$(git show 8.1.0/RELEASE:CHANGELOG.md)"
 [ -z "$(git for-each-ref refs/heads/8.0.0/ refs/heads/8.0.0-SNAPSHOT/ refs/remotes/origin/8.0.0/ refs/remotes/origin/8.0.0-SNAPSHOT/)" ] &&
-	[ "$(git show 8.1.0/RELEASE:VERSION)" = 8.1.0 ] && git show 8.1.0/RELEASE:pom.xml | grep -q '<version>8.1.0</version>' &&
+	[ "$(git show 8.1.0/RELEASE:VERSION)" = 8.1.0 ] && git show 8.1.0/RELEASE:pom.xml | grep '<version>8.1.0</version>' >/dev/null &&
 	git show 8.1.0/RELEASE:a8.py >/dev/null && git show 8.1.0/RELEASE:b8.py >/dev/null && git show 8.1.0/RELEASE:s8.py >/dev/null &&
 	[ "$(grep -c '^- Module b' <<<"$cl")" = 1 ] && grep -q '^- Snapshot tweak' <<<"$cl" && grep -q '^## 8.1.0 - ' <<<"$cl" &&
 	! grep -q '^## 8.0.0' <<<"$cl" && [ "$(git log --format=%s develop..8.1.0/RELEASE | grep -c '^docs(changelog)')" = 1 ] &&
-	git ls-remote --heads origin | grep -q 'refs/heads/8.1.0/RELEASE$' &&
+	git ls-remote --heads origin | grep 'refs/heads/8.1.0/RELEASE$' >/dev/null &&
 	git rev-parse -q --verify unmerged/8.0.0/RELEASE >/dev/null && git rev-parse -q --verify unmerged/8.0.0-SNAPSHOT/RELEASE >/dev/null &&
-	git ls-remote --heads origin | grep -q 'refs/heads/unmerged/8.0.0-SNAPSHOT/RELEASE$' &&
+	git ls-remote --heads origin | grep 'refs/heads/unmerged/8.0.0-SNAPSHOT/RELEASE$' >/dev/null &&
 	[ "$(git log --format=%s develop..8.1.0/RELEASE | grep -c '^chore(combine): ')" = 2 ] &&
 	ok "git combinar: one squash per tree into 8.1.0/RELEASE, combined ones kept as unmerged/, one changelog entry" ||
 	{
@@ -519,7 +521,7 @@ combine_checks() {
 		[ -z "$(git rev-list --merges develop.."$c/RELEASE")" ] &&
 		ok "git combinar $c: on develop, one squash per RELEASE, then the release commits, no merges" || fail "combinar $c shape"
 	mapfile -t sqs < <(git log --format=%H --grep='^chore(combine)' "develop..$c/RELEASE")
-	! git diff-tree --no-commit-id --name-only -r "${sqs[@]}" | grep -q '^d' &&
+	! git diff-tree --no-commit-id --name-only -r "${sqs[@]}" | grep '^d' >/dev/null &&
 		[ "$(git diff-tree --no-commit-id --name-only -r "${sqs[0]}" | tr '\n' ' ')" = "${*: -1} " ] &&
 		ok "git combinar $c: the later squash holds only its own change, nothing of develop" || {
 		git show --stat "${sqs[@]}"
@@ -538,13 +540,13 @@ combine_checks() {
 			fail "combinar $c: $f once in the changelog with its OT, and in the tree"
 		}
 	done
-	[ "$(git show "$c/RELEASE:VERSION")" = "$c" ] && git show "$c/RELEASE:pom.xml" | grep -q "<version>$c</version>" &&
-		git show "$c/RELEASE:README.md" | grep -q "qs:version.*version $c" &&
-		git log --format=%B --grep='^chore(combine)' develop.."$c/RELEASE" | grep -q "^Squashes: $b/RELEASE [0-9a-f]\{40\}$" &&
+	[ "$(git show "$c/RELEASE:VERSION")" = "$c" ] && git show "$c/RELEASE:pom.xml" | grep "<version>$c</version>" >/dev/null &&
+		git show "$c/RELEASE:README.md" | grep "qs:version.*version $c" >/dev/null &&
+		git log --format=%B --grep='^chore(combine)' develop.."$c/RELEASE" | grep "^Squashes: $b/RELEASE [0-9a-f]\{40\}$" >/dev/null &&
 		git cat-file -e "$(git log --format=%B --grep='^chore(combine)' develop.."$c/RELEASE" | sed -n "s|^Squashes: $a/RELEASE ||p" | sed -n 1p)" &&
-		git log -1 --format=%B "${sqs[0]}" | grep -q '^- .* (OT [0-9]*)$' &&
+		git log -1 --format=%B "${sqs[0]}" | grep '^- .* (OT [0-9]*)$' >/dev/null &&
 		git rev-parse -q --verify "unmerged/$a/RELEASE" >/dev/null && git rev-parse -q --verify "unmerged/$b/RELEASE" >/dev/null &&
-		git ls-remote --heads origin | grep -q "refs/heads/unmerged/$b/RELEASE$" &&
+		git ls-remote --heads origin | grep "refs/heads/unmerged/$b/RELEASE$" >/dev/null &&
 		[ -z "$(git for-each-ref "refs/heads/$a/" "refs/heads/$b/" "refs/remotes/origin/$a/" "refs/remotes/origin/$b/")" ] &&
 		ok "git combinar $c: version, pom and badge, Squashes lines that resolve, originals kept as unmerged/" ||
 		fail "combinar $c version files or archive"
@@ -573,8 +575,8 @@ git combinar --incluir 9.1.0,9.0.2 --version 9.2.0 --yes >rel.out 2>&1 || {
 	fail "combinar 9.2.0"
 }
 combine_checks 9.2.0 9.1.0 9.0.2 a9.py g9.py b9.py e9.py
-git log -1 --format=%B --grep='^chore(combine): 9.1.0' develop..9.2.0/RELEASE | grep -q '^Squashes: 9.0.0/RELEASE ' &&
-	git log -1 --format=%B --grep='^chore(combine): 9.1.0' develop..9.2.0/RELEASE | grep -q '^Squashes: 9.0.1/RELEASE ' &&
+git log -1 --format=%B --grep='^chore(combine): 9.1.0' develop..9.2.0/RELEASE | grep '^Squashes: 9.0.0/RELEASE ' >/dev/null &&
+	git log -1 --format=%B --grep='^chore(combine): 9.1.0' develop..9.2.0/RELEASE | grep '^Squashes: 9.0.1/RELEASE ' >/dev/null &&
 	ok "git combinar again: the combined squash carries the Squashes lines of its originals" || fail "combinar 9.2.0 trailers"
 git publicar --version 9.2.0 --yes >rel.out 2>&1 && [ "$(git log -1 --format=%s develop)" = "chore(release): 9.2.0" ] &&
 	ok "git publicar: a re-combined release reaches develop" || {
@@ -696,9 +698,9 @@ push="$(sed -n 's/^  \(git push --atomic .*\)$/\1/p' rel.out)"
 [ -n "$push" ] && [ "$(git ls-remote origin)" = "$remote" ] && [ "$(git branch --show-current)" = 12.1.0/RELEASE ] &&
 	git rev-parse -q --verify refs/heads/unmerged/12.0.0/RELEASE >/dev/null && ! git rev-parse -q --verify refs/heads/12.0.0/RELEASE >/dev/null &&
 	git -C "$T/remote.git" config --unset core.hooksPath && bash -c "$push" >/dev/null 2>&1 &&
-	git ls-remote --heads origin | grep -q 'refs/heads/12.1.0/RELEASE$' &&
-	git ls-remote --heads origin | grep -q 'refs/heads/unmerged/12.0.1/RELEASE$' &&
-	! git ls-remote --heads origin | grep -qE 'refs/heads/12.0.[01]/RELEASE$' &&
+	git ls-remote --heads origin | grep 'refs/heads/12.1.0/RELEASE$' >/dev/null &&
+	git ls-remote --heads origin | grep 'refs/heads/unmerged/12.0.1/RELEASE$' >/dev/null &&
+	! git ls-remote --heads origin | grep -E 'refs/heads/12.0.[01]/RELEASE$' >/dev/null &&
 	ok "git combinar: a rejected push keeps the local result, origin unchanged, and prints the atomic push" || {
 	cat rel.out
 	fail "combinar push failure"
@@ -853,7 +855,7 @@ date +%s >"$QS_HOME/image.lock/since"
 # a tools layer that fails to build keeps the image, says so, and the commit still runs the checks
 (cd "$T/repo2" && printf '[main]\nkey = value\n' >s.ini && git add s.ini && FAKE_DOCKER_FAIL_BUILD=1 git commit -q -m "feat: ini") 2>fail.err &&
 	grep -q "could not be added to the image" fail.err && grep -q "installer crashed: simulated" fail.err &&
-	! docker image inspect -f '{{index .Config.Labels "qs.langs"}}' "code-quality-suite:$(cat "$SUITE/VERSION")" | grep -qw ini &&
+	! docker image inspect -f '{{index .Config.Labels "qs.langs"}}' "code-quality-suite:$(cat "$SUITE/VERSION")" | grep -w ini >/dev/null &&
 	ok "a failed tools layer is reported (log tail) and the commit still runs the built-in checks" ||
 	{
 		cat fail.err >&2
@@ -977,7 +979,7 @@ check "AC4 a newer version is kept on install, with a note" out_has "newer than 
 check "AC4 9.9.9 still there" img_exists code-quality-suite:9.9.9
 check "AC6 stopped containers go, current version included, without -f" bash -c "grep -qx 'rm c2' '$CALLS' && grep -qx 'rm c3' '$CALLS'"
 check "AC6 no -f in rm / image rm" ac_no_force
-check "AC7 prune only with the suite label" bash -c "grep -qx 'image prune -f --filter label=org.opencontainers.image.title=code-quality-suite' '$CALLS' && ! grep '^image prune' '$CALLS' | grep -vq 'label=org.opencontainers.image.title=code-quality-suite'"
+check "AC7 prune only with the suite label" bash -c "grep -qx 'image prune -f --filter label=org.opencontainers.image.title=code-quality-suite' '$CALLS' && ! grep '^image prune' '$CALLS' | grep -v 'label=org.opencontainers.image.title=code-quality-suite' >/dev/null"
 check "AC1 summary line" out_has "removed 6 old image(s) and 2 stopped container(s)"
 # AC8: a second install has nothing left to remove
 : >"$CALLS"
@@ -1141,7 +1143,7 @@ mkdir "$T/nuevo"
 	[ -f AGENTS.md ] && [ -f README.md ] && [ -f VERSION ] && grep -qx '/AGENTS.md' .gitignore && grep -qx '/.claude/' .gitignore &&
 	grep -qx '/.quality-rules.json' .gitignore && [ -f .claude/skills/git-commands/SKILL.md ] &&
 	[ -z "$(git status --porcelain --untracked-files=all | grep -E ' (AGENTS.md|CLAUDE.md|opencode.json|\.claude/|\.agents/|\.opencode/|knowledge/)')" ] &&
-	git status --porcelain --untracked-files=all | grep -q ' README.md') &&
+	git status --porcelain --untracked-files=all | grep ' README.md' >/dev/null) &&
 	ok "git iniciar: develop, hooks, standard files; AI files on disk but git-ignored; manual as a skill" ||
 	{
 		cat "$T/iniciar.out"
@@ -1162,8 +1164,8 @@ grep -q '^### git np' <<<"$a1" && ! grep -q '^### git nr' <<<"$a1" && grep -q 'g
 (cd "$T/nuevo" && git config user.email t@example.com && git config user.name tester &&
 	git add -f AGENTS.md knowledge .claude && git update-ref HEAD "$(git commit-tree "$(git write-tree)" -m "chore: oops")" &&
 	git ia >../ia.out 2>&1 && grep -q 'taken out of the index' ../ia.out && [ -f AGENTS.md ] &&
-	[ -z "$(git ls-files --cached -- AGENTS.md knowledge .claude | grep -v '^$' | head -n1)" ] &&
-	git diff --cached --name-only | grep -q '^AGENTS.md$' && git ia --actualizar | grep -q 'untouched') &&
+	[ -z "$(git ls-files --cached -- AGENTS.md knowledge .claude | grep -v '^$' | sed -n 1p)" ] &&
+	git diff --cached --name-only | grep '^AGENTS.md$' >/dev/null && git ia --actualizar | grep 'untouched' >/dev/null) &&
 	ok "git ia: committed AI files out of the index (kept on disk); --actualizar keeps AGENTS.md" ||
 	{
 		cat "$T/ia.out"

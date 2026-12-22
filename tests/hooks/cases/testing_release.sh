@@ -69,5 +69,5 @@ git rev-parse -q --verify "unmerged/$A/TESTING" >/dev/null &&
 git rev-parse -q --verify "$A/TESTING" >/dev/null && fail "O7: the old TESTING name is still there"
 grep -q "feat: only on testing" rel.out && ok "O7 release: the warning names the commit" || fail "O7: no warning: $(cat rel.out)"
 git rev-parse -q --verify "$B/TESTING" >/dev/null && fail "O7: the clean TESTING was kept"
-git for-each-ref --format='%(refname:short)' refs/heads | grep -q "^unmerged/$B" && fail "O7: the clean TESTING was set aside"
+git for-each-ref --format='%(refname:short)' refs/heads | grep "^unmerged/$B" >/dev/null && fail "O7: the clean TESTING was set aside"
 ok "O7 release: a clean TESTING is deleted with the tree"

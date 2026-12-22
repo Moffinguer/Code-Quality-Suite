@@ -7,8 +7,15 @@
 # always refreshed; user parameters (versions, heavy command) are kept.
 #   QUALITY_LANGS="java python" ./install.sh   pre-installs those languages now (optional)
 #   QS_REPO_FILES=0 ./install.sh               do not create the missing standard repository files
-#   Usage: ./install.sh [repo-path]
+#   QS_DEV_SUITE=1 ./install.sh (or --dev)     point the repo at this working checkout, not a pinned copy
+#   Usage: ./install.sh [--dev] [repo-path]
 set -euo pipefail
+
+DEV="${QS_DEV_SUITE:-0}"
+if [ "${1:-}" = "--dev" ]; then
+	DEV=1
+	shift
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION="$(cat "${SCRIPT_DIR}/VERSION" 2>/dev/null || echo latest)"
@@ -50,6 +57,53 @@ ENV_FILE="${HOOK_DIR}/quality-suite.env"
 # stub that runs the common hook instead. When the suite is missing, the checks block.
 QS_HOME="${QS_HOME:-${HOME:-/tmp}/.config/code-quality-suite}"
 COMMON="$QS_HOME/hooks"
+# Materialise the release of this suite checkout into a per-version folder under QS_HOME, once
+# per version, so that switching branches in the checkout never changes what other repos run.
+# Arguments: none (reads SCRIPT_DIR, VERSION, QS_HOME, DEV). Return value: prints the folder the
+# repos must use (a pinned copy; SCRIPT_DIR itself when it is no git checkout, is already a pinned
+# copy or dev mode is on). Errors: status 1 for a dirty tree without a release tag, or when the
+# copy cannot be made.
+pin_suite() {
+	local top ref label dest tmp dirty=0
+	[ "$DEV" != 1 ] || {
+		printf '%s' "$SCRIPT_DIR"
+		return 0
+	}
+	top="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
+	[ -n "$top" ] && [ "$(cd "$top" && pwd)" = "$SCRIPT_DIR" ] || {
+		printf '%s' "$SCRIPT_DIR"
+		return 0
+	}
+	[ -z "$(git -C "$SCRIPT_DIR" status --porcelain --untracked-files=no 2>/dev/null)" ] || dirty=1
+	if git -C "$SCRIPT_DIR" rev-parse -q --verify "refs/tags/$VERSION^{commit}" >/dev/null; then
+		ref="$VERSION" label="$VERSION"
+		[ "$dirty" = 0 ] || echo "[install] WARN: the suite tree is dirty; the pinned copy is the tag $VERSION." >&2
+	else
+		[ "$dirty" = 0 ] || {
+			echo "[install] ERROR: no tag $VERSION and the suite tree is dirty; commit it or use --dev." >&2
+			return 1
+		}
+		ref="HEAD" label="$VERSION-$(git -C "$SCRIPT_DIR" rev-parse --short HEAD)"
+		echo "[install] WARN: no tag $VERSION; pinning the commit $label." >&2
+	fi
+	dest="$QS_HOME/suite/$label"
+	if [ ! -f "$dest/VERSION" ]; then
+		tmp="$dest.tmp.$$"
+		rm -rf "$tmp"
+		mkdir -p "$tmp"
+		if git -C "$SCRIPT_DIR" archive "$ref" | tar -x -C "$tmp"; then
+			rm -rf "$dest"
+			mv "$tmp" "$dest"
+		else
+			rm -rf "$tmp"
+			echo "[install] ERROR: cannot pin the suite at $dest" >&2
+			return 1
+		fi
+	fi
+	printf '%s' "$dest"
+}
+SUITE_PIN="$(pin_suite)" || exit 1
+
 mkdir -p "$COMMON"
 write_common() { # $1 = hook name, $2 = exit code when the suite is missing
 	cat >"$COMMON/$1.tmp.$$" <<EOF
@@ -91,7 +145,7 @@ for h in pre-commit pre-push prepare-commit-msg commit-msg pre-rebase pre-merge-
 	case "$h" in prepare-commit-msg | post-checkout | post-commit | reference-transaction) write_common "$h" 0 ;; *) write_common "$h" 1 ;; esac
 	# why: keep a hook that is not ours (e.g. Gerrit's Change-Id commit-msg) instead of overwriting it
 	if [ -e "${HOOK_DIR}/$h" ] || [ -L "${HOOK_DIR}/$h" ]; then
-		if ! { readlink "${HOOK_DIR}/$h" 2>/dev/null | grep -q 'code-quality-suite'; } &&
+		if ! { readlink "${HOOK_DIR}/$h" 2>/dev/null | grep 'code-quality-suite' >/dev/null; } &&
 			! grep -q 'code-quality-suite' "${HOOK_DIR}/$h" 2>/dev/null; then
 			mv "${HOOK_DIR}/$h" "${HOOK_DIR}/$h.pre-cqs"
 			echo "[install] existing $h hook kept as $h.pre-cqs (not chained)" >&2
@@ -102,7 +156,7 @@ done
 
 # Repo-local git config + aliases for the branch/merge model (idempotent).
 . "${SCRIPT_DIR}/scripts/git-flow-lib.sh"
-configure_repo "${SCRIPT_DIR}"
+configure_repo "${SUITE_PIN}"
 
 env_set() {
 	local k="$1" v="$2"
@@ -113,7 +167,7 @@ env_set() {
 
 touch "$ENV_FILE"
 # Derived keys: always current.
-env_set QUALITY_SUITE_DIR "$SCRIPT_DIR"
+env_set QUALITY_SUITE_DIR "$SUITE_PIN"
 # why: the image name follows the suite VERSION at run time (one shared image per version);
 # store it only when the caller asked for a custom image explicitly
 if [ -n "${QUALITY_SUITE_IMAGE:-}" ]; then
