@@ -106,6 +106,19 @@ PY
 # Errors: exits 1 through fail when the file cannot be edited.
 case_set_flow() { case_set_branch flow "$1"; }
 
+# case_changelog_keeps REV VERSION...: whether CHANGELOG.md at REV has, for exactly these versions
+# and in this order, one linked section each and one link definition each (needs branches.tag_url).
+# Returns: 0 when so, 1 otherwise.
+case_changelog_keeps() {
+	local cl v
+	cl="$(git show "$1:CHANGELOG.md")"
+	shift
+	[ "$(sed -n 's/^## \[\([^]]*\)\] - .*/\1/p' <<<"$cl" | tr '\n' ' ')" = "$* " ] || return 1
+	for v in "$@"; do
+		[ "$(grep -c "^\[$v\]: " <<<"$cl")" = 1 ] || return 1
+	done
+}
+
 # case_push_merge_flow PUSH_ARGS...: run "git push -q PUSH_ARGS" with branches.flow = merge in the
 # sandbox rules file, then put flow = squash back. A case needs it to push a merge commit that
 # integrates a child into an ORIGINAL (the historical RC1 shape): pre-push refuses it under squash.

@@ -33,10 +33,10 @@ rel_changelog_preview() {
 # only the work tree), lets <inputs function> write the inputs, runs qs.py release-notes --union and
 # removes the folder.
 # Arguments: $1 function called as '<fn> <root> <dir>' that appends the inputs (paths relative to
-# the root) to the caller's array 'files' and sets 'rc' to 1 when the engine failed; the rest goes to
-# release-notes. Reads REL_VERSION and REL_TAG. Returns: the exit status of the engine.
+# the root) to the caller's array 'files', may add release-notes options to 'union_opts' and sets 'rc' to 1
+# when the engine failed; the rest goes to release-notes. Reads REL_VERSION and REL_TAG. Returns: the exit status of the engine.
 rel_union_notes() {
-	local fn="$1" root dir files=() rc=0
+	local fn="$1" root dir files=() union_opts=() rc=0
 	shift
 	root="$(git rev-parse --show-toplevel)"
 	dir=".qs-release-union"
@@ -48,7 +48,7 @@ rel_union_notes() {
 			: >"$root/$dir/empty.md"
 			files=("$dir/empty.md")
 		fi
-		engine "$root" release-notes --version "$REL_VERSION" --union "${files[@]}" --tag "$REL_TAG" "$@" || rc=$?
+		engine "$root" release-notes --version "$REL_VERSION" --union "${files[@]}" --tag "$REL_TAG" ${union_opts[@]+"${union_opts[@]}"} "$@" || rc=$?
 	fi
 	rm -rf -- "${root:?}/$dir"
 	return "$rc"

@@ -36,6 +36,7 @@ released_ot() {
 
 # --- C1: the later RELEASE already holds the earlier one (merged in, squashed, then went on) --
 case_sandbox squash
+case_set_branch tag_url 'https://example.com/{tag}'
 released 9.7.0 701 p.txt 'P'
 v0="$(git log -1 --format=%H --grep='^chore(version): 9.7.0' 9.7.0/RELEASE)"
 ot0="$(git log -1 --format=%h --grep='^chore(ot)' 9.7.0/RELEASE)"
@@ -58,10 +59,14 @@ out="$(git combinar --incluir 9.7.0,9.7.1 --version 9.7.2 --yes 2>&1)" || fail "
 	grep -q 'already contained in 9.7.1/RELEASE' <<<"$out" &&
 	ok "C1: a later RELEASE that already holds the earlier one: no conflict, one squash" ||
 	fail "C1: $out / $(git log --format=%s "develop..9.7.2/RELEASE")"
-# the union changelog lists each commit hash once
-dups="$(git show 9.7.2/RELEASE:CHANGELOG.md | grep -o '([0-9a-f]\{7,\}[;)]' | sort | uniq -d)"
+# the union entry (the first section) lists each commit hash once
+dups="$(git show 9.7.2/RELEASE:CHANGELOG.md | awk '/^## / { n++ } n == 1' | grep -o '([0-9a-f]\{7,\}[;)]' | sort | uniq -d)"
 [ -z "$dups" ] &&
 	ok "C1: the combined changelog lists no commit hash twice" || fail "C1: duplicated hashes: $dups"
+
+case_changelog_keeps 9.7.2/RELEASE 9.7.2 9.7.1 9.7.0 &&
+	ok "C1: every combined version keeps its section and link" ||
+	fail "C1: sections: $(git show 9.7.2/RELEASE:CHANGELOG.md)"
 
 # --- C2: two RELEASEs that really conflict are still refused ----------------------------------
 case_sandbox squash
@@ -82,6 +87,7 @@ out="$(git combinar --incluir 9.8.0,9.8.1 --contenida 9.8.0 --version 9.8.2 --ye
 
 # --- C4: --contenida wins over the creation order: the contained RELEASE was created later -----
 case_sandbox squash
+case_set_branch tag_url 'https://example.com/{tag}'
 released 9.9.0 901 p.txt 'P holds both'
 released 9.9.1 902 p.txt 'P of the contained one'
 git checkout -q develop
@@ -89,3 +95,6 @@ out="$(git combinar --incluir 9.9.0,9.9.1 --contenida 9.9.1 --version 9.9.2 --ye
 [ "$(git show 9.9.2/RELEASE:p.txt)" = 'P holds both' ] &&
 	[ "$(git log --format=%s --grep='^chore(combine)' "develop..9.9.2/RELEASE" | wc -l)" = 1 ] &&
 	ok "C4: a contained RELEASE created later than its container is not squashed" || fail "C4: $out"
+case_changelog_keeps 9.9.2/RELEASE 9.9.2 9.9.1 9.9.0 &&
+	ok "C4: the squashed and the contained version keep their section and link" ||
+	fail "C4: sections: $(git show 9.9.2/RELEASE:CHANGELOG.md)"

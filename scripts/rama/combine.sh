@@ -41,16 +41,24 @@ combine_absorbed_tag() {
 }
 
 # combine_union_inputs <root> <dir>: write the inputs of combine_union_notes into <dir>: the '## <v>'
-# section of each combined RELEASE, in CB_UNION order. Called by rel_union_notes, whose array 'files'
-# it fills. Arguments: $1 work tree root; $2 scratch folder, relative to it. Returns: 0.
+# section of each combined RELEASE, in CB_UNION order, and its whole changelog: the squashes do not
+# carry the sections of the combined versions, so the engine writes back those the result lacks.
+# Called by rel_union_notes, whose arrays 'files' and 'union_opts' it fills.
+# Arguments: $1 work tree root; $2 scratch folder, relative to it. Returns: 0.
 combine_union_inputs() {
-	local root="$1" dir="$2" entry v t i=0
+	local root="$1" dir="$2" entry v t n i=0 kept=()
 	for entry in ${CB_UNION[@]+"${CB_UNION[@]}"}; do
 		IFS=$'\t' read -r v t <<<"$entry"
 		i=$((i + 1))
-		REL_VERSION="$v" version_section "$t" >"$root/$dir/$(printf '%02d' "$i").md"
-		files+=("$dir/$(printf '%02d' "$i").md")
+		n="$dir/$(printf '%02d' "$i")"
+		REL_VERSION="$v" version_section "$t" >"$root/$n.md"
+		files+=("$n.md")
+		if [ -n "$QS_BR_CHANGELOG" ] && git cat-file -e "$t:$QS_BR_CHANGELOG" 2>/dev/null; then
+			git show "$t:$QS_BR_CHANGELOG" >"$root/$n.full"
+			kept+=("$v=$n.full")
+		fi
 	done
+	[ "${#kept[@]}" -eq 0 ] || union_opts+=(--keep "${kept[@]}")
 	return 0
 }
 
@@ -190,20 +198,29 @@ combine_normalize() {
 	rm -f "$idx"
 }
 
-# combine_strip_section <tree> <version>: the tree with the '## <version>' section of the changelog
-# removed (flow = squash). The squash of an absorbed RELEASE then replays only what its OTs did to
-# the rest of the file (a three-way merge by cherry-pick); the combined '## <v>' entry is rebuilt
-# from the sections by combine_union_notes.
+# combine_strip_section <tree> <version>: the tree with the '## <version>' section of the changelog,
+# every release section develop lacks and their link definitions removed (flow = squash). The squash
+# of an absorbed RELEASE then replays only what its OTs did to the rest of the file (a three-way
+# merge by cherry-pick), without two trees adding sections at the same place; the combined entry and
+# the removed sections are written back by combine_union_notes.
+# why: git publicar uses it on one RELEASE without CB_BASE; nothing writes the other sections back
+# there, so only the one of <version> goes.
 # Arguments: $1 a tree id; $2 the version of the RELEASE. Output: the tree id (the same when the
 # flow is not squash or the file is absent). Exit status: 0; non-zero when git fails.
 combine_strip_section() {
-	local idx="$CB_GD/combine.idx" blob
+	local idx="$CB_GD/combine.idx" blob have=""
 	if [ "${QS_BR_FLOW:-merge}" != squash ] || [ -z "${QS_BR_CHANGELOG:-}" ] || ! git cat-file -e "$1:$QS_BR_CHANGELOG" 2>/dev/null; then
 		printf '%s\n' "$1"
 		return 0
 	fi
-	blob="$(git show "$1:$QS_BR_CHANGELOG" | awk -v v="$2" '
-		/^## / { skip = (index($0, "## [" v "]") == 1 || index($0, "## " v " ") == 1 || $0 == "## " v "\r" || $0 == "## " v) }
+	if [ -n "$CB_BASE" ] && git cat-file -e "$CB_BASE:$QS_BR_CHANGELOG" 2>/dev/null; then
+		have="$(git show "$CB_BASE:$QS_BR_CHANGELOG" | tr -d '\r' | awk '/^## / { v = $2; gsub(/[][]/, "", v); printf "%s ", v }')"
+	fi
+	blob="$(git show "$1:$QS_BR_CHANGELOG" | awk -v own="$2" -v have=" $have" -v others="${CB_BASE:+1}" '
+		/^## / { v = $2; gsub(/[][\r]/, "", v)
+			skip = (v == own || (others && v ~ /^[0-9]+\.[0-9]+\.[0-9]+/ && !index(have, " " v " ")))
+			if (skip) gone[v] = 1 }
+		/^\[[^]]+\]:/ { if (!(substr($0, 2, index($0, "]") - 2) in gone)) print; next }
 		!skip { print }' | git hash-object -w --stdin)"
 	rm -f "$idx"
 	git_idx "$idx" read-tree "$1"

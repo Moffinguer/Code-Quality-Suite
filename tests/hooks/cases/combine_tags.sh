@@ -71,3 +71,21 @@ grep -q -- '- old line rewritten' <<<"$cl" && ! grep -q -- '^- old line$' <<<"$c
 	[ "$(grep -c '^## 9.9.0' <<<"$cl")" = 1 ] &&
 	ok "T3: the older section an absorbed version rewrote keeps the rewrite; one entry for the combined version" ||
 	fail "T3: changelog: $cl"
+
+# --- T4: every combined version keeps its section and link, also after a second combine -----------
+case_sandbox squash
+case_set_branch tag_url 'https://example.com/{tag}'
+case_release_version 9.1.0 901 a.txt A
+case_release_version 9.2.0 902 b.txt B
+case_release_version 9.3.0 903 c.txt C
+git checkout -q develop
+out="$(git combinar --incluir 9.1.0,9.2.0,9.3.0 --version 9.4.0 --yes 2>&1)" || fail "T4: combinar: $out"
+case_changelog_keeps 9.4.0/RELEASE 9.4.0 9.3.0 9.2.0 9.1.0 &&
+	ok "T4: several RELEASEs keep their sections and links, newest first" ||
+	fail "T4: changelog: $(git show 9.4.0/RELEASE:CHANGELOG.md)"
+case_release_version 9.5.0 905 d.txt D
+git checkout -q develop
+out="$(git combinar --incluir 9.4.0,9.5.0 --version 9.6.0 --yes 2>&1)" || fail "T4: second combinar: $out"
+case_changelog_keeps 9.6.0/RELEASE 9.6.0 9.5.0 9.4.0 9.3.0 9.2.0 9.1.0 &&
+	ok "T4: a second combine keeps every section once" ||
+	fail "T4: second changelog: $(git show 9.6.0/RELEASE:CHANGELOG.md)"

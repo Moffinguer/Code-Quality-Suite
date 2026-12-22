@@ -176,6 +176,28 @@ class Union(unittest.TestCase):
         self.assertIn("Maintenance release", block)
 
 
+class Keep(unittest.TestCase):
+    """keep() writes back the sections of combined versions."""
+
+    OLD = "## [1.0.0] - 2026-01-01\n\n### Added\n\n- A (aaaaaaa)\n"
+    NEW = "## [1.1.0] - 2026-02-01\n\n### Added\n\n- B (bbbbbbb)\n"
+    TOP = "# Changelog\n\n## [2.0.0] - 2026-03-01\n\n- x\n\n[2.0.0]: u/2\n"
+
+    def test_missing_sections_once_newest_first_with_links(self):
+        first = "# Changelog\n\n" + self.OLD + "\n[1.0.0]: u/1.0\n"
+        second = "# Changelog\n\n" + self.NEW + "\n" + self.OLD + "\n[1.1.0]: u/1.1\n"
+        sources = [("1.0.0", first), ("1.1.0", second)]
+        out = changelog.keep(self.TOP, sources, "2.0.0")
+        self.assertEqual(changelog.versions(out), ["2.0.0", "1.1.0", "1.0.0"])
+        self.assertIn("[2.0.0]: u/2\n[1.1.0]: u/1.1\n[1.0.0]: u/1.0\n", out)
+        self.assertEqual(changelog.keep(out, sources, "2.0.0"), out)
+
+    def test_present_section_is_not_replaced(self):
+        text = "# Changelog\n\n## [1.0.0] - 2026-01-01\n\n- reviewed\n"
+        out = changelog.keep(text, [("1.0.0", "# Changelog\n\n" + self.OLD)])
+        self.assertEqual(out, text)
+
+
 class FromGit(unittest.TestCase):
     """entries() with and without ot."""
 

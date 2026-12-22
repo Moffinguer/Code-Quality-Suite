@@ -15,7 +15,7 @@
                            (pom.xml / package.json merge driver)
   qs.py release-notes --version V --tip REV --base REV [--date D] [--previous V] [--ot OT]
                       [--write]
-  qs.py release-notes --version V --union FILE... [--date D] [--write]
+  qs.py release-notes --version V --union FILE... [--keep V=FILE...] [--date D] [--write]
                            Common Changelog entry of a release (stdout);
                            --write merges it into CHANGELOG.md
   qs.py release-docs --version V [--date D]   README version badge and CITATION.cff
@@ -1474,6 +1474,7 @@ def _tool_release_notes(ap, argv, where):
     ap.add_argument("--ot", default="")
     ap.add_argument("--union", nargs="+", default=[])
     ap.add_argument("--absorbed", nargs="+", default=[])
+    ap.add_argument("--keep", nargs="+", default=[], metavar="VERSION=FILE")
     ap.add_argument("--date", default=datetime.date.today().isoformat())
     ap.add_argument("--previous", default="")
     ap.add_argument("--tag", default="")
@@ -1525,6 +1526,8 @@ def _tool_release_notes(ap, argv, where):
             print(f"[quality-suite] WARN semver: {w}", file=sys.stderr)
     if a.write and cpath:
         new = changelog.merge(old, a.version, block, link)
+        kept = [(v, read_text(f)) for v, f in (k.split("=", 1) for k in a.keep)]
+        new = changelog.keep(new, kept, a.version)
         if new != old:
             with open(cpath, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(new)

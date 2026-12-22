@@ -209,13 +209,13 @@ released_version 8.2.0 h h.txt 'from h' "fix(h): repair module h" "2020-02-01T10
 start="$(git rev-parse develop)"
 out="$(git combinar --incluir 8.1.0,8.2.0 --version 8.3.0 --yes 2>&1)" || fail "M5: combinar: $out"
 cl="$(git show 8.3.0/RELEASE:CHANGELOG.md)"
-[ "$(grep -c '^## ' <<<"$cl")" = 1 ] && grep -q '^## \[\{0,1\}8\.3\.0' <<<"$cl" &&
+[ "$(sed -nE 's/^## \[?([0-9.]+).*/\1/p' <<<"$cl" | tr '\n' ' ')" = "8.3.0 8.2.0 8.1.0 " ] &&
 	grep -q '^- Add module g (' <<<"$cl" && grep -q '^- Repair module h (' <<<"$cl" &&
 	git rev-parse -q --verify refs/heads/unmerged/8.1.0/RELEASE >/dev/null &&
 	git rev-parse -q --verify refs/heads/unmerged/8.2.0/RELEASE >/dev/null &&
 	git rev-parse -q --verify refs/tags/8.1.0 >/dev/null && git rev-parse -q --verify refs/tags/8.2.0 >/dev/null &&
 	[ "$(git log --format=%B "develop..8.3.0/RELEASE" --grep='^chore(combine)' | grep -c '^Files:$')" = 2 ] &&
-	ok "M5: combinar unites the 8.1.0 and 8.2.0 sections into 8.3.0 (sources removed), Files: in each squash, source tags kept" ||
+	ok "M5: combinar unites the 8.1.0 and 8.2.0 sections into 8.3.0 (their own sections stay below), Files: in each squash, source tags kept" ||
 	fail "M5 combinar: $out / $cl"
 out="$(git publicar --version 8.3.0 --yes 2>&1)" || fail "M5: publicar 8.3.0: $out"
 body="$(git log -1 --format=%B develop)"

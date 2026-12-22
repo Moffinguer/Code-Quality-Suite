@@ -400,7 +400,8 @@ git combinar --incluir 6.22.6,6.22.6-SNAPSHOT --version 6.22.7 --yes
   conflicto se detiene con "nothing was changed" y los pasos.
 - El resultado parte de `develop` y recibe un squash `chore(combine): <v> changes` por cada RELEASE,
   con solo sus cambios propios; en el cuerpo, los asuntos aplastados y `Squashes: <v>/RELEASE <sha>`.
-- La entrada de `CHANGELOG.md` es la **unión** de las secciones revisadas de las ramas RELEASE combinadas.
+- La entrada de `CHANGELOG.md` es la **unión** de las secciones revisadas de las ramas RELEASE combinadas,
+  y debajo cada versión combinada conserva su propia sección y su enlace, la más reciente primero.
   Después, los commits de versión, changelog e insignia de la nueva versión.
 - Las ramas unidas se conservan como `unmerged/<v>/RELEASE` (en local y en origin); bórralas a mano.
 - Todo o nada: primero los commits se hacen en un worktree temporal, después las ramas locales se mueven

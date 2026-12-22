@@ -501,6 +501,34 @@ def merge(text, version, block, tag_link=""):
     return "\n".join(out).rstrip("\n") + "\n"
 
 
+def keep(text, sources, skip=""):
+    """CHANGELOG.md text with every release section of the sources that it lacks.
+
+    Args:
+        text: the changelog.
+        sources: (version, changelog text) pairs; the section of that version is taken from
+            that text first, any other missing section from the first text that has it.
+        skip: version left alone.
+
+    Returns:
+        str: the changelog; sections it already has are not replaced.
+    """
+    parsed = [(own, _split(src)) for own, src in sources]
+    for own_only in (True, False):
+        for own, (_, blocks, links) in parsed:
+            for v, block in blocks:
+                if (own_only and v != own) or v == skip or not semver.key(v) or v in versions(text):
+                    continue
+                url = ""
+                for ln in links + _split(text)[2]:
+                    m = LINKDEF.match(ln)
+                    if m and m.group("label") == v:
+                        url = m.group("url")
+                        break
+                text = merge(text, v, "\n".join(block), url)
+    return text
+
+
 def versions(text):
     """Release versions of a CHANGELOG.md, in file order."""
     return [
