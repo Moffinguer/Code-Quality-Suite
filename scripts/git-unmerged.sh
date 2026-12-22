@@ -8,7 +8,8 @@
 # only when QS_TEST=1 is also set; otherwise it is ignored silently (never use it outside the suite).
 # The mainline is judged as origin/develop when origin has it (local develop must be contained in
 # it); without origin the local develop is used and the output says so.
-# States: integrated (a simulated merge with the mainline changes nothing but release files),
+# States: integrated (a simulated merge with the mainline changes nothing but release files, or a
+# squash commit records the sha of the tip),
 # superseded by <ref> (proved: ancestor of, or same content as, an integrated archived branch or a
 # release tag), pending (anything else; never deleted).
 set -euo pipefail
@@ -21,6 +22,8 @@ YES=0
 MAIN_REF=""
 declare -A STATE REASON TIPS LOCAL_TIP REMOTE_TIP
 INTEGRATED=()
+RECORDED_TIPS=()
+RECORDED_HASHES=""
 
 # die MESSAGE...: print the message to stderr and exit 1.
 die() {
@@ -83,6 +86,40 @@ check_integrated() {
 	return 1
 }
 
+# load_squash_record: read what the squash commits say they hold: RECORDED_TIPS (the shas of the
+# 'Squashed:'/'Squashes:' lines) and RECORDED_HASHES (the hashes of the 'Commits:' lists), from the
+# mainline and, in turn, from the history of every recorded sha present here. Returns 0.
+load_squash_record() {
+	local revs=("$MAIN_REF") bodies sha added=1
+	local -A seen=()
+	while [ "$added" = 1 ]; do
+		added=0
+		bodies="$(git log --format=%B "${revs[@]}" --)"
+		while IFS= read -r sha; do
+			[ -n "$sha" ] && [ -z "${seen[$sha]:-}" ] || continue
+			seen[$sha]=1
+			git cat-file -e "$sha^{commit}" 2>/dev/null || continue
+			revs+=("$sha")
+			added=1
+		done < <(sed -nE 's/^Squash(ed|es): [^ ]+ ([0-9a-f]{40})[[:space:]]*$/\2/p' <<<"$bodies")
+	done
+	RECORDED_TIPS=("${revs[@]:1}")
+	RECORDED_HASHES="$(awk '/^Commits:\r?$/ { on = 1; next }
+		on && $1 == "-" { if ($2 ~ /^[0-9a-f]+$/ && length($2) >= 7) print $2; next }
+		{ on = 0 }' <<<"$bodies")"
+}
+
+# squash_recorded TIP: succeed when the record holds TIP by sha: a 'Commits:' line abbreviates it,
+# or it is contained in a recorded tip. Subjects are never compared: they do not identify work.
+# Returns: 0 recorded, 1 not.
+squash_recorded() {
+	local h
+	for h in $RECORDED_HASHES; do
+		case "$1" in "$h"*) return 0 ;; esac
+	done
+	[ "${#RECORDED_TIPS[@]}" -gt 0 ] && [ -z "$(git rev-list -n1 "$1" --not "${RECORDED_TIPS[@]}" --)" ]
+}
+
 # find_superseder TIP: print the proof that TIP is superseded (an integrated archived branch of
 # which TIP is an ancestor or with the same content, or a release tag with the same content) and
 # return 0; return 1 when there is no proof.
@@ -132,11 +169,12 @@ push_deletions() {
 # pending). A branch whose local and origin tips differ is judged on both and is pending if either is.
 classify_unmerged() {
 	local n a out why
+	load_squash_record
 	for n in "$@"; do
 		STATE[$n]=integrated
 		REASON[$n]=""
 		for a in ${TIPS[$n]}; do
-			if out="$(check_integrated "$a")"; then continue; fi
+			if out="$(check_integrated "$a")" || squash_recorded "$a"; then continue; fi
 			STATE[$n]=pending
 			REASON[$n]+="$out"$'\n'
 		done
@@ -177,7 +215,7 @@ main() {
 		-n) DRY=1 ;;
 		--yes) YES=1 ;;
 		-h | --help)
-			sed -n '2,13p' "${BASH_SOURCE[0]}"
+			sed -n '2,14p' "${BASH_SOURCE[0]}"
 			return 0
 			;;
 		*) die "unknown argument '$1' (usage: git limpiar-unmerged [-n] [--yes])" ;;

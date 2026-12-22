@@ -126,6 +126,33 @@ grep -q '^pending: unmerged/conf$' <<<"$OUT" && grep -q 'conflicts' <<<"$OUT" &&
 	grep -q '^pending: unmerged/orphan$' <<<"$OUT" && grep -q 'no merge base' <<<"$OUT" &&
 	ok "U6 conflict and no merge base are pending" || fail "U6 conflict: $OUT"
 
+# --- a squash record is proof by sha, never by subject, although the merge now conflicts
+case_sandbox ""
+printf 'one\n' >f.txt
+git add f.txt && git commit -q -m "chore: f" && case_push_merge_flow origin develop
+mkbranch unmerged/listed f.txt listed
+mkbranch unmerged/squashed f.txt squashed
+mkbranch unmerged/subject f.txt subject
+mkbranch unmerged/moved f.txt moved
+listed="$(git rev-parse --short unmerged/listed)"
+squashed="$(git rev-parse unmerged/squashed)"
+moved="$(git rev-parse unmerged/moved)"
+git checkout -q unmerged/moved
+printf 'later\n' >f.txt
+git commit -q -am "chore: later" && git push -q origin unmerged/moved || fail "move fixture"
+git checkout -q develop
+printf 'published\n' >f.txt
+git add f.txt
+git commit -q -m "chore(release): record" -m "Commits:
+- $listed chore: change f.txt
+- 0000000 chore: change f.txt" -m "Squashed: 1.0.0/x/a $squashed
+Squashes: 1.0.0/x/b $moved" && case_push_merge_flow origin develop
+run_unmerged -n
+grep -q '^integrated: unmerged/listed$' <<<"$OUT" && ok "hash in a Commits: list is proof" || fail "Commits: $OUT"
+grep -q '^integrated: unmerged/squashed$' <<<"$OUT" && ok "Squashed: sha is proof" || fail "Squashed: $OUT"
+grep -q '^pending: unmerged/subject$' <<<"$OUT" && ok "same subject alone stays pending" || fail "subject: $OUT"
+grep -q '^pending: unmerged/moved$' <<<"$OUT" && ok "commits after the recorded sha stay pending" || fail "moved: $OUT"
+
 # --- U5 superseded
 case_sandbox ""
 git checkout -q -b unmerged/4.0.2/RELEASE develop

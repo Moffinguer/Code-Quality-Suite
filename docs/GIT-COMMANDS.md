@@ -447,7 +447,9 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
 - **Qué hace:** lista las ramas archivadas (`unmerged/...`, `unmerged-<stamp>/...`, locales o solo
   en origin) con un estado. `integrated`: un merge simulado con `develop` no cambia nada salvo
   ficheros de release (`VERSION`, `CHANGELOG.md`, `CITATION.cff`, la insignia del README, las líneas
-  de versión de pom/package.json), así que los squash cuentan. `superseded by <ref>`: se demuestra
+  de versión de pom/package.json), así que los squash cuentan; o un squash publicado
+  apunta el sha de la punta (`Commits:`, `Squashed:`, `Squashes:`), aunque el merge tenga conflicto;
+  el asunto solo no vale. `superseded by <ref>`: se demuestra
   que es ancestro de una rama archivada integrada o de un tag de release, o que tiene el mismo
   contenido. `pending`: cualquier otra cosa (lista sus cambios `M <file>`, un conflicto o la falta
   de merge base); nunca se borra. Borra las integradas y las superadas en origin (un push atómico
@@ -591,7 +593,7 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
 - **Syntax:** `git limpiar-unmerged [-n] [--yes]`
 - **Qué hace:** lista cada rama bajo `unmerged/` y `unmerged-<date>/` (local, y en origin tras
   `git fetch --prune`) como **integrated** (sus cambios están en `develop`: un merge simulado solo
-  difiere en ficheros de release), **superseded by <ref>** (ancestro de una rama archivada integrada
+  difiere en ficheros de release, o un squash en `develop` apunta el sha de la punta), **superseded by <ref>** (ancestro de una rama archivada integrada
   o de un tag de release, o con el mismo contenido) o **pending** (cualquier otra cosa). Borra solo
   las integradas y las superadas: en local con `git branch -D`, en origin con un push atómico con
   leases. Cada borrado imprime `deleted <branch> (was <sha>)`, así que `git branch <branch> <sha>`

@@ -462,6 +462,8 @@ primeras, tras confirmación (`--yes` la responde).
 - **Integrada** significa que los cambios están en `develop`, comprobado con una fusión simulada: las únicas
   diferencias son ficheros de publicación (`VERSION`, `CHANGELOG.md`, `CITATION.cff`, la insignia del README,
   las líneas de versión de `pom.xml` y `package.json`). Ser ancestro no basta: las publicaciones se aplastan.
+  También lo está si un squash publicado apunta el sha de su punta (`Commits:`, `Squashed:`, `Squashes:`),
+  aunque la fusión simulada tenga conflicto; que coincida el asunto no vale.
 - **Sustituida**: la rama es un ancestro de, o tiene el mismo contenido que, una rama archivada integrada
   o una etiqueta de publicación (p. ej. `4.0.2` dentro de `4.0.3`).
 - **Pendiente**: cualquier otra cosa, incluida una rama con conflicto o sin base de fusión. Las ramas
