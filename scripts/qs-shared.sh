@@ -176,6 +176,69 @@ qs_shared_item_stale() {
 	[ "$n" -gt 0 ]
 }
 
+# _qs_renamed_skills: print "old new sha256" per renamed shipped skill, the hash being that of the
+# SKILL.md shipped under the old name.
+# why: the history of a machine only knows the versions installed on it
+# Arguments: none. Return value: 0.
+_qs_renamed_skills() {
+	sed 's/^\t//' <<'ROWS'
+	base-compartida shared-base 089c23ae565f468023916c613c60b2513160fb300e21b500285e3b07e16c0fd9
+	cambio-minimo minimal-change b0c05a6b50c040ba1c6ec25dd1a6821b332e3d1840a22e21594a3ddab5689912
+	informe-visual visual-report 6da9fbcfc62dbbdf7053e8df1d627220754b85b94383beab70aafd8fb6de4be8
+	nunca-parado never-idle 6e9a361302eb45ded111d79d29473e1a9d9d39276cab19de16f57f94bec15a99
+	recursos-minimos lean-resources d539aaf11633a1ee4976c76e2f0ab9be087a47a0e445bd2b9db812417c4d3cde
+	salida-concisa concise-output 8bb62ee716ae9d27f682f89c8b240246961c22c945e6106b241a2382a22c88eb
+	salida-en-vivo live-output eb207d493639df7af382454f0ace84dfd98c41299153f76b851784a5f0120e42
+ROWS
+}
+
+# _qs_shipped_folder REPO REL SUM: tell whether every file of the folder is an unedited shipped one:
+# its hash is SUM (its SKILL.md) or a "path sha256" of the history; line ends do not count.
+# Arguments: $1 repository root; $2 the folder, relative to it; $3 the hash. Return value: 0 when
+# it is; 1 otherwise (also when empty).
+_qs_shipped_folder() {
+	local repo="$1" rel="$2" known="$3" hist f sub sum n=0
+	hist="$(qs_shared_home).history"
+	while IFS= read -r -d '' f; do
+		sub="${f#"$repo"/}"
+		sum="$(tr -d '\r' <"$f" | _qs_sha256 /dev/stdin)" || return 1
+		if [ "$sub" != "$rel/SKILL.md" ] || [ "$sum" != "$known" ]; then
+			grep -qxF "$sub $sum" "$hist" 2>/dev/null || return 1
+		fi
+		n=$((n + 1))
+	done < <(find "$repo/$rel" -mindepth 1 ! -type d -print0)
+	[ "$n" -gt 0 ]
+}
+
+# qs_retire_renamed_skills REPO: remove the folders that renamed skills left behind, only next to
+# the new one: a dangling link or an unedited shipped copy goes; anything else is kept with a note.
+# Arguments: $1 repository root. Return value: 0; prints one line per folder found.
+qs_retire_renamed_skills() {
+	local repo="$1" old new sum rel
+	while read -r old new sum; do
+		rel=".agents/skills/$old"
+		[ -e "$repo/.agents/skills/$new" ] || continue
+		case "$(qs_link_state "$repo/$rel")" in
+		missing) continue ;;
+		broken) qs_unlink "$repo/$rel" ;;
+		copy)
+			if _qs_shipped_folder "$repo" "$rel" "$sum"; then
+				qs_unlink "$repo/$rel"
+			else
+				echo "[ia] kept $rel: edited, though the skill is now $new (move your changes, then delete it)"
+				continue
+			fi
+			;;
+		*)
+			echo "[ia] kept $rel: your link, though the skill is now $new"
+			continue
+			;;
+		esac
+		echo "[ia] removed $rel (renamed to $new)"
+	done < <(_qs_renamed_skills)
+	return 0
+}
+
 # qs_shared_refresh_repo REPO: turn every unchanged old copy of a shared item back into a link
 # (a fresh copy where links are not possible). Real overrides are never touched.
 # Arguments: $1 repository root. Return value: 0; prints the number of items refreshed.

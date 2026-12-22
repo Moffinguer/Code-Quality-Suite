@@ -80,6 +80,20 @@ grep -qF "$row" "$R/.claude/settings.json" && fail "old suite row left" || ok "o
 grep -qF "$mine" "$R/.claude/settings.json" && ok "user row kept" || fail "user row lost"
 ia --actualizar | grep -q 'rewritten' && fail "current path rewritten again" || ok "current path left alone"
 
+# ---- renamed skills: the unedited old folder goes, an edited one stays with a note
+chmod -R u+w "$S"
+for n in nunca-parado salida-concisa; do
+	mkdir -p "$R/.agents/skills/$n"
+	printf 'old %s\r\n' "$n" >"$R/.agents/skills/$n/SKILL.md"
+	printf '.agents/skills/%s/SKILL.md %s\n' "$n" "$(printf 'old %s\n' "$n" | _qs_sha256 /dev/stdin)" >>"$S.history"
+done
+echo "my edit" >>"$R/.agents/skills/salida-concisa/SKILL.md"
+out="$(ia --actualizar)"
+[ ! -e "$R/.agents/skills/nunca-parado" ] && [ ! -e "$R/.claude/skills/nunca-parado" ] &&
+	ok "unedited old skill removed" || fail "old skill left: $out"
+[ -f "$R/.agents/skills/salida-concisa/SKILL.md" ] && echo "$out" | grep -q 'kept .agents/skills/salida-concisa' &&
+	ok "edited old skill kept with a note" || fail "edited old skill: $out"
+
 # ---- the home moved or deleted: broken, then repaired
 if ! _qs_win; then
 	qs_shared_ready || fail "home not ready"

@@ -126,8 +126,10 @@ git add -A && git commit -m "chore: initial project skeleton"
   `.quality-rules.json`) y saca del índice los que ya estuvieran commiteados (siguen en disco;
   después haz commit). Los ficheros existentes se conservan; `--actualizar` reescribe los ficheros
   propios de la suite (skills, subagentes, este manual) y fusiona las filas de la suite en
-  `.claude/settings.json` (tus claves y filas se mantienen). Nunca toca `AGENTS.md`, `CLAUDE.md`,
-  `opencode.json`, `knowledge/` ni `dev_documents/`. También añade las cuatro plantillas de
+  `.claude/settings.json` (tus claves y filas se mantienen). Si la suite cambió de sitio, reescribe
+  la carpeta de sus scripts en `AGENTS.md` y retira las filas viejas. Borra la carpeta que deja una
+  skill renombrada, salvo que la hayas editado. No toca nada más de `AGENTS.md`, ni `CLAUDE.md`,
+  `opencode.json`, `knowledge/` o `dev_documents/`. También añade las cuatro plantillas de
   `dev_documents/` (Requirements, Functional_Design, Technical_Design, Tests) cuando faltan; los
   documentos rellenados nunca se sobrescriben, ni siquiera con `--actualizar`.
 - **Carpeta compartida:** cuando existe `~/.code-quality-suite/shared` (la crea `install.sh`, ver

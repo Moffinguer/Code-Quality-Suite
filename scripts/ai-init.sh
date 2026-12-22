@@ -178,6 +178,7 @@ if [ "$shared" = 0 ] || ! covered "${skill#"$repo"/}"; then
 	} >"$skill.tmp"
 	mv "$skill.tmp" "$skill"
 fi
+[ "$update" = 0 ] || qs_retire_renamed_skills "$repo"
 bash "$SUITE/scripts/ai-sync.sh" "$repo"
 
 # .gitignore: one managed block (rewritten every time); the older single lines it covers go away
