@@ -2164,7 +2164,12 @@
         "UP",
         "PL",
         "C90",
-        "SIM"
+        "SIM",
+        "RUF",
+        "C4",
+        "PT",
+        "A",
+        "RET"
        ],
        "ignore": [
         "W191",
@@ -2173,8 +2178,16 @@
         "E117",
         "COM812",
         "ISC001",
-        "PLR2004"
+        "PLR2004",
+        "PT009",
+        "PT027"
        ],
+       "per-file-ignores": {
+        "tests/**": [
+         "PLR0913",
+         "S101"
+        ]
+       },
        "mccabe": {
         "max-complexity": 12
        },

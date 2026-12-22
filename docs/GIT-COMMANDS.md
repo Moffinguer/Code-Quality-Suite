@@ -267,6 +267,8 @@ origin) nothing else can be created in it. The commands below are described when
 
 - **Syntax:** `git formatear [paths]` (stub: not available yet; creates `<node>/FORMAT`)
 - **Who:** human only.
+- **Gate:** the commits and pushes of a FORMAT branch are judged on whole files
+  (`QS_GATE_SCOPE=full`); other branches judge the changed lines only.
 
 ### git spike
 
