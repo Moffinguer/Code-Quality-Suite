@@ -192,7 +192,7 @@ def _match_glob(rel, pattern):
 
 
 class Classification:
-    __slots__ = ("path", "lang", "subtypes", "skip", "reason", "confident", "charset", "binary")
+    __slots__ = ("binary", "charset", "confident", "lang", "path", "reason", "skip", "subtypes")
 
     def __init__(self, path):
         """Start with an unclassified, not skipped file.
