@@ -121,7 +121,8 @@ class WeeklyWorkflowTest(unittest.TestCase):
 
     def test_fetches_tags_and_ot_refs(self):
         """Weekly mode fetches every tag and refs/ot/*."""
-        run = [s for s in self.doc["jobs"]["flow"]["steps"] if s.get("id") == "weekly"][0]["run"]
+        steps = self.doc["jobs"]["flow"]["steps"]
+        run = next(s["run"] for s in steps if s.get("id") == "weekly")
         self.assertIn("refs/ot/*", run)
         self.assertIn("--tags", run)
 
