@@ -1447,7 +1447,7 @@ def mojibake(text, old_text=None):
             )
         else:
             for m in MOJIBAKE_RX.finditer(line):
-                fixed, k = undo_double_encoding(m.group())
+                _, k = undo_double_encoding(m.group())
                 if not k:
                     continue
                 word = _word_at(line, m.start(), m.end())
