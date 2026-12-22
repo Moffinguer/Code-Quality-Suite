@@ -96,8 +96,8 @@ fmt_only_format_commits() {
 	local c
 	while IFS= read -r c; do
 		[ -n "$c" ] || continue
-		git log -n1 --format=%B "$c" | grep -q '^Format-scope: ' || return 1
-		git log -n1 --format=%s "$c" | grep -q '^style: format ' || return 1
+		git log -n1 --format=%B "$c" | grep '^Format-scope: ' >/dev/null || return 1
+		git log -n1 --format=%s "$c" | grep '^style: format ' >/dev/null || return 1
 	done < <(git rev-list "$2..$1")
 	return 0
 }
@@ -175,7 +175,7 @@ cmd_formatear() {
 		rel="${prefix}${p#./}"
 		[ "$p" != . ] || rel="${prefix%/}"
 		[ -n "$rel" ] || continue
-		git ls-tree -r --name-only "$base" -- "$rel" | grep -q . || fmt_die "no tracked file under '$rel' in $original"
+		git ls-tree -r --name-only "$base" -- "$rel" | grep . >/dev/null || fmt_die "no tracked file under '$rel' in $original"
 		paths+=("${rel%/}")
 	done
 	[ "${#paths[@]}" -eq 0 ] || scope="${paths[*]}"

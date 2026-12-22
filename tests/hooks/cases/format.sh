@@ -14,7 +14,7 @@ case_sandbox squash
 # fake formatter: removes trailing blanks of the file given as its last argument
 cat >"$T/fake-format.sh" <<'EOF'
 #!/usr/bin/env bash
-sed -i 's/[[:space:]]*$//' "$1"
+sed -i.bak 's/[[:space:]]*$//' "$1" && rm -f "$1.bak"
 EOF
 export QS_FORMAT_CMD="bash $T/fake-format.sh" QS_PUBLISH=0
 ORIG=6.0.0/ot1/ORIGINAL FMT=6.0.0/ot1/FORMAT
@@ -37,8 +37,8 @@ out="$(git formatear 2>&1)" || fail "git formatear failed: $out"
 [ "$(git branch --show-current)" = "$FMT" ] && ok "formatear leaves FORMAT checked out" || fail "branch is $(git branch --show-current): $out"
 [ "$(git rev-list --count "$ORIG..$FMT")" = 1 ] && ok "FORMAT has one commit over the ORIGINAL" || fail "commits: $(git rev-list --count "$ORIG..$FMT")"
 [ "$(subject "$FMT")" = "style: format all" ] && ok "subject is 'style: format all'" || fail "subject: $(subject "$FMT")"
-git log -n1 --format=%B "$FMT" | grep -qx "Format-scope: all" && ok "Format-scope trailer" || fail "no Format-scope trailer"
-git log -n1 --format=%B "$FMT" | grep -qx "M a.txt" && ok "Files block lists a.txt" || fail "Files block"
+git log -n1 --format=%B "$FMT" | grep -x "Format-scope: all" >/dev/null && ok "Format-scope trailer" || fail "no Format-scope trailer"
+git log -n1 --format=%B "$FMT" | grep -x "M a.txt" >/dev/null && ok "Files block lists a.txt" || fail "Files block"
 [ "$(git show "$FMT:a.txt")" = "one" ] && [ "$(git show "$FMT:src/b/y.txt")" = "y" ] && ok "the files are the formatter output" || fail "content"
 [ "$(git show "$ORIG:a.txt")" = "one   " ] && ok "the ORIGINAL is untouched" || fail "ORIGINAL changed"
 git diff --quiet && git diff --cached --quiet && ok "work tree clean after formatear" || fail "dirty work tree"
