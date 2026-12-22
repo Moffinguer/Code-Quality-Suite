@@ -393,11 +393,18 @@ parent_branch() {
 	fi
 }
 
+# is_agent_branch <branch>: 0 for the LOCAL-only agent worktree class agent/<version>-<ot>-<final>.
+# Arguments: $1 branch. Returns: 0 when it matches, 1 otherwise. Never pushed (hooks/pre-push).
+is_agent_branch() {
+	printf '%s' "$1" | grep -qE -- '^agent/[0-9]+\.[0-9]+\.[0-9]+-[A-Za-z0-9_]+-[A-Za-z0-9_.-]+$'
+}
+
 # valid_branch_name <branch>: 0 if it follows the model (prints the reason otherwise).
 valid_branch_name() {
 	local b="$1" i=0 seg rx n last
 	qs_policy_load
 	is_mainline "$b" && return 0
+	is_agent_branch "$b" && return 0
 	{ is_release_branch "$b" || is_ot_release_branch "$b" || is_archived_branch "$b"; } && return 0
 	for ((i = 1; i <= ${QS_BR_ALLOW:-0}; i++)); do
 		rx="QS_BR_ALLOW_$i"
