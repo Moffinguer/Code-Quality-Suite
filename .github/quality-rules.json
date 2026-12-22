@@ -1,0 +1,9 @@
+{
+  "branches": {
+    "flow": "squash",
+    "model": 6,
+    "allow": ["^dependabot/"],
+    "delivery": "push",
+    "delivery_why": "8.1.0, the release that brings the pull request delivery, is published by push; then back to pr"
+  }
+}

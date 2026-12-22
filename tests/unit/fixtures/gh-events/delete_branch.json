@@ -1,0 +1,6 @@
+{
+  "ref": "8.0.0/12345/login",
+  "ref_type": "branch",
+  "repository": { "full_name": "acme/suite" },
+  "sender": { "login": "dev" }
+}

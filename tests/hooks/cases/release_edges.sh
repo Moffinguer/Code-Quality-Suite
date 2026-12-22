@@ -10,13 +10,6 @@ set -euo pipefail
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
-# add_commit FILE TEXT SUBJECT: write TEXT into FILE, stage it and commit it with SUBJECT.
-add_commit() {
-	printf '%s\n' "$2" >"$1"
-	git add "$1"
-	git commit -q -m "$3" || fail "commit $3"
-}
-
 # sed_commit FILE LINE TEXT SUBJECT: replace line LINE of FILE with TEXT and commit it.
 sed_commit() {
 	local tmp
@@ -46,7 +39,8 @@ base_tree() {
 	printf 'l1\nl2\nl3\nl4\nl5\n' >f.txt
 	git add f.txt
 	git commit -q -m "chore: add f.txt" || fail "base f.txt"
-	git push -q origin develop 2>/dev/null || fail "push base"
+	# why: seed history of develop; G1 judges only squash-flow develop pushes
+	case_push_merge_flow origin develop 2>/dev/null || fail "push base"
 	git np "$1" >/dev/null && git push -q origin "$1/ORIGINAL" 2>/dev/null || fail "tree $1"
 }
 
@@ -80,7 +74,7 @@ out="$(git release --version "$V" --yes 2>&1)" || rc=$?
 # an unresolved rerun must refuse, not commit the markers
 rc=0
 out2="$(git release --version "$V" --yes 2>&1)" || rc=$?
-[ "$rc" != 0 ] && ! git log -n1 --format=%B "$V/RELEASE" | grep -q '^chore(ot): OT d' &&
+[ "$rc" != 0 ] && ! git log -n1 --format=%B "$V/RELEASE" | grep '^chore(ot): OT d' >/dev/null &&
 	ok "E2: a rerun with the conflict unresolved is refused, RELEASE untouched" || fail "E2 unresolved rerun: rc=$rc $out2"
 printf 'l1\nl2\nC+D-line3\nl4\nl5\n' >f.txt
 git add f.txt
@@ -88,7 +82,7 @@ git commit -q --no-edit || fail "E2: git commit of the resolution"
 out="$(git release --version "$V" --yes 2>&1)" || fail "E2: rerun after the resolution: $out"
 [ "$(git show "$V/RELEASE:f.txt" | sed -n 3p)" = 'C+D-line3' ] &&
 	[ "$(git log --reverse --format=%s --grep='^chore(ot)' "develop..$V/RELEASE")" = "$(printf 'chore(ot): OT c of %s\nchore(ot): OT d of %s' "$V" "$V")" ] &&
-	git log -n1 --format=%B --grep='^chore(ot): OT d' "$V/RELEASE" | grep -q "^Squashed: $V/d/RELEASE [0-9a-f]\{40\}$" &&
+	git log -n1 --format=%B --grep='^chore(ot): OT d' "$V/RELEASE" | grep "^Squashed: $V/d/RELEASE [0-9a-f]\{40\}$" >/dev/null &&
 	[ "$(git rev-parse "$V^{commit}")" = "$(git rev-parse "$V/RELEASE")" ] &&
 	[ "$(git show "$V/RELEASE:CHANGELOG.md" | grep -c "^## .*$V")" = 1 ] &&
 	ok "E2: the rerun resumes: resolution kept, both OTs squashed in order, tag on the tip, one changelog entry" ||
@@ -100,7 +94,7 @@ released_ot() { # VERSION OT FILE TEXT: tree, OT with one file, OT release, vers
 	git checkout -q develop
 	git np "$1" >/dev/null && git push -q origin "$1/ORIGINAL" 2>/dev/null || fail "tree $1"
 	git np "$2" >/dev/null && git nr work >/dev/null || fail "OT $1/$2"
-	add_commit "$3" "$4" "feat: add $3"
+	case_commit "$3" "$4" "feat: add $3"
 	git integra --yes -m "feat($2): add $3" >/dev/null 2>&1 || fail "integra $1/$2"
 	git push -q origin "$1/$2/ORIGINAL" 2>/dev/null || true
 	git release --yes >/dev/null 2>&1 || fail "OT release $1/$2"
@@ -114,7 +108,7 @@ start="$(git rev-parse develop)"
 out="$(git combinar --incluir 9.3.0,9.3.1 --version 9.3.2 --yes 2>&1)" || fail "E3: combinar: $out"
 [ "$(git show 9.3.2/RELEASE:p.txt)" = P ] && [ "$(git show 9.3.2/RELEASE:q.txt)" = Q ] &&
 	[ "$(git log --format=%s --grep='^chore(combine)' "develop..9.3.2/RELEASE" | wc -l)" = 2 ] &&
-	git log --format=%B "develop..9.3.2/RELEASE" | grep -q 'chore(ot)' &&
+	git log --format=%B "develop..9.3.2/RELEASE" | grep 'chore(ot)' >/dev/null &&
 	ok "E3: combinar keeps the work of the OT squashes of both RELEASEs (and their chore(ot) lines)" ||
 	fail "E3 combinar: $out / $(git log --format=%s "develop..9.3.2/RELEASE")"
 out="$(git publicar --version 9.3.2 --yes 2>&1)" || fail "E3: publicar: $out"
@@ -127,7 +121,7 @@ released_ot 9.4.0 401 r.txt 'R'
 start="$(git rev-parse develop)"
 out="$(git publicar --version 9.4.0 --yes 2>&1)" || fail "E3: publicar 9.4.0: $out"
 [ "$(git rev-list --count "$start..develop")" = 1 ] && [ "$(git show develop:r.txt)" = R ] &&
-	git log -n1 --format=%B develop | grep -q '^- [0-9a-f]* chore(ot): OT 401 of 9.4.0$' &&
+	git log -n1 --format=%B develop | grep '^- [0-9a-f]* chore(ot): OT 401 of 9.4.0$' >/dev/null &&
 	ok "E3: publicar of a version with an OT squash: ONE commit on develop, Commits: lists the chore(ot)" ||
 	fail "E3 publicar 9.4.0: $(git log -n1 --format=%B develop)"
 
@@ -137,14 +131,14 @@ case_sandbox squash
 . "$SUITE/scripts/git-flow-lib.sh"
 base="$(git rev-parse HEAD)"
 git checkout -q -b origsrc "$base"
-add_commit p.txt 'P' "feat: p"
+case_commit p.txt 'P' "feat: p"
 src="$(git rev-parse HEAD)"
 git checkout -q -b same "$base"
-add_commit p.txt 'P' "feat: p again"
+case_commit p.txt 'P' "feat: p again"
 git checkout -q -b other "$base"
-add_commit p.txt 'DIFFERENT' "feat: p other"
+case_commit p.txt 'DIFFERENT' "feat: p other"
 git checkout -q -b more "$base"
-add_commit z.txt 'Z' "feat: z"
+case_commit z.txt 'Z' "feat: z"
 git checkout -q -b target "$base"
 printf 'P\n' >p.txt
 git add p.txt
@@ -164,7 +158,7 @@ git push -q origin "$OT/ORIGINAL" 2>/dev/null || fail "push OT"
 git np pub >/dev/null || fail "pub"
 for s in s1 s2 s3; do
 	git checkout -q "$OT/pub/ORIGINAL" && git np "$s" >/dev/null && git nr w >/dev/null || fail "tree $s"
-	add_commit "$s.py" "S = '$s'" "feat: work in $s"
+	case_commit "$s.py" "S = '$s'" "feat: work in $s"
 	git integra --yes -m "feat($s): add $s" >/dev/null 2>&1 || fail "integra $s"
 done
 git checkout -q "$OT/pub/ORIGINAL"
@@ -177,8 +171,10 @@ done
 for s in s1 s2 s3; do
 	QUALITY_SKIP_PARENT_CHECK=1 git push -q origin "$OT/pub/$s/ORIGINAL" 2>/dev/null || fail "push $s"
 done
-git integra --yes -m "feat(pub): publish s1 s2 s3" >/dev/null 2>&1 || fail "integra pub"
+# why: --keep: the default integra pushes the squash, and E5a needs it local only
+git integra --keep --yes -m "feat(pub): publish s1 s2 s3" >/dev/null 2>&1 || fail "integra pub"
 git checkout -q "$OT/ORIGINAL"
+git branch -q -D "$OT/pub/ORIGINAL" && git push -q origin ":refs/heads/$OT/pub/ORIGINAL" 2>/dev/null # why: --keep keeps the squash local only; the fixture wants pub gone
 ! git rev-parse -q --verify "refs/heads/$OT/pub/ORIGINAL" >/dev/null || fail "E5 fixture: pub still exists"
 # E5a: the squash is local only (origin/OT/ORIGINAL is behind): nothing may be deleted
 out="$(git arbol --limpiar --yes "$V" 2>&1 </dev/null)" || true
@@ -188,7 +184,7 @@ out="$(git arbol --limpiar --yes "$V" 2>&1 </dev/null)" || true
 git push -q origin "$OT/ORIGINAL" 2>/dev/null || fail "push OT squash"
 # s2: extra local work; s3: local and origin diverged
 git checkout -q "$OT/pub/s2/ORIGINAL"
-add_commit s2_more.py 'M = 1' "feat: more in s2"
+case_commit s2_more.py 'M = 1' "feat: more in s2"
 git checkout -q "$OT/ORIGINAL"
 # s3: the local copy is rewritten (same tree, other parent: patch-equal, not an ancestor of origin's)
 cp3="$(git rev-parse "$OT/pub/s3/ORIGINAL")"

@@ -151,8 +151,40 @@ lint_tool(
     config={"file": "ruff.toml", "format": "toml", "inherit": "ruff-format"},
     defaults={
         "lint": {
-            "select": ["E", "F", "W", "I", "N", "B", "UP", "PL", "C90", "SIM"],
-            "ignore": ["W191", "E111", "E114", "E117", "COM812", "ISC001", "PLR2004"],
+            # why: ruff docs advise starting small and adding groups; the research doc
+            # (docs/7.2.0/linter-configs-research.md, section 2) adds the low-noise,
+            # mostly auto-fixable community groups RUF, C4, PT, A, RET to the old set
+            "select": [
+                "E",
+                "F",
+                "W",
+                "I",
+                "N",
+                "B",
+                "UP",
+                "PL",
+                "C90",
+                "SIM",
+                "RUF",
+                "C4",
+                "PT",
+                "A",
+                "RET",
+            ],
+            # why: PT009/PT027 demand pytest asserts and break every unittest.TestCase
+            "ignore": [
+                "W191",
+                "E111",
+                "E114",
+                "E117",
+                "COM812",
+                "ISC001",
+                "PLR2004",
+                "PT009",
+                "PT027",
+            ],
+            # why: tests take many fixtures (PLR0913) and use bare assert (S101 if selected)
+            "per-file-ignores": {"tests/**": ["PLR0913", "S101"]},
             "mccabe": {"max-complexity": 12},
             "pylint": {
                 "max-args": 5,

@@ -17,7 +17,8 @@ printf '# Demo\n\nText.\n' >README.md
 printf '<project>\n  <groupId>g</groupId>\n  <artifactId>a</artifactId>\n  <version>6.22.6</version>\n</project>\n' >pom.xml
 git add README.md pom.xml
 git commit -q -m "build: maven project" || fail "pom on develop"
-git push -q origin develop 2>/dev/null || fail "push develop"
+# why: seed history of develop; G1 judges only squash-flow develop pushes
+case_push_merge_flow origin develop 2>/dev/null || fail "push develop"
 printf '%s\n  300200\n    RF1\n      a\n  300201\n    RF1\n      b\n' "$V" | git es --push >/dev/null 2>&1 || fail "release tree"
 
 # real sandboxes, built by 'git testing crear' from one source each
@@ -69,5 +70,5 @@ git rev-parse -q --verify "unmerged/$A/TESTING" >/dev/null &&
 git rev-parse -q --verify "$A/TESTING" >/dev/null && fail "O7: the old TESTING name is still there"
 grep -q "feat: only on testing" rel.out && ok "O7 release: the warning names the commit" || fail "O7: no warning: $(cat rel.out)"
 git rev-parse -q --verify "$B/TESTING" >/dev/null && fail "O7: the clean TESTING was kept"
-git for-each-ref --format='%(refname:short)' refs/heads | grep -q "^unmerged/$B" && fail "O7: the clean TESTING was set aside"
+git for-each-ref --format='%(refname:short)' refs/heads | grep "^unmerged/$B" >/dev/null && fail "O7: the clean TESTING was set aside"
 ok "O7 release: a clean TESTING is deleted with the tree"

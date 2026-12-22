@@ -2164,7 +2164,12 @@
         "UP",
         "PL",
         "C90",
-        "SIM"
+        "SIM",
+        "RUF",
+        "C4",
+        "PT",
+        "A",
+        "RET"
        ],
        "ignore": [
         "W191",
@@ -2173,8 +2178,16 @@
         "E117",
         "COM812",
         "ISC001",
-        "PLR2004"
+        "PLR2004",
+        "PT009",
+        "PT027"
        ],
+       "per-file-ignores": {
+        "tests/**": [
+         "PLR0913",
+         "S101"
+        ]
+       },
        "mccabe": {
         "max-complexity": 12
        },
@@ -13096,6 +13109,21 @@
    "default": "internal",
    "description": "data class of the repository: public, internal or regulated; regulated refuses QUARANTINE (git cuarentena) and the data never goes to free model tiers or third-party endpoints that train on prompts"
   },
+  "docs": {
+   "type": "object",
+   "description": "documents the suite generates",
+   "additionalProperties": false,
+   "properties": {
+    "language": {
+     "enum": [
+      "es",
+      "en"
+     ],
+     "default": "es",
+     "description": "language of the generated documents: es for new projects; an upgraded existing project keeps en"
+    }
+   }
+  },
   "encoding": {
    "type": "object",
    "description": "charset every shared text file must use; a file in another encoding (or converted) blocks the commit",
@@ -13267,6 +13295,26 @@
      "type": "boolean",
      "default": true
     },
+    "forbidden_coauthors": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "default": [
+      "Claude",
+      "Anthropic",
+      "GPT",
+      "OpenAI",
+      "Copilot",
+      "Gemini",
+      "Aider",
+      "Codex",
+      "*@anthropic.com",
+      "*@openai.com"
+     ],
+     "description": "co-author names or e-mail globs refused (case-insensitive)"
+    },
     "files": {
      "enum": [
       "block",
@@ -13298,6 +13346,11 @@
     "mainline": {
      "type": "string",
      "default": "develop"
+    },
+    "main": {
+     "type": "string",
+     "default": "main",
+     "description": "production branch that git publicar --main moves"
     },
     "protected": {
      "type": "array",
@@ -13351,6 +13404,12 @@
      "default": "refs/ot/{version}/{ot}",
      "description": "hidden ref (refs/ot/...) at the OT ORIGINAL tip; must contain {ot} ('' = none)"
     },
+    "nightly": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]+$",
+     "default": "nightly",
+     "description": "protected experiment line parallel to develop; its trees '<nightly>/<ot>/...' have no version (git promover moves one into a version)"
+    },
     "testing_leaf": {
      "type": "string",
      "pattern": "^[A-Za-z0-9_-]+$",
@@ -13373,6 +13432,15 @@
      "type": "boolean",
      "default": true,
      "description": "every branch a suite command creates is pushed to origin (false: publish with git subir; QS_PUBLISH=0 disables it for one command)"
+    },
+    "delivery": {
+     "enum": [
+      "auto",
+      "pr",
+      "push"
+     ],
+     "default": "auto",
+     "description": "how an integrated ORIGINAL reaches the forge: auto (pull request when the forge protects it, else push), pr or push"
     },
     "tag": {
      "type": "string",

@@ -3,12 +3,19 @@
 # Used by AI agents right after they edit a file (Claude Code PostToolUse hook, Codex/Gemini
 # instructions in AGENTS.md) so they see formatter/linter findings before committing.
 #   qs-run.sh [--check] FILE...      default: fix mode (formats in place, then reports)
+#   qs-run.sh [--full] ...           scope: by default only the lines changed since HEAD are formatted and
+#                                    judged (a mode-only change has none); --full, or QS_GATE_SCOPE=full,
+#                                    judges the whole file
 #   qs-run.sh --hook                 Claude Code hook: reads the edited path from the JSON on stdin
 #   qs-run.sh --encoding [--fix] [FILE...]   (git encoding) encoding + mojibake report of the files,
 #                                    default: every changed or new file; --fix repairs them in place
 # Exit: 0 clean, 1 findings (printed), 2 in --hook mode = findings fed back to the agent.
 set -euo pipefail
 HOOK=0 MODE=fix START="$PWD" ENC=0 ENCFIX=0
+[ "${1:-}" = --full ] && {
+	QS_GATE_SCOPE=full
+	shift
+}
 case "${1:-}" in
 --hook)
 	HOOK=1
@@ -34,8 +41,10 @@ files=()
 if [ "$HOOK" = 1 ]; then
 	# why python: Git Bash has no jq; python3 is optional, so fall back to a regex on the JSON
 	json="$(cat)"
-	f="$(printf '%s' "$json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get("tool_input") or {}).get("file_path",""))' 2>/dev/null ||
-		printf '%s' "$json" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 | sed 's/\\\\/\\/g')"
+	# shellcheck source=scripts/qs-common.sh
+	. "$(dirname "${BASH_SOURCE[0]}")/qs-common.sh"
+	f="$(printf '%s' "$json" | "$(qs_python || echo python3)" -c 'import json,sys; d=json.load(sys.stdin); print((d.get("tool_input") or {}).get("file_path",""))' 2>/dev/null ||
+		printf '%s' "$json" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sed -n 1p | sed 's/\\\\/\\/g')"
 	[ -n "$f" ] || exit 0
 	# why: on Windows the agent passes C:\dir\file; Git Bash tools need /c/dir/file
 	case "$f" in [A-Za-z]:\\* | [A-Za-z]:/*) command -v cygpath >/dev/null 2>&1 && f="$(cygpath -u "$f")" ;; esac
@@ -138,7 +147,7 @@ SP_LEVEL="$( (
 ENVF="$(qs_env_file "$ENV_FILE" "${STATE}/agent-docker.env")"
 qs_docker_opts
 out="$(docker run "${QS_DOCKER_OPTS[@]}" --env-file "$(qs_hostpath "$ENVF")" \
-	-e QUALITY_MODE="$MODE" -e QS_GATE_LEVEL="$SP_LEVEL" -e QS_PERSIST=0 -e QS_STATE=/qs-state -e QS_FILES_FROM=/qs-state/agent-files.lst \
+	-e QUALITY_MODE="$MODE" -e QS_GATE_LEVEL="$SP_LEVEL" -e QS_BASE_REV=HEAD -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-hunks}" -e QS_PERSIST=0 -e QS_STATE=/qs-state -e QS_FILES_FROM=/qs-state/agent-files.lst \
 	-e QUALITY_LOG_FILE=/qs-state/quality-suite.log -e QUALITY_LOG_CONSOLE=ERROR \
 	-v "$(qs_hostpath "$ROOT"):/workspace" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 	"$QUALITY_SUITE_IMAGE" run 2>&1)" && rc=0 || rc=$?

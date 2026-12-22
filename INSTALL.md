@@ -1,25 +1,26 @@
-# Installation
+# Instalación
 
 <!-- Convention: GNU Coding Standards (https://www.gnu.org/prep/standards/), install section. -->
 
-Everything here is copy-paste for Git Bash (Windows) or any bash. The suite folder is called
-`/c/dev/code-quality-suite` below; use yours.
+Todo lo de aquí es copiar y pegar en Git Bash (Windows) o en cualquier bash. La carpeta de la
+suite se llama `/c/dev/code-quality-suite` abajo; usa la tuya.
 
-## 1. Requirements
+## 1. Requisitos
 
-| Tool | Version | Check |
+| Herramienta | Versión | Comprobar |
 | --- | --- | --- |
-| Git | 2.38 or newer (Git for Windows on Windows) | `git --version` |
-| Docker | Docker Desktop (Windows, macOS) or Docker Engine (Linux), running | `docker info` |
-| Disk | about 2 GB for the base image, plus the tools of each language | |
+| Git | 2.38 o posterior (Git for Windows en Windows) | `git --version` |
+| Docker | Docker Desktop (Windows, macOS) o Docker Engine (Linux), en ejecución | `docker info` |
+| Disco | unos 2 GB para la imagen base, más las herramientas de cada lenguaje | |
 
-Optional: Developer Mode on Windows (Settings > System > For developers), so the hooks can be
-symbolic links; without it each repository gets one-line stubs that work the same.
+Opcional: Modo de desarrollador en Windows (Configuración > Sistema > Para programadores), para que
+los hooks puedan ser enlaces simbólicos; sin el, cada repositorio recibe stubs de una línea que
+funcionan igual.
 
-Nothing is needed in the repositories: no JDK for the linters, no Node, no Python. The network
-is used only when a language is installed for the first time.
+No hace falta nada en los repositorios: ni JDK para los linters, ni Node, ni Python. La red se usa
+solo cuando un lenguaje se instala por primera vez.
 
-## 2. Once per machine: the only script you run by hand
+## 2. Una vez por máquina: el único script que se ejecuta a mano
 
 ```bash
 mkdir -p /c/dev && cd /c/dev
@@ -27,62 +28,62 @@ unzip ~/Downloads/code-quality-suite.zip            # creates /c/dev/code-qualit
 bash /c/dev/code-quality-suite/git-integration/setup-global.sh
 ```
 
-From then on everything is a git command, in any folder:
+A partir de ahí todo es un comando git, en cualquier carpeta:
 
-| Alias | Does |
+| Alias | Hace |
 | --- | --- |
-| `git iniciar [folder]` | a new project: `git init` (branch `develop`), hooks, standard files, AI agent files |
-| `git clonar <url> [folder]` | clone a project and set it up |
-| `git instalar [repo]` | set up a clone you already have |
-| `git ia [--actualizar]` | AI agent files, kept out of the repository |
-| `git ayuda [command]` | the manual of every git command ([docs/GIT-COMMANDS.md](docs/GIT-COMMANDS.md)) |
-| `git actualizar-suite` | clean update after unzipping a new version (section 6) |
+| `git iniciar [carpeta]` | un proyecto nuevo: `git init` (rama `develop`), hooks, ficheros estándar, ficheros de agentes de IA |
+| `git clonar <url> [carpeta]` | clonar un proyecto y prepararlo |
+| `git instalar [repo]` | preparar un clon que ya tienes |
+| `git ia [--actualizar]` | ficheros de agentes de IA, fuera del repositorio |
+| `git ayuda [comando]` | el manual de cada comando git ([docs/GIT-COMMANDS.md](docs/GIT-COMMANDS.md)) |
+| `git actualizar-suite` | actualización limpia tras descomprimir una versión nueva (sección 6) |
 
-It also sets `QS_SUITE` to the suite folder (in `~/.bashrc`, and on Windows for PowerShell and
-cmd too: open a new terminal), and a clone template: repositories cloned from now on install the
-hooks by themselves on their first commit (`setup-global.sh --on-clone` makes a plain
-`git clone` offer it right away). Run it again if you move the suite folder.
+También define `QS_SUITE` con la carpeta de la suite (en `~/.bashrc`, y en Windows para PowerShell
+y cmd: abre una terminal nueva), y una plantilla de clonado: los repositorios clonados a partir de
+ahora instalan los hooks por si solos en su primer commit (`setup-global.sh --on-clone` hace que un
+`git clone` normal lo ofrezca de inmediato). Vuelve a ejecutarlo si mueves la carpeta de la suite.
 
-## 3. Each repository
+## 3. Cada repositorio
 
-| Situation | Command |
+| Situación | Comando |
 | --- | --- |
-| a new project (empty folder) | `git iniciar` (`--sin-ia` without the AI files, `--remoto <url>` adds origin) |
-| clone a new one | `git clonar https://git.example/team/app.git` |
-| a clone you already have | `cd /path/to/repo && git instalar` |
-| AI agent files (Claude Code, OpenCode...) | `git ia` |
-| hooks only, nothing pre-installed | `bash "$QS_SUITE/install.sh" /path/to/repo` |
-| Windows cmd / PowerShell | `bootstrap.bat <git-url\|path> [dest]` / `.\bootstrap.ps1 ...` |
+| un proyecto nuevo (carpeta vacía) | `git iniciar` (`--sin-ia` sin los ficheros de IA, `--remoto <url>` añade origin) |
+| clonar uno nuevo | `git clonar https://git.example/team/app.git` |
+| un clon que ya tienes | `cd /path/to/repo && git instalar` |
+| ficheros de agentes de IA (Claude Code, OpenCode...) | `git ia` |
+| solo los hooks, nada preinstalado | `bash "$QS_SUITE/install.sh" /path/to/repo` |
+| cmd / PowerShell de Windows | `bootstrap.bat <git-url\|path> [dest]` / `.\bootstrap.ps1 ...` |
 
-Every one of these ends by building the image of this suite version and then removing the images
-and stopped containers of **older** versions (disk space comes back; section 6 has the details).
-`QS_KEEP_OLD_IMAGES=1` skips that.
+Cada una de estas acciones termina construyendo la imagen de esta versión de la suite y borrando
+después las imágenes y los contenedores parados de las versiones **anteriores** (vuelve el espacio
+en disco; la sección 6 tiene los detalles). `QS_KEEP_OLD_IMAGES=1` lo evita.
 
-`bootstrap` manages the `.gitattributes` block (LF line endings), installs the hooks and
-pre-installs the tools of the languages already in the repository, asking once for versions the
-project does not reveal. `install.sh` installs the hooks and leaves the tools to the first commit.
-Both are idempotent: run them again at any time.
+`bootstrap` gestiona el bloque de `.gitattributes` (finales de línea LF), instala los hooks y
+preinstala las herramientas de los lenguajes que ya están en el repositorio, preguntando una vez
+por las versiones que el proyecto no revela. `install.sh` instala los hooks y deja las herramientas
+para el primer commit. Ambos son idempotentes: ejecútalos de nuevo cuando quieras.
 
-Both also create the **standard repository files that are missing** (README, CHANGELOG, VERSION,
-CONTRIBUTING, ... DEVELOPMENT), filled from the git history and `pom.xml`, and never overwrite
-one. Review them and commit them:
+Los dos también crean los **ficheros estándar del repositorio que falten** (README, CHANGELOG,
+VERSION, CONTRIBUTING, ... DEVELOPMENT), rellenados desde el historial de git y `pom.xml`, y nunca
+sobrescriben uno existente. Revísalos y haz commit:
 
 ```bash
 git status --short                      # the new files
 git add -A && git commit -m "docs: repository files"
 ```
 
-`QS_REPO_FILES=0 bash "$QS_SUITE/install.sh" <repo>` skips them; `git repo-files` creates them
-later ([docs/REPO-FILES.md](docs/REPO-FILES.md)).
+`QS_REPO_FILES=0 bash "$QS_SUITE/install.sh" <repo>` los omite; `git repo-files` los crea más tarde
+([docs/REPO-FILES.md](docs/REPO-FILES.md)).
 
-**AI agent files stay out of the repository.** `git ia` (run by `git iniciar`) writes a block in
-`.gitignore` for `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `opencode.json`, `.agents/`, `.claude/`,
-`.gemini/`, `.opencode/`, `knowledge/` and `.quality-rules.json`: they are personal tooling, and
-they hold the path of the suite on your machine. If any of them was committed already, `git ia`
-takes it out of the index (it stays on disk); commit that change. Each clone that uses agents runs
-`git ia` once; `git actualizar-suite` refreshes them (`git ia --actualizar`).
+**Los ficheros de agentes de IA quedan fuera del repositorio.** `git ia` (ejecutado por `git iniciar`)
+escribe un bloque en `.gitignore` para `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `opencode.json`,
+`.agents/`, `.claude/`, `.gemini/`, `.opencode/`, `knowledge/` y `.quality-rules.json`: son
+herramientas personales, y contienen la ruta de la suite en tu máquina. Si alguno ya se había
+commiteado, `git ia` lo saca del índice (se queda en disco); haz commit de ese cambio. Cada clon
+que use agentes ejecuta `git ia` una vez; `git actualizar-suite` los refresca (`git ia --actualizar`).
 
-Check it worked:
+Comprueba que ha funcionado:
 
 ```bash
 git encoding                            # "encoding OK" (or the files to fix)
@@ -90,7 +91,7 @@ git commit --allow-empty -m "chore: check the hooks"   # the hooks run; nothing 
 git actualizar-suite --status           # image, languages installed, repositories
 ```
 
-## 4. What gets installed where
+## 4. Qué se instala y dónde
 
 ```text
 ~/.config/code-quality-suite/              (Windows: %USERPROFILE%\.config\code-quality-suite)
@@ -109,23 +110,25 @@ git actualizar-suite --status           # image, languages installed, repositori
 Docker image code-quality-suite:<version>   ONE for every repository; tools added per language
 ```
 
-The common hooks only find the suite folder and run its hooks, so the logic lives in one place.
-`QS_HOOK_LINKS=0` forces the stub form (for example, repositories on a network drive).
+Los hooks comunes solo localizan la carpeta de la suite y ejecutan sus hooks, así la lógica vive en
+un único sitio. `QS_HOOK_LINKS=0` fuerza la forma de stub (por ejemplo, repositorios en una unidad
+de red).
 
-## 5. The first commits
+## 5. Los primeros commits
 
-Each check runs in a throw-away container (`--rm`, no network, read-only) from the shared image.
+Cada comprobación se ejecuta en un contenedor desechable (`--rm`, sin red, de solo lectura) a partir
+de la imagen compartida.
 
-| When | What happens |
+| Cuando | Que ocurre |
 | --- | --- |
-| first commit on the machine (repo A: Java + CSS) | builds the base image, adds a layer with the Java and CSS tools (network, once) |
-| first commit in repo B (Python + C) | same image: adds a layer with only Python and C |
-| repo A later adds a Python file | nothing to install: Python is already in the image |
-| two repositories install at the same time | one waits for the other (machine-wide lock), then installs only what is still missing |
+| primer commit de la máquina (repo A: Java + CSS) | construye la imagen base, añade una capa con las herramientas de Java y CSS (red, una vez) |
+| primer commit en el repo B (Python + C) | misma imagen: añade una capa solo con Python y C |
+| el repo A añade después un fichero Python | nada que instalar: Python ya está en la imagen |
+| dos repositorios se instalan a la vez | uno espera al otro (cerrojo de la máquina), y luego instala solo lo que aún falta |
 
-The first commit with a new language takes a few minutes; after that a commit takes seconds.
+El primer commit con un lenguaje nuevo tarda unos minutos; después, un commit tarda segundos.
 
-## 6. Updating the suite
+## 6. Actualizar la suite
 
 ```bash
 rm -rf /c/dev/code-quality-suite
@@ -133,36 +136,38 @@ unzip ~/Downloads/code-quality-suite.zip -d /c/dev      # the new version, same 
 git actualizar-suite                                    # = bash /c/dev/code-quality-suite/scripts/qs-update.sh
 ```
 
-`git actualizar-suite` asks once, then: removes the stopped suite containers and the images of
-**every other** version (with their tools), builds the new base image without cache, and
-re-points every repository in `repos.list` and the global git setup to the folder. The first
-commit in each repository then reinstalls the tools of its languages, like a first install.
+`git actualizar-suite` pregunta una vez y después elimina los contenedores parados de la suite y las
+imágenes de **todas las demás** versiones (con sus herramientas), construye la nueva imagen base sin
+cache y vuelve a apuntar cada repositorio de `repos.list` y la configuración global de git a la
+carpeta. El primer commit de cada repositorio reinstala entonces las herramientas de sus lenguajes,
+como una primera instalación.
 
-| Option | Does |
+| Opción | Hace |
 | --- | --- |
-| `--status` | what is installed, which repositories point where, what a cleanup would remove or keep |
-| `--keep-old` | remove no image and no container (same as `QS_KEEP_OLD_IMAGES=1`) |
-| `--langs "java css python"` | install those languages now instead of on the next commit |
-| `--lazy` | do not build the base now; the first commit builds it |
-| `--yes` | no question |
+| `--status` | qué está instalado, a dónde apunta cada repositorio, qué eliminaría o conservaría una limpieza |
+| `--keep-old` | no elimina ninguna imagen ni contenedor (igual que `QS_KEEP_OLD_IMAGES=1`) |
+| `--langs "java css python"` | instala esos lenguajes ahora en lugar de en el siguiente commit |
+| `--lazy` | no construye la base ahora; la construye el primer commit |
+| `--yes` | sin preguntas |
 
-A different folder works too: `bash <new folder>/scripts/qs-update.sh`. If you replaced the folder
-and committed without updating, nothing breaks: the new version builds its own image on demand,
-and the hooks remind you that old images still take disk space.
+También vale una carpeta distinta: `bash <new folder>/scripts/qs-update.sh`. Si cambiaste de carpeta
+y hiciste commit sin actualizar, nada se rompe: la nueva versión construye su propia imagen bajo
+demanda, y los hooks te recuerdan que las imágenes antiguas ocupan disco.
 
-Kept by an update: each repository's `.quality-rules.json` (new keys are added, yours are never
-overwritten), `quality-suite.env`, branches and aliases (refreshed), `repos.list`. Removed: the
-images of the other versions and the tools inside them. Kept: running containers (with their
-image, and a warning), tags that are not versions such as `wt-textot` (the output prints the
-command to remove them) and every image that is not the suite's. Nothing in the working trees
-changes.
+Lo que conserva una actualización: el `.quality-rules.json` de cada repositorio (se añaden claves
+nuevas, las tuyas nunca se sobrescriben), `quality-suite.env`, las ramas y los alias (se refrescan),
+`repos.list`. Se elimina: las imágenes de las otras versiones y las herramientas que contienen. Se
+conserva: los contenedores en ejecución (con su imagen, y con un aviso), las etiquetas que no son
+versiones, como `wt-textot` (la salida muestra el comando para eliminarlas) y toda imagen que no sea
+de la suite. Nada de los árboles de trabajo cambia.
 
-`install.sh` (also through `git instalar`, `git clonar` and the bootstrap scripts) removes the
-**older** versions too, but only after the image of this version has built, and it keeps a newer
-version or one that another registered repository still uses. Hooks never clean. To keep every
-old image set `QS_KEEP_OLD_IMAGES=1` for the command.
+`install.sh` (también mediante `git instalar`, `git clonar` y los scripts de bootstrap) elimina
+también las versiones **anteriores**, pero solo después de que la imagen de esta versión se haya
+construido, y conserva una versión más nueva o una que otro repositorio registrado siga usando. Los
+hooks nunca limpian. Para conservar todas las imágenes antiguas, define `QS_KEEP_OLD_IMAGES=1` en el
+comando.
 
-The same by hand:
+Lo mismo a mano:
 
 ```bash
 docker ps -aq --filter label=org.opencontainers.image.title=code-quality-suite --filter status=exited | xargs -r docker rm
@@ -170,23 +175,23 @@ docker image ls code-quality-suite --format '{{.Repository}}:{{.Tag}}' | xargs -
 bash /c/dev/code-quality-suite/install.sh /path/to/repo     # only if the folder changed
 ```
 
-## 7. Behind a proxy
+## 7. Detras de un proxy
 
-Tool downloads happen in `docker build`. Set the proxy once in Docker Desktop (Settings >
-Resources > Proxies) or in `~/.docker/config.json` (`"proxies"`); Docker passes it to the
-builds. Checks never use the network.
+Las descargas de herramientas ocurren en `docker build`. Configura el proxy una vez en Docker
+Desktop (Settings > Resources > Proxies) o en `~/.docker/config.json` (`"proxies"`); Docker lo pasa
+a las construcciones. Las comprobaciones nunca usan la red.
 
-## 8. Configuration
+## 8. Configuración
 
-| Where | What |
+| Donde | Que |
 | --- | --- |
-| `<repo>/.quality-rules.json` | rules, levels, language versions, encoding, commit and branch policy ([docs/QUALITY-RULES.md](docs/QUALITY-RULES.md)) |
-| `<repo>/.git/hooks/quality-suite.env` | `QUALITY_HEAVY_CMD="mvn -B verify"` (push), answers to version questions |
-| environment | `QUALITY_LEVEL`, `QUALITY_LOG_LEVEL=DEBUG`, `QS_HOOK_LINKS=0`, `QS_REPO_FILES=0` |
+| `<repo>/.quality-rules.json` | reglas, niveles, versiones de lenguajes, codificación, política de commits y ramas ([docs/QUALITY-RULES.md](docs/QUALITY-RULES.md)) |
+| `<repo>/.git/hooks/quality-suite.env` | `QUALITY_HEAVY_CMD="mvn -B verify"` (push), respuestas a las preguntas de versión |
+| entorno | `QUALITY_LEVEL`, `QUALITY_LOG_LEVEL=DEBUG`, `QS_HOOK_LINKS=0`, `QS_REPO_FILES=0` |
 
-## 9. Removing it
+## 9. Desinstalar
 
-From a repository:
+Desde un repositorio:
 
 ```bash
 cd /path/to/repo
@@ -196,24 +201,24 @@ sed -i '/merge=qs-version/d' .git/info/attributes
 sed -i "\|^$(pwd)\$|d" ~/.config/code-quality-suite/repos.list
 ```
 
-From the machine (after every repository): remove the images (section 6, by hand),
-`~/.config/code-quality-suite/` and the suite folder, the `QS_SUITE` line of `~/.bashrc`, and the
-global aliases:
+Desde la máquina (después de cada repositorio): elimina las imágenes (sección 6, a mano),
+`~/.config/code-quality-suite/` y la carpeta de la suite, la línea `QS_SUITE` de `~/.bashrc`, y los
+alias globales:
 
 ```bash
 for a in clonar iniciar instalar ia ayuda actualizar-suite; do git config --global --unset alias.$a; done
 ```
 
-## 10. Problems
+## 10. Problemas
 
-| Message | Fix |
+| Mensaje | Solución |
 | --- | --- |
-| `the suite is not at '...' (moved or deleted)` | `git actualizar-suite` from the new folder, or `bash <suite>/install.sh <repo>` |
-| `Another repository is changing the image; waiting...` | another commit is installing tools; it continues by itself |
-| `Images of other suite versions are still on disk` | `git actualizar-suite` frees them (or `bash <suite>/install.sh <repo>` for the older ones) |
-| `WARN: kept code-quality-suite:<v>: container <id> is running` | a check is still running; run `git actualizar-suite` again when it ends |
-| a tool failed to install | `QS_RETRY_FAILED=1 git commit ...` (built-in checks run meanwhile) |
-| `could not be added to the image` | the build failed (network, proxy): `~/.config/code-quality-suite/install.log`; the next commit retries |
-| `ENCODING: ... file(s) with encoding problems` | `git encoding --fix <file>`, then commit again ([FAQ.md](FAQ.md)) |
+| `the suite is not at '...' (moved or deleted)` | `git actualizar-suite` desde la carpeta nueva, o `bash <suite>/install.sh <repo>` |
+| `Another repository is changing the image; waiting...` | otro commit está instalando herramientas; continúa solo |
+| `Images of other suite versions are still on disk` | `git actualizar-suite` las libera (o `bash <suite>/install.sh <repo>` para las antiguas) |
+| `WARN: kept code-quality-suite:<v>: container <id> is running` | una comprobación sigue en marcha; ejecuta `git actualizar-suite` de nuevo cuando termine |
+| una herramienta no se pudo instalar | `QS_RETRY_FAILED=1 git commit ...` (mientras tanto se ejecutan las comprobaciones integradas) |
+| `could not be added to the image` | fallo de la construcción (red, proxy): `~/.config/code-quality-suite/install.log`; el siguiente commit lo reintenta |
+| `ENCODING: ... file(s) with encoding problems` | `git encoding --fix <file>`, y luego commit de nuevo ([FAQ.md](FAQ.md)) |
 
-More: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+Más: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).

@@ -15,7 +15,7 @@ import policy  # noqa: E402
 
 
 def table_types(text):
-    """Return the commit types listed in the 'Accepted types' table.
+    """Return the commit types listed in the 'Tipos aceptados' table.
 
     Args:
         text: the content of CONTRIBUTING.md.
@@ -23,7 +23,7 @@ def table_types(text):
     Returns:
         List of type names, in table order (empty when the table is missing).
     """
-    section = text.split("### Accepted types", 1)[-1].split("\n### ", 1)[0]
+    section = text.split("### Tipos aceptados", 1)[-1].split("\n### ", 1)[0]
     return re.findall(r"^\| `([a-z][a-z0-9-]*)` \|", section, re.M)
 
 

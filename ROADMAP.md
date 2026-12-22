@@ -1,81 +1,64 @@
-# Roadmap
+# Hoja de ruta
 
-<!-- Convention: informal; GitLab direction pages (https://about.gitlab.com/direction/) as a model. -->
+Ideas y objetivos de la suite. No están ligados a una versión; el trabajo planificado vive en la
+especificación de cada versión, y el changelog registra lo que se ha entregado.
 
-Last release: 6.1.0. What changed: [CHANGELOG.md](CHANGELOG.md).
+## Modelo de ramas y releases
 
-Items are not promises. Built items leave this page and stay in the changelog only.
+- Limpieza de ramas temporales: `git integra` borra las finales al momento; `git release` audita el árbol.
+- Ramas `FEAT_` y `BUG_` fuera de los árboles de versión, agrupadas en una versión bajo demanda.
+- Ramas HOTFIX, REPRO y BACKPORT (decidir antes la política de la rama principal).
+- Debatir nuevos tipos de rama: snapshot, beta, experimental.
+- Detector de solapes `git solape`, si aún no está construido.
+- Tipos adicionales de Conventional Commits más allá del conjunto actual.
+- Integración con la forja (apartada el 2026-12-21 por excesiva por ahora): incidencias, hitos y Projects por OT y funcionalidad, sobre la capa de forja de la 8.0.0; estudio y MVP en [docs/research/forge-github.md](docs/research/forge-github.md).
+- Flujo híbrido (`branches.flow: hybrid`), tras integrar las versiones en vuelo (7.1.1, 7.2.0 y 8.0.0): squash solo en las hojas (cada tarea final es un commit) y `merge --no-ff` en cada frontera hacia su ORIGINAL (módulo, OT, versión, develop), de modo que el grafo muestra de donde vino cada cambio aunque se borren las ramas, y `git log --first-parent` da una entrada por componente, OT o versión; las etiquetas marcan cuando llegó una versión a develop y a main. Requiere adaptar `git integra`, `git publicar`, `git release` y las comprobaciones FG4/G1.
+- Prueba real de la release con un repositorio Maven: versión de `pom.xml` y el driver de fusión.
 
-## 7.0.0
+## Puerta de calidad
 
-- GitHub project as code, and GitHub Actions that re-run the quality gate and the branch rules
-  (the repository settings branch is already built).
-- Rulesets and remote hook checks on the server side.
+- Batería de tests en los hooks (`.quality-tests`): conjunto rápido en pre-push, ejecución completa en CI.
+- Limpieza de línea base de los hallazgos que la puerta ya reporta en código antiguo.
+- Otras herramientas de copia temporal en modo comprobación.
+- Formateadores para JSP y PL/SQL cuando exista uno fiable.
+- Motor: `detect_language` omite los ficheros cuyo lenguaje ya está detectado.
+- Piloto: una rama por lenguaje que reescribe las configuraciones de linter y formateador a partir de las de la comunidad.
+- Piloto: ramas BUG_ para los bugs conocidos abiertos.
+- Trabajo aplazado: `refactor_tests` y `format_branch`.
+- Retrospectiva: novedad, huecos, más niveles de calidad, herramientas y parsers propios.
 
-## 7.1.0 (not shipped yet)
+## IA y agentes
 
-- Parallel agents and prompt engineering.
-- Agent development is work in progress: only Claude Code is tested. OpenCode, other models,
-  the gateway and the AI-stack database are not working yet.
-- AI layer ([docs/AI-SETUP.md](docs/AI-SETUP.md)): feed client notifications into the knowledge
-  inbox first, then add the skills that read them.
-- Install on Windows 11 following [INSTALL.md](INSTALL.md): check whether the hooks become
-  symbolic links (Developer Mode) or stubs, and report what breaks.
-- Try the release flow on a real Maven repository: `git np patch`, `git release`, `git publicar`,
-  the `pom.xml` version and the merge driver after a second release.
-- Pin the `sha256` of every download once the first real build prints them.
+- Agentes en paralelo e ingeniería de prompts.
+- Soporte de agentes más allá de Claude Code: OpenCode, otros modelos, la pasarela y la base de datos de ai-stack.
+- Capa de IA ([docs/AI-SETUP.md](docs/AI-SETUP.md)): llevar las notificaciones de los clientes a la bandeja de entrada.
+- Skills que leen la bandeja de conocimiento una vez alimentada.
+- [Paso 4](docs/KNOWLEDGE-FLYWHEEL.md) del volante con LangGraph: triaje, worker, puerta, lecciones.
+- Orquestación de micro-tareas: el líder planifica tareas atómicas para agentes baratos, una ejecución de tests por lote.
+- Jerarquía de agentes según el riesgo del cambio, con modelos de pago solo en los niveles altos.
+- Un catálogo de modelos en base de datos, para definir y reordenar modelos sin editar YAML.
+- Cada sesión de la configuración de IA usa los plugins ponytail y caveman.
+- Plugins que llaman a modelos de otras plataformas, para mejorar rendimiento y coste.
+- Una herramienta o plugin de memoria de proyecto para que los agentes conserven el estado entre sesiones.
+- Una herramienta o plugin integrado con Claude que convierta cada fichero compartido a Markdown.
 
-## 7.1.1
+## Forja y CI
 
-- General refactor of all files: remove duplication and dead code.
-- Commit-flow guards: `git integra` refuses a flow mismatch or a default rules file; the
-  pre-push hook refuses merge commits on an ORIGINAL branch.
-- `KNOWN_BUGS.md` at the root, with the rule to cherry-pick bug fixes first.
-- One agent per feature.
+- Rulesets y comprobaciones remotas de hooks en el servidor.
+- Integración con forjas, GitHub primero: un módulo de proveedor por forja; los hosts desconocidos quedan desactivados.
+- Vista de proyecto por versión, una incidencia por rama de funcionalidad, un hito por versión.
+- Estudiar primero los límites de la API de GitHub.
+- Comprobaciones en servidor del modelo de ramas y de los ficheros del repositorio en pipelines de Azure DevOps.
 
-## 7.2.0
+## Plataformas e instalación
 
-- Forge integration MVP, GitHub first. A provider module per forge, chosen by the repository
-  host; unknown hosts stay off.
-- Per OT, a project view per version. An issue per feature ORIGINAL branch. A milestone per
-  version with an estimated end date.
-- First, research the GitHub API limits.
+- Soporte completo para Linux, Windows y macOS.
+- Carpeta de configuración central por máquina, enlazada con enlaces simbólicos en cada repo (copia si los enlaces están bloqueados).
+- Instalación en Windows 11 según [INSTALL.md](INSTALL.md): comprobar si los hooks pasan a ser enlaces simbólicos o stubs.
+- Limpieza de imágenes que conserve las que están en uso; `rules_upgrade` la ejecuta.
+- Fijar el `sha256` de cada descarga en cuánto la primera construcción real los imprima.
 
-## 7.2.1 and 7.2.1-RC1
+## Documentación
 
-- FEAT_and BUG_ branches outside the version trees (bugs start from main), gathered into a
-  version on demand.
-- Pilot 7.2.1-RC1: one FEAT_branch per language that rewrites the linter and formatter
-  configs from common community configs; BUG_ branches for open known bugs. Maybe an RC2.
-- Discuss new branch types: snapshot, beta, experimental.
-- Deferred 6.0.0 work lands here too: `refactor_tests`, `format_branch`, the changelog writer
-  chain (DOCS writes the changelog) and the full manual.
-- Engine: `detect_language` skips files whose language is already detected (7.2.1-RC1).
-- Temporary branches (fix, sync and QA branches the lead makes and integrates): `git integra`
-  deletes the integrated final at once, local and origin, or offers to. Before an OT or version
-  release, `git release` audits every branch of the tree: content already in the ORIGINAL
-  (`Squashed:` trailer or patch-equivalent) is deleted; content missing is asked about, then
-  kept or renamed `unmerged/`; a stale pre-rebase copy on origin is reconciled, not refused.
-
-## Later (no version yet)
-
-- Test battery wired into the hooks (`.quality-tests`): a fast set on pre-push, the full run in
-  Actions and before a release.
-- Micro-task orchestration: the lead plans atomic tasks (file or function, change, test) for
-  cheap agents, with one integration test run per batch.
-- Agent hierarchy by change risk (orchestrator, analysts, QA, developers, interns), with paid
-  models only at the top levels.
-- HOTFIX, REPRO and BACKPORT branches (decide the main-branch policy first).
-- 6.1.1: extra Conventional Commit types.
-- Baseline cleanup of the findings the gate already reports on old code.
-- Other temp-copy tools in check mode.
-- Image cleanup that keeps the images still in use: no leftover versions on update, and
-  `rules_upgrade` runs it.
-- LangGraph flywheel step 4 ([docs/KNOWLEDGE-FLYWHEEL.md](docs/KNOWLEDGE-FLYWHEEL.md)): triage,
-  worker, gate, lessons learned.
-- A model catalog in a database, so models can be defined, deleted and reordered without
-  editing YAML.
-- Server-side checks of the branch model and repository files in Azure DevOps pipelines.
-- Formatters for JSP and PL/SQL when a reliable one exists.
-- Overlap detector `git solape`, if it is not built yet.
-- Retrospective: novelty, gaps, more quality levels, own tools and parsers.
+- Cadena de redacción del changelog: DOCS escribe el changelog.
+- Manual de usuario completo.

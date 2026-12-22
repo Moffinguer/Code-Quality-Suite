@@ -68,6 +68,7 @@ REPO_FILES_GLOBS = (
     "MAINTAINERS.md",
     "ROADMAP.md",
     "FAQ.md",
+    "KNOWN_BUGS.md",
     "INSTALL.md",
     "ARCHITECTURE.md",
     "API.md",
@@ -174,11 +175,21 @@ SPECIAL_DEFAULTS = {
     ),
 }
 
+MODES = ("block", "warn", "off")  # enforcement of encoding.mojibake, commit.files, branches.enforce
+FLOWS = ("squash", "merge")  # values of branches.flow
+DELIVERIES = ("auto", "pr", "push")  # values of branches.delivery
+# a plain git branch name: no spaces, no leading '-' or '/', no '..', '//', '@{',
+# no trailing '/' or '.lock'
+MAIN_NAME_RX = re.compile(r"^(?![-/])(?!.*(\.\.|//|@\{|\.lock$|/$))[^\s~^:?*\[\\]+$")
+LEAF_MERGES = ("merge", "squash")  # values of branches.leaf_merge
+DOC_LANGUAGES = ("es", "en")  # values of docs.language
 DATA_CLASSES = ("public", "internal", "regulated")  # values of the top-level data_class key
 # why: typed Any, the entries are sections (dict) and one top-level scalar (data_class)
 DEFAULTS: dict[str, Any] = {
     # top-level scalar, not a section: the data class of the repository (see DATA_CLASSES)
     "data_class": "internal",
+    # language of the documents the suite generates (docs.language): new projects get Spanish
+    "docs": {"language": "es"},
     "encoding": {
         "enabled": True,
         "charset": "utf-8",
@@ -206,12 +217,28 @@ DEFAULTS: dict[str, Any] = {
         "subject_max": 50,
         "conventional": True,
         "files": "block",  # block | warn | off: the 'Files:' block in every commit message
+        # names or e-mail globs (case-insensitive) refused as Co-Authored-By
+        "forbidden_coauthors": [
+            "Claude",
+            "Anthropic",
+            "GPT",
+            "OpenAI",
+            "Copilot",
+            "Gemini",
+            "Aider",
+            "Codex",
+            "*@anthropic.com",
+            "*@openai.com",
+        ],
     },
     "branches": {
         "enforce": "block",  # block | warn | off
         "parent_leaf": "ORIGINAL",
         "mainline": "develop",
+        "main": "main",  # production branch that git publicar --main and the main flow check move
         "protected": ["main", "master", "develop"],
+        # experiment line parallel to develop: 'nightly/ORIGINAL', '<nightly>/<ot>/...' (no version)
+        "nightly": "nightly",
         # level 1: the version, Semantic Versioning without build metadata (https://semver.org);
         # level 2: the OT (OT_RX)
         "levels": [
@@ -239,6 +266,7 @@ DEFAULTS: dict[str, Any] = {
         "commit_url": "",  # changelog references: '' = from origin, '-' = none, '...{commit}'
         "build_cmd": "",  # full build of a push_checks: full type ('' = QUALITY_HEAVY_CMD)
         "publish_on_create": True,  # every branch a command creates is pushed to origin
+        "delivery": "auto",  # auto | pr | push: how an integrated ORIGINAL reaches the forge
         "special": SPECIAL_DEFAULTS,  # table of special branches (see SPECIAL_PROPS)
     },
 }
@@ -280,12 +308,12 @@ def migrate(data):
     br = data.get("branches") if isinstance(data, dict) else None
     if not isinstance(br, dict):
         return []
+    msgs = _migrate_docs(data)
     model = br.get("model")
     if not isinstance(model, int) or isinstance(model, bool):
         model = 0
     if model >= MODEL:
-        return []
-    msgs = []
+        return msgs
     if model < 5:
         levels = br.get("levels")
         if isinstance(levels, list) and len(levels) > 1 and levels[1] == OLD_OT_RX:
@@ -300,6 +328,24 @@ def migrate(data):
     br["model"] = MODEL
     msgs.append(f"migrated branches.model: {MODEL}")
     return msgs
+
+
+def _migrate_docs(data):
+    """Keep the documents of an existing project in English: add `docs.language` as `en`.
+
+    A rules file that already has `branches` is an existing project; new files get `es` from
+    populate. An existing `docs` key is never touched.
+
+    Args:
+        data: the parsed rules file (dict), changed in place.
+
+    Returns:
+        list[str]: one message when the key was added, else an empty list.
+    """
+    if "docs" in data:
+        return []
+    data["docs"] = {"language": "en"}
+    return ["migrated docs.language: en (existing project keeps its documents in English)"]
 
 
 def _migrate_ot_ref(br):
@@ -496,6 +542,7 @@ def validate(data):
         if isinstance(DEFAULTS[sec], dict) and cur is not None and not isinstance(cur, dict):
             errors.append(f"{sec}: must be an object")
     errors += _validate_data_class(get(data, "data_class"))
+    errors += _validate_docs(get(data, "docs"))
     errors += _validate_encoding(get(data, "encoding"))
     errors += _validate_commit(get(data, "commit"))
     errors += _validate_branches(get(data, "branches"))
@@ -644,6 +691,21 @@ def _validate_data_class(val):
     return [f"data_class: must be one of {', '.join(DATA_CLASSES)} (got {val!r})"]
 
 
+def _validate_docs(docs):
+    """Check the `docs` section.
+
+    Args:
+        docs: the effective docs section (dict).
+
+    Returns:
+        list[str]: one message when docs.language is not one of DOC_LANGUAGES, else empty.
+    """
+    val = docs.get("language")
+    if val in DOC_LANGUAGES:
+        return []
+    return [f"docs.language: must be one of {', '.join(DOC_LANGUAGES)} (got {val!r})"]
+
+
 def _validate_encoding(enc):
     """Check the 'encoding' section.
 
@@ -675,7 +737,7 @@ def _validate_encoding(enc):
                 errors.append(f"encoding.{key}.{k}: must be a charset name or {{charset, bom}}")
             elif cs and not _charset_ok(cs):
                 errors.append(f"encoding.{key}.{k}: unknown charset '{cs}'")
-    if enc.get("mojibake") not in ("block", "warn", "off"):
+    if enc.get("mojibake") not in MODES:
         errors.append("encoding.mojibake: must be block, warn or off")
     if not (
         isinstance(enc.get("mojibake_ignore"), list)
@@ -697,7 +759,7 @@ def _validate_commit(com):
     errors = []
     if com.get("charset") not in ("ascii", "utf-8", "any"):
         errors.append("commit.charset: must be ascii, utf-8 or any")
-    if com.get("files") not in ("block", "warn", "off"):
+    if com.get("files") not in MODES:
         errors.append("commit.files: must be block, warn or off")
     if not (
         isinstance(com.get("types"), list)
@@ -706,6 +768,9 @@ def _validate_commit(com):
         errors.append("commit.types: must be a list of lowercase words")
     if not isinstance(com.get("subject_max"), int) or com["subject_max"] < 10:
         errors.append("commit.subject_max: must be an integer >= 10")
+    fc = com.get("forbidden_coauthors")
+    if not (isinstance(fc, list) and all(isinstance(x, str) and x.strip() for x in fc)):
+        errors.append("commit.forbidden_coauthors: must be a list of non-empty strings")
     return errors
 
 
@@ -719,11 +784,11 @@ def _validate_branches(br):
         list[str]: one message per problem.
     """
     errors = []
-    if br.get("enforce") not in ("block", "warn", "off"):
+    if br.get("enforce") not in MODES:
         errors.append("branches.enforce: must be block, warn or off")
-    if br.get("leaf_merge") not in ("merge", "squash"):
+    if br.get("leaf_merge") not in LEAF_MERGES:
         errors.append("branches.leaf_merge: must be merge or squash")
-    if br.get("flow") not in ("squash", "merge"):
+    if br.get("flow") not in FLOWS:
         errors.append("branches.flow: must be squash or merge")
     ot_ref = br.get("ot_ref")
     bad = ot_ref != "" and ("{ot}" not in ot_ref or not ot_ref.startswith("refs/ot/"))
@@ -731,7 +796,7 @@ def _validate_branches(br):
         errors.append("branches.ot_ref: must be '' or start with refs/ot/ and contain {ot}")
     if not isinstance(br.get("model"), int) or isinstance(br.get("model"), bool):
         errors.append("branches.model: must be an integer")
-    for key in ("parent_leaf", "release_leaf", "archive_prefix", "testing_leaf"):
+    for key in ("parent_leaf", "release_leaf", "archive_prefix", "testing_leaf", "nightly"):
         if not re.fullmatch(r"[A-Za-z0-9_-]+", str(br.get(key, ""))):
             errors.append(f"branches.{key}: letters, digits, '-' or '_' only")
     if len({br.get("parent_leaf"), br.get("release_leaf")}) < 2:
@@ -769,6 +834,11 @@ def _validate_branch_paths(br):
             errors.append(f"branches.{key}: a path inside the repository ('' = off)")
     if not isinstance(br.get("publish_on_create"), bool):
         errors.append("branches.publish_on_create: must be true or false")
+    main = br.get("main")
+    if not isinstance(main, str) or not MAIN_NAME_RX.match(main):
+        errors.append("branches.main: a valid branch name (the production branch)")
+    if br.get("delivery") not in DELIVERIES:
+        errors.append("branches.delivery: must be auto, pr or push")
     return errors
 
 
@@ -814,20 +884,26 @@ def shell_env(data):
     com, br = get(data, "commit"), get(data, "branches")
     lines = {
         "QS_DATA_CLASS": get(data, "data_class"),
+        "QS_DOCS_LANGUAGE": get(data, "docs")["language"],
         "QS_COMMIT_CHARSET": com["charset"],
         "QS_COMMIT_TYPES": "|".join(com["types"]),
         "QS_COMMIT_SUBJECT_MAX": com["subject_max"],
         "QS_COMMIT_CONVENTIONAL": "1" if com.get("conventional", True) else "0",
         "QS_COMMIT_FILES": com["files"],
+        # globs joined by '|' (a name or e-mail glob never holds '|')
+        "QS_COMMIT_FORBIDDEN_COAUTHORS": "|".join(com["forbidden_coauthors"]),
         "QS_BR_ENFORCE": br["enforce"],
         "QS_BR_LEAF": br["parent_leaf"],
         "QS_BR_MAINLINE": br["mainline"],
+        "QS_BR_MAIN": br["main"],
         "QS_BR_PROTECTED": " ".join(br["protected"]),
+        "QS_BR_NIGHTLY": br["nightly"],
         "QS_BR_SEGMENT": br["segment"],
         "QS_BR_LEAF_MERGE": br["leaf_merge"],
         "QS_BR_FLOW": br["flow"],
         "QS_BR_OT_REF": br["ot_ref"],
         "QS_BR_PUBLISH": "1" if br.get("publish_on_create", True) is not False else "0",
+        "QS_BR_DELIVERY": br["delivery"],
         "QS_BR_TESTING": br["testing_leaf"],
         "QS_BR_REQUIRE_CHILDREN": "1" if br.get("require_children_merged", True) else "0",
         "QS_BR_TAG": br["tag"],

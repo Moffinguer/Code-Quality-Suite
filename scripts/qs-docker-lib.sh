@@ -26,10 +26,34 @@ QS_HOME="${QS_HOME:-${HOME:-/tmp}/.config/code-quality-suite}"
 
 case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) export MSYS_NO_PATHCONV=1 ;; esac
 
+# qs_hostpath PATH: print PATH in the form docker.exe accepts (C:/... through cygpath -m).
+# Arguments: $1 path. Returns: 0. Errors: none; without cygpath the path is printed unchanged.
 qs_hostpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+# qs_repo_root: print the top folder of the current git repository.
+# Arguments: none. Returns: the status of git rev-parse. Errors: git's message on stderr outside a repository.
 qs_repo_root() { git rev-parse --show-toplevel; }
+# qs_state_dir: print the quality-suite state folder inside the git directory of this repository.
+# Arguments: none. Returns: 0. Errors: git's message on stderr outside a repository; the path is then wrong.
 qs_state_dir() { echo "$(git rev-parse --absolute-git-dir)/quality-suite"; }
+# qs_label IMAGE LABEL: print the value of one Docker label of a local image.
+# Arguments: $1 image; $2 label key. Returns: 0. Errors: none; an unknown image or label prints nothing.
 qs_label() { docker image inspect -f "{{ index .Config.Labels \"$2\" }}" "$1" 2>/dev/null || true; }
+
+# Print the files a diff adds or changes, NUL-separated (a renamed file by its new name). A file whose
+# only change is its mode is left out: its content was already judged, and the whole file would
+# count as changed.
+# Arguments: $1 the repository folder; then the git diff arguments that select the two sides
+# (--cached, or two revisions). Returns: 0, or git's status when the diff fails.
+qs_changed_files() {
+	local dir="$1" meta path
+	shift
+	git -C "$dir" diff --raw -z --abbrev=40 --diff-filter=ACMR "$@" | while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+		case "$meta" in *" R"* | *" C"*) IFS= read -r -d '' path ;; esac # rename/copy: source, then target
+		# meta is ":<old mode> <new mode> <old sha> <new sha> <status>", every field of fixed width
+		case "$meta" in *" M") [ "${meta:15:40}" != "${meta:56:40}" ] || continue ;; esac
+		printf '%s\0' "$path"
+	done
+}
 
 # Read a NUL-separated list file into the QS_FILES array (names with spaces/accents are safe).
 qs_read_list() {
@@ -43,6 +67,8 @@ qs_read_list() {
 # everywhere (Git Bash included). Re-entrant; a lock whose process is gone, or older than
 # QS_LOCK_STALE seconds (default 3600), is taken over. Scripts call qs_lock_release on EXIT.
 QS_LOCK_DEPTH=0
+# qs_lock: take the machine-wide image lock, waiting while another repository holds it.
+# Arguments: none. Returns: 0 once the lock is held. Errors: none; a stale lock is taken over.
 qs_lock() {
 	local d="$QS_HOME/image.lock" pid since waited=0
 	QS_LOCK_DEPTH=$((QS_LOCK_DEPTH + 1))
@@ -62,11 +88,15 @@ qs_lock() {
 	echo "$$" >"$d/pid"
 	date +%s >"$d/since"
 }
+# qs_unlock: leave one level of the image lock; the lock folder is removed at the outermost level.
+# Arguments: none. Returns: 0. Errors: none; does nothing when the lock is not held.
 qs_unlock() {
 	[ "$QS_LOCK_DEPTH" -gt 0 ] || return 0
 	QS_LOCK_DEPTH=$((QS_LOCK_DEPTH - 1))
 	[ "$QS_LOCK_DEPTH" -gt 0 ] || rm -rf "$QS_HOME/image.lock"
 }
+# qs_lock_release: drop the image lock whatever its depth (scripts call it on EXIT).
+# Arguments: none. Returns: 0. Errors: none.
 qs_lock_release() {
 	[ "$QS_LOCK_DEPTH" -gt 0 ] && rm -rf "$QS_HOME/image.lock"
 	QS_LOCK_DEPTH=0
@@ -175,7 +205,7 @@ qs_repos() {
 qs_repo_suite() {
 	local env
 	env="$(git -C "$1" rev-parse --path-format=absolute --git-path hooks 2>/dev/null)/quality-suite.env"
-	sed -n 's/^QUALITY_SUITE_DIR="\(.*\)"$/\1/p' "$env" 2>/dev/null | head -n1
+	sed -n 's/^QUALITY_SUITE_DIR="\(.*\)"$/\1/p' "$env" 2>/dev/null | sed -n 1p
 }
 
 # Suite version used by each installed repository, as `<version><TAB><repo>` lines. Only
@@ -234,13 +264,13 @@ qs_clean_run() {
 				continue
 			fi
 		fi
-		cid="$(printf '%s' "$running" | awk -v t="$tag" '$1 == t { print $2; exit }')"
+		cid="$(printf '%s' "$running" | awk -v t="$tag" '$1 == t && !n++ { print $2 }')"
 		if [ -n "$cid" ]; then
 			kept="${kept}WARN|${tag}: container ${cid} is running (run the cleanup again when it ends: git actualizar-suite)"$'\n'
 			continue
 		fi
 		if [ "$all" != 1 ]; then
-			user="$(printf '%s' "$repos_ver" | awk -F'\t' -v v="$ver" '$1 == v { print $2; exit }')"
+			user="$(printf '%s' "$repos_ver" | awk -F'\t' -v v="$ver" '$1 == v && !n++ { print $2 }')"
 			if [ -n "$user" ]; then
 				kept="${kept}note|${tag}: used by ${user} (git actualizar-suite moves every repository to ${QS_VERSION})"$'\n'
 				continue
@@ -369,7 +399,7 @@ qs_docker_opts() {
 		# why: rootless Docker/Podman maps --user to a sub-uid that cannot write the bind mount
 		if [ -z "${QS_ROOTLESS:-}" ]; then
 			QS_ROOTLESS=0
-			docker info -f '{{.SecurityOptions}}' 2>/dev/null | grep -q rootless && QS_ROOTLESS=1
+			docker info -f '{{.SecurityOptions}}' 2>/dev/null | grep rootless >/dev/null && QS_ROOTLESS=1
 			export QS_ROOTLESS
 		fi
 		[ "$QS_ROOTLESS" = "1" ] || QS_DOCKER_OPTS+=(--user "$(id -u):$(id -g)")

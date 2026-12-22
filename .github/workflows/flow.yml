@@ -1,0 +1,162 @@
+name: flow
+
+# Reusable flow checks (FJ2-FJ4): names, messages, history, tags and develop run as separate
+# steps of one job; each failing check is its own red step. Reproduce locally: bash scripts/ci-flow-check.sh <check> --ref REF --before SHA --after SHA
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Full ref of the event (refs/heads/x, refs/tags/x)
+        type: string
+        required: true
+      before:
+        description: Commit before the range (empty for a new ref)
+        type: string
+        default: ""
+      after:
+        description: Last commit of the range
+        type: string
+        required: true
+      pr-base:
+        description: Target branch of a pull request (empty for other events)
+        type: string
+        default: ""
+      rules-file:
+        description: Rules file used by the checks
+        type: string
+        default: .github/quality-rules.json
+      weekly:
+        description: Weekly mode (FJ5), full first-parent history, tags and refs/ot/*; baselined findings are notices
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  flow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Weekly mode
+        id: weekly
+        if: ${{ inputs.weekly }}
+        run: |
+          git fetch --no-tags origin '+refs/ot/*:refs/ot/*' || echo "::notice::no refs/ot/* on origin"
+          git fetch --tags --force origin
+          echo "QS_FC_WEEKLY=1" >> "$GITHUB_ENV"
+      - name: Classify the event
+        id: context
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.head_ref }}
+          ACTOR: ${{ github.actor }}
+          PR_BASE: ${{ inputs.pr-base }}
+        run: |
+          external=false
+          case "$EVENT_NAME" in
+            pull_request | pull_request_target)
+              [ "$HEAD_REPO" = "$BASE_REPO" ] || external=true
+              case "$HEAD_REF" in dependabot/*) external=true ;; esac
+              case "$ACTOR" in *"[bot]") external=true ;; esac
+              ;;
+          esac
+          echo "external=$external" >> "$GITHUB_OUTPUT"
+          if [ "$external" = true ] && [ "$PR_BASE" != develop ]; then
+            echo "::error::fork and bot pull requests must target develop (target: ${PR_BASE:-none})"
+            exit 1
+          fi
+      - name: Warn on changed checker files
+        env:
+          BEFORE: ${{ inputs.before }}
+          AFTER: ${{ inputs.after }}
+          PR_BASE: ${{ inputs.pr-base }}
+        run: |
+          if [ -n "$PR_BASE" ]; then
+            base=$(git merge-base "origin/$PR_BASE" "$AFTER" 2>/dev/null || true)
+          else
+            base="$BEFORE"
+          fi
+          case "$base" in "" | 0000000000000000000000000000000000000000) exit 0 ;; esac
+          changed=$(git diff --name-only "$base" "$AFTER" | grep -E \
+            '^(scripts/flow-check|scripts/ci-[^/]*\.sh$|hooks/|\.github/workflows/|\.github/quality-rules\.json$|tools/ci-rules-drift\.py$)' || true)
+          [ -z "$changed" ] && exit 0
+          echo "::warning title=Checker files changed::this range changes the code that checks it: $(echo "$changed" | tr '\n' ' ')"
+          {
+            echo "### Checker files changed"
+            while IFS= read -r file; do echo "- $file"; done <<< "$changed"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Rules drift (G8)
+        if: ${{ !cancelled() }}
+        env:
+          QS_CI_FORMAT: github
+          RULES_FILE: ${{ inputs.rules-file }}
+        run: python3 tools/ci-rules-drift.py "$RULES_FILE"
+      - name: Flow check names
+        id: names
+        if: ${{ !cancelled() }}
+        env: &check-env
+          QS_CI_FORMAT: github
+          QS_PR_FORK: ${{ steps.context.outputs.external }}
+          QS_RULES_FILE: ${{ inputs.rules-file }}
+          CHECK_REF: ${{ inputs.ref }}
+          CHECK_BEFORE: ${{ inputs.weekly && '0000000000000000000000000000000000000000' || inputs.before }}
+          CHECK_AFTER: ${{ inputs.after }}
+        run: python3 tools/flow-baseline.py -- bash scripts/ci-flow-check.sh names --ref "$CHECK_REF" --before "$CHECK_BEFORE" --after "$CHECK_AFTER"
+      - name: Flow check messages
+        id: messages
+        if: ${{ !cancelled() }}
+        env: *check-env
+        run: python3 tools/flow-baseline.py -- bash scripts/ci-flow-check.sh messages --ref "$CHECK_REF" --before "$CHECK_BEFORE" --after "$CHECK_AFTER"
+      - name: Flow check history
+        id: history
+        if: ${{ !cancelled() }}
+        env: *check-env
+        run: python3 tools/flow-baseline.py -- bash scripts/ci-flow-check.sh history --ref "$CHECK_REF" --before "$CHECK_BEFORE" --after "$CHECK_AFTER"
+      - name: Flow check tags
+        id: tags
+        if: ${{ !cancelled() }}
+        env: *check-env
+        run: python3 tools/flow-baseline.py -- bash scripts/ci-flow-check.sh tags --ref "$CHECK_REF" --before "$CHECK_BEFORE" --after "$CHECK_AFTER"
+      - name: Flow check specials
+        id: specials
+        if: ${{ !cancelled() }}
+        env: *check-env
+        run: python3 tools/flow-baseline.py -- bash scripts/ci-flow-check.sh specials --ref "$CHECK_REF" --before "$CHECK_BEFORE" --after "$CHECK_AFTER"
+      - name: Flow check develop
+        id: develop
+        if: ${{ !cancelled() }}
+        env: *check-env
+        run: python3 tools/flow-baseline.py -- bash scripts/ci-flow-check.sh develop --ref "$CHECK_REF" --before "$CHECK_BEFORE" --after "$CHECK_AFTER"
+      - name: Summary
+        if: ${{ always() }}
+        env:
+          NAMES: ${{ steps.names.outcome }}
+          MESSAGES: ${{ steps.messages.outcome }}
+          HISTORY: ${{ steps.history.outcome }}
+          TAGS: ${{ steps.tags.outcome }}
+          SPECIALS: ${{ steps.specials.outcome }}
+          DEVELOP: ${{ steps.develop.outcome }}
+          CHECK_REF: ${{ inputs.ref }}
+          CHECK_BEFORE: ${{ inputs.before }}
+          CHECK_AFTER: ${{ inputs.after }}
+        run: |
+          {
+            echo "### Flow checks"
+            echo "| check | result |"
+            echo "| --- | --- |"
+            echo "| names | $NAMES |"
+            echo "| messages | $MESSAGES |"
+            echo "| history | $HISTORY |"
+            echo "| tags | $TAGS |"
+            echo "| specials | $SPECIALS |"
+            echo "| develop | $DEVELOP |"
+            echo
+            echo "Reproduce: \`bash scripts/ci-flow-check.sh <check> --ref $CHECK_REF --before $CHECK_BEFORE --after $CHECK_AFTER\`"
+          } >> "$GITHUB_STEP_SUMMARY"

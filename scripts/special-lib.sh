@@ -5,6 +5,9 @@
 # with branches.flow = squash: with the 4.x merge flow every function here says "not special".
 # Special segments (DOCS, ATTEMPT-2, REVIEW-a...) do not count for branches.levels, like ORIGINAL.
 
+# shellcheck source=scripts/qs-common.sh
+. "$(dirname "${BASH_SOURCE[0]}")/qs-common.sh"
+
 # Print the value of a QS_SP_<TYPE>_<PROP> variable.
 # Arguments: $1 type (DOCS...), $2 property (AT, CHILDREN, SUFFIX...). Returns: 0; prints it.
 special_prop() {
@@ -221,8 +224,8 @@ special_parent() {
 	[ -n "$(special_kind "$b")" ] || return 0
 	task="${seg#*-}"
 	pre="${node%/*}"
-	if ! git show-ref --verify -q "refs/heads/$pre/$task" && ! git show-ref --verify -q "refs/remotes/origin/$pre/$task" &&
-		{ git show-ref --verify -q "refs/heads/$pre/$task/$QS_BR_LEAF" || git show-ref --verify -q "refs/remotes/origin/$pre/$task/$QS_BR_LEAF"; }; then
+	if ! qs_ref_exists "refs/heads/$pre/$task" && ! qs_ref_exists "refs/remotes/origin/$pre/$task" &&
+		{ qs_ref_exists "refs/heads/$pre/$task/$QS_BR_LEAF" || qs_ref_exists "refs/remotes/origin/$pre/$task/$QS_BR_LEAF"; }; then
 		echo "$pre/$task/$QS_BR_LEAF"
 	else echo "$pre/$task"; fi
 }
@@ -260,7 +263,7 @@ special_migration_open() {
 	local v="$1" r
 	special_enabled MIGRATION || return 1
 	for r in refs/heads refs/remotes/origin; do
-		if git show-ref --verify -q "$r/$v/MIGRATION" ||
+		if qs_ref_exists "$r/$v/MIGRATION" ||
 			[ -n "$(git for-each-ref --count=1 "$r/$v/MIGRATION/")" ]; then
 			printf '%s/MIGRATION' "$v"
 			return 0
@@ -366,6 +369,17 @@ special_gate_level() {
 	special_prop "$t" LEVEL
 }
 
+# The gate scope a special type imposes: a FORMAT branch reformats and judges whole files
+# (baseline cleanup), other types keep the default changed-hunks scope.
+# Arguments: $1 branch. Returns: 0; prints "full" on a FORMAT branch, nothing otherwise.
+special_gate_scope() {
+	local t
+	t="$(special_kind "$1")"
+	# why: the test keeps the status 0 for ordinary branches (set -e callers)
+	[ "$t" = FORMAT ] && printf 'full'
+	return 0
+}
+
 # Whether a merge, squash, cherry-pick or rebase is in progress: the suite and git make those
 # commits; the rules of a type apply to the commits a person makes.
 # Arguments: none. Returns: 0 when one is in progress; 1 otherwise.
@@ -413,7 +427,7 @@ special_check_staged() {
 			echo "$f: only the DOCS branch writes the changelog (git docs)"
 			bad=1
 		done
-		if printf '%s\n' "$@" | grep -qxF -- "$QS_BR_README" && special_badge_changed; then
+		if printf '%s\n' "$@" | grep -xF -- "$QS_BR_README" >/dev/null && special_badge_changed; then
 			echo "$QS_BR_README: the version badge changes only on the DOCS branch (git docs)"
 			bad=1
 		fi
@@ -450,7 +464,7 @@ special_check_trailers() {
 	[ -n "$list" ] || return 0
 	local IFS='|'
 	for tr in $list; do
-		printf '%s\n' "$msg" | grep -qiE "^${tr}:[[:space:]]*[^[:space:]]" && continue
+		printf '%s\n' "$msg" | grep -iE "^${tr}:[[:space:]]*[^[:space:]]" >/dev/null && continue
 		echo "missing trailer '$tr:' (required on $t branches)"
 		bad=1
 	done

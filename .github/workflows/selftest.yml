@@ -1,0 +1,193 @@
+name: selftest
+
+# Runs the suite's own tests on the PUSHED code on purpose (Q5 mitigation): a check turned into
+# "exit 0" breaks its own tests. No workflow-level "paths:" filter: the job always runs so the
+# required check never stays pending; the first step decides whether there is work (ST2).
+# PL1: Linux runs on every call. Windows and macOS run only weekly, on tags and by hand (cost, R4),
+# with the unit tests and the hook cases of tests/hooks/portable.list (no Linux image there, R5).
+# The job `selftest` joins both results, so the check name stays the same.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: python:3.12-slim
+    steps:
+      - name: Install base tools
+        run: |
+          apt-get -qq update
+          apt-get -qq install -y git file shellcheck curl xz-utils >/dev/null
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide whether code changed
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          AFTER: ${{ github.sha }}
+        run: |
+          git config --global --add safe.directory "$PWD"
+          run=no
+          case "$EVENT" in
+            schedule | workflow_dispatch) run=yes ;;
+          esac
+          case "$REF_NAME" in
+            *MIGRATION*) run=yes ;;
+          esac
+          if [ "$run" = no ]; then
+            base="$BASE_SHA"
+            [ -n "$base" ] || base="$BEFORE"
+            if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ] ||
+              ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              run=yes
+            elif git diff --name-only "$base" "$AFTER" |
+              grep -qE '^(scripts|engine|hooks|tests|tools|registry|schema|\.github)/'; then
+              run=yes
+            fi
+          fi
+          echo "run=$run" >>"$GITHUB_OUTPUT"
+          if [ "$run" = no ]; then
+            echo "skipped: no code change" >>"$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Install pinned tools
+        if: steps.decide.outputs.run == 'yes'
+        run: |
+          pip -q install pyyaml ruff==0.17.0 mypy==2.4.0 sqlfluff==4.4.0 shfmt-py==4.2.0
+      - name: Prepare worktree
+        if: steps.decide.outputs.run == 'yes'
+        run: |
+          git config --global --add safe.directory "$PWD"
+          grep -rlI "^#!" . --exclude-dir=.git | xargs chmod +x
+      - name: Unit tests
+        if: steps.decide.outputs.run == 'yes'
+        run: python -m unittest discover -s tests/unit
+      - name: Generated files are current
+        if: steps.decide.outputs.run == 'yes'
+        run: python tools/gen.py --check
+      - name: Hooks suite
+        if: steps.decide.outputs.run == 'yes'
+        run: bash tests/hooks/run.sh
+      - name: Summary
+        if: steps.decide.outputs.run == 'yes'
+        run: echo "selftest passed (unit, gen.py --check, hooks suite)" >>"$GITHUB_STEP_SUMMARY"
+
+  portable:
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref_type == 'tag')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install bash 5
+        if: runner.os == 'macOS'
+        run: |
+          brew install bash
+          echo "$(brew --prefix)/bin" >>"$GITHUB_PATH"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned tools
+        run: |
+          python -m pip -q install pyyaml ruff==0.17.0 mypy==2.4.0 sqlfluff==4.4.0 shfmt-py==4.2.0 shellcheck-py==0.10.0.1
+      - name: Prepare worktree
+        run: grep -rlI "^#!" . --exclude-dir=.git | tr '\n' '\0' | xargs -0 chmod +x
+      - name: Unit tests
+        run: python -m unittest discover -s tests/unit
+      - name: Portable hook cases
+        run: |
+          set -euo pipefail
+          SUITE="$PWD"
+          ROOT_T="$(mktemp -d)"
+          FAKE="$SUITE/tests/hooks/fake-docker"
+          ! command -v cygpath >/dev/null 2>&1 || FAKE="$(cygpath -m "$FAKE")"
+          export SUITE ROOT_T FAKE
+          trap 'rm -rf "$ROOT_T"' EXIT
+          mkdir -p "$ROOT_T/bin"
+          # why: Git for Windows may ship `python` without `python3`, and the cases call python3
+          # shellcheck disable=SC2016 # why: "$@" and $1 belong to the generated script or child shell
+          python3 -c '' >/dev/null 2>&1 || {
+            printf '#!/usr/bin/env bash\nexec python "$@"\n' >"$ROOT_T/bin/python3"
+            chmod +x "$ROOT_T/bin/python3"
+          }
+          # run_case NAME: run cases/NAME.sh with the environment of run.sh, in its own temp folder.
+          # Arguments: $1 case name. Returns: the status of the case; prints its log when it fails.
+          run_case() {
+            local T="$ROOT_T/$1" start=$SECONDS rc=0
+            mkdir -p "$T/home" "$T/bin"
+            # why: the suite calls docker with MSYS path conversion off, so Windows Python needs a
+            # Windows path for the fake
+            # shellcheck disable=SC2016
+            printf '#!/usr/bin/env bash\nexec python3 "%s" "$@"\n' "$FAKE" >"$T/bin/docker"
+            chmod +x "$T/bin/docker"
+            (
+              export T QS_DEV_SUITE=1 FAKE_DOCKER_DIR="$T/docker" QS_SUITE_HOST="$SUITE"
+              export QS_NO_PROMPT=1 QS_REPO_FILES=0 QS_HOME="$T/qs-home" HOME="$T/home"
+              export GIT_CONFIG_GLOBAL="$T/gitconfig" PATH="$T/bin:$ROOT_T/bin:$PATH"
+              # why: native Windows programs read USERPROFILE, not HOME
+              [ -z "${USERPROFILE:-}" ] || export USERPROFILE="$T/home"
+              : >"$GIT_CONFIG_GLOBAL"
+              bash "$SUITE/tests/hooks/cases/$1.sh"
+            ) </dev/null >"$T/case.log" 2>&1 || rc=$?
+            if [ "$rc" = 0 ]; then
+              echo "ok   case $1 ($((SECONDS - start)) s)"
+            else
+              echo "FAIL: case $1 ($((SECONDS - start)) s)"
+              tail -n 40 "$T/case.log"
+            fi
+            return "$rc"
+          }
+          export -f run_case
+          # shellcheck disable=SC2016
+          grep -vE '^[[:space:]]*(#|$)' tests/hooks/portable.list |
+            xargs -P "${JOBS:-4}" -I {} bash -c 'run_case "$1"' _ {}
+      - name: Smoke bootstrap.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          QS_SKIP_IMAGE: "1"
+          QS_NO_PROMPT: "1"
+          QS_DEV_SUITE: "1"
+        run: |
+          $repo = Join-Path $env:RUNNER_TEMP "smoke repo"
+          git init -q -b main $repo
+          .\bootstrap.ps1 $repo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($file in "pre-commit", "pre-push", "commit-msg", "quality-suite.env") {
+            if (-not (Test-Path "$repo/.git/hooks/$file")) { throw "bootstrap.ps1: no $file" }
+          }
+
+  selftest:
+    needs: [linux, portable]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Join the results
+        env:
+          LINUX: ${{ needs.linux.result }}
+          PORTABLE: ${{ needs.portable.result }}
+        run: |
+          echo "linux=$LINUX portable=$PORTABLE" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$LINUX" = success ] || exit 1
+          [ "$PORTABLE" = success ] || [ "$PORTABLE" = skipped ]
