@@ -7,8 +7,16 @@
 # always refreshed; user parameters (versions, heavy command) are kept.
 #   QUALITY_LANGS="java python" ./install.sh   pre-installs those languages now (optional)
 #   QS_REPO_FILES=0 ./install.sh               do not create the missing standard repository files
-#   Usage: ./install.sh [repo-path]
+#   QS_SHARED=0 ./install.sh                   do not build the shared AI config home (~/.code-quality-suite/shared)
+#   QS_DEV_SUITE=1 ./install.sh (or --dev)     point the repo at this working checkout, not a pinned copy
+#   Usage: ./install.sh [--dev] [repo-path]
 set -euo pipefail
+
+DEV="${QS_DEV_SUITE:-0}"
+if [ "${1:-}" = "--dev" ]; then
+	DEV=1
+	shift
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION="$(cat "${SCRIPT_DIR}/VERSION" 2>/dev/null || echo latest)"
@@ -41,6 +49,8 @@ fi
 HOOK_DIR="$(git rev-parse --path-format=absolute --git-path hooks 2>/dev/null || echo "$(git rev-parse --absolute-git-dir)/hooks")"
 mkdir -p "${HOOK_DIR}"
 ENV_FILE="${HOOK_DIR}/quality-suite.env"
+# shellcheck source=scripts/qs-common.sh
+. "${SCRIPT_DIR}/scripts/qs-common.sh" # qs_link / qs_unlink
 
 # Hooks: ONE copy per machine in $QS_HOME/hooks (default ~/.config/code-quality-suite/hooks; on
 # Windows %USERPROFILE%\.config\code-quality-suite\hooks) and, in each repository, symbolic links
@@ -50,6 +60,63 @@ ENV_FILE="${HOOK_DIR}/quality-suite.env"
 # stub that runs the common hook instead. When the suite is missing, the checks block.
 QS_HOME="${QS_HOME:-${HOME:-/tmp}/.config/code-quality-suite}"
 COMMON="$QS_HOME/hooks"
+# Materialise the release of this suite checkout into a per-version folder under QS_HOME, once
+# per version, so that switching branches in the checkout never changes what other repos run.
+# Arguments: none (reads SCRIPT_DIR, VERSION, QS_HOME, DEV). Return value: prints the folder the
+# repos must use (a pinned copy; SCRIPT_DIR itself when it is no git checkout, is already a pinned
+# copy or dev mode is on). Errors: status 1 for a dirty tree without a release tag, or when the
+# copy cannot be made.
+pin_suite() {
+	local top ref label dest tmp dirty=0
+	[ "$DEV" != 1 ] || {
+		printf '%s' "$SCRIPT_DIR"
+		return 0
+	}
+	top="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
+	[ -n "$top" ] && [ "$(cd "$top" && pwd)" = "$SCRIPT_DIR" ] || {
+		printf '%s' "$SCRIPT_DIR"
+		return 0
+	}
+	[ -z "$(git -C "$SCRIPT_DIR" status --porcelain --untracked-files=no 2>/dev/null)" ] || dirty=1
+	if git -C "$SCRIPT_DIR" rev-parse -q --verify "refs/tags/$VERSION^{commit}" >/dev/null; then
+		ref="$VERSION" label="$VERSION"
+		[ "$dirty" = 0 ] || echo "[install] WARN: the suite tree is dirty; the pinned copy is the tag $VERSION." >&2
+	else
+		[ "$dirty" = 0 ] || {
+			echo "[install] ERROR: no tag $VERSION and the suite tree is dirty; commit it or use --dev." >&2
+			return 1
+		}
+		ref="HEAD" label="$VERSION-$(git -C "$SCRIPT_DIR" rev-parse --short HEAD)"
+		echo "[install] WARN: no tag $VERSION; pinning the commit $label." >&2
+	fi
+	dest="$QS_HOME/suite/$label"
+	if [ ! -f "$dest/VERSION" ]; then
+		tmp="$dest.tmp.$$"
+		rm -rf "$tmp"
+		mkdir -p "$tmp"
+		if git -C "$SCRIPT_DIR" archive "$ref" | tar -x -C "$tmp"; then
+			rm -rf "$dest"
+			mv "$tmp" "$dest"
+		else
+			rm -rf "$tmp"
+			echo "[install] ERROR: cannot pin the suite at $dest" >&2
+			return 1
+		fi
+	fi
+	printf '%s' "$dest"
+}
+SUITE_PIN="$(pin_suite)" || exit 1
+
+# Shared home: ONE folder per machine (~/.code-quality-suite/shared) with the AI/agent files of
+# this suite (skills, subagents), read-only, built from the pinned copy; the latest install wins.
+# QS_SHARED=0 skips it. A failure only warns: repositories keep working with their own copies.
+if [ "${QS_SHARED:-1}" != 0 ]; then
+	# shellcheck source=scripts/qs-shared.sh
+	. "$SCRIPT_DIR/scripts/qs-shared.sh"
+	qs_shared_build "$SUITE_PIN" "$VERSION" ||
+		echo "[install] WARN: the shared home $(qs_shared_home) could not be built." >&2
+fi
+
 mkdir -p "$COMMON"
 write_common() { # $1 = hook name, $2 = exit code when the suite is missing
 	cat >"$COMMON/$1.tmp.$$" <<EOF
@@ -71,14 +138,9 @@ EOF
 }
 link_hook() { # $1 = hook name: .git/hooks/<name> -> $COMMON/<name>
 	local target="$COMMON/$1" link="${HOOK_DIR}/$1" made=0
-	rm -f "$link"
-	if [ "${QS_HOOK_LINKS:-1}" != 0 ]; then
-		case "$(uname -s)" in
-		# why nativestrict: by default Git Bash's ln -s silently makes a copy, which would not update
-		MINGW* | MSYS* | CYGWIN*) MSYS=winsymlinks:nativestrict ln -s "$target" "$link" 2>/dev/null && made=1 ;;
-		*) ln -s "$target" "$link" && made=1 ;;
-		esac
-	fi
+	qs_unlink "$link"
+	# why symlink only: a copied hook would go stale; the stub below always runs the current one
+	if [ "${QS_HOOK_LINKS:-1}" != 0 ] && QS_LINK_MODE=symlink qs_link "$target" "$link"; then made=1; fi
 	if [ "$made" = 0 ]; then
 		printf '#!/usr/bin/env bash\n# code-quality-suite hook stub (no symbolic link here): runs the common hook\nexec "%s" "$@"\n' \
 			"$target" >"$link"
@@ -102,7 +164,7 @@ done
 
 # Repo-local git config + aliases for the branch/merge model (idempotent).
 . "${SCRIPT_DIR}/scripts/git-flow-lib.sh"
-configure_repo "${SCRIPT_DIR}"
+configure_repo "${SUITE_PIN}"
 
 env_set() {
 	local k="$1" v="$2"
@@ -113,7 +175,7 @@ env_set() {
 
 touch "$ENV_FILE"
 # Derived keys: always current.
-env_set QUALITY_SUITE_DIR "$SCRIPT_DIR"
+env_set QUALITY_SUITE_DIR "$SUITE_PIN"
 # why: the image name follows the suite VERSION at run time (one shared image per version);
 # store it only when the caller asked for a custom image explicitly
 if [ -n "${QUALITY_SUITE_IMAGE:-}" ]; then

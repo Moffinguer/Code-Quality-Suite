@@ -2,6 +2,10 @@
 # qs-common.sh - helpers shared by the suite scripts: tagged messages, ref checks, confirmation.
 # Source it; it defines functions only and changes no shell option.
 #   QS_TAG  prefix of the messages (set it before calling qs_die / qs_say); default "quality-suite"
+# It also loads qs-link.sh (qs_link, qs_unlink, qs_link_state).
+
+# shellcheck source=scripts/qs-link.sh
+. "$(dirname "${BASH_SOURCE[0]}")/qs-link.sh"
 
 # qs_die MESSAGE...: print "[<QS_TAG>] <message>" to stderr and exit 1.
 # Arguments: the words of the message. Errors: always exits the shell with status 1.

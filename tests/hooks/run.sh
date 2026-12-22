@@ -10,6 +10,8 @@ SUITE="$(cd "$(dirname "$0")/../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 export SUITE T
+# why: cases install from the working checkout; install_pinned.sh unsets this to test pinning
+export QS_DEV_SUITE=1
 export FAKE_DOCKER_DIR="$T/docker" QS_SUITE_HOST="$SUITE" QS_NO_PROMPT=1 QS_REPO_FILES=0
 # why: never touch the real global git config or the real list of installed repositories
 export GIT_CONFIG_GLOBAL="$T/gitconfig" QS_HOME="$T/qs-home"
