@@ -32,6 +32,7 @@ reads. `scripts/ai-init.sh <repo>` creates them from `ai-template/`; existing fi
 | `lean-resources` | every session and every agent: disconnect unneeded connectors and MCP, keep a live context summary in project memory, minimum external resources (network, docker images, cheapest model that works), read only what is needed, filter command output |
 | `shared-base` | when work waits for another branch: build a stable skeleton commit and cherry-pick it into every feature branch that needs it |
 | `never-idle` | when waiting for the quality gate, a long command or another agent: run it in the background, keep working on what does not depend on it, review on notice, note what is in flight |
+| `micro-tasks` | when planning work for cheap agents: atomic tasks (one file or function, under 30 minutes, one concrete test), one final branch per task, one test battery per batch, compact briefs pointing to a shared rules file, retries to the same agent, anything larger goes to a higher-level agent |
 | `live-output` | whenever a script or long command is launched: the human sees its output live (log file followed by a visible terminal tab, or run in that tab), reused, closed at the end, no polling |
 | `recipe-template` | copy it to create a recipe of your own (not loaded automatically) |
 | `recipe-technical-doc` | example recipe: technical document of an OT in the team's format |
