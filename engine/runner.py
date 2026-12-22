@@ -506,7 +506,7 @@ def _marker(lang, settings, ctx, rel, path):
     """
     spec = dict((lang or {}).get("marker") or {})
     spec.update(settings.get("rules") or {})
-    text, err = builtin.read_text(path)
+    text, _ = builtin.read_text(path)
     if text is None:
         return []
     first = text.split("\n", 1)[0]
