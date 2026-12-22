@@ -79,3 +79,13 @@ out="$(git combinar --incluir 9.8.0,9.8.1 --contenida 9.8.0 --version 9.8.2 --ye
 [ "$(git show 9.8.2/RELEASE:p.txt)" = P2 ] &&
 	[ "$(git log --format=%s --grep='^chore(combine)' "develop..9.8.2/RELEASE" | wc -l)" = 1 ] &&
 	ok "C3: --contenida: the earlier RELEASE is not squashed, no conflict" || fail "C3: $out"
+
+# --- C4: --contenida wins over the creation order: the contained RELEASE was created later -----
+case_sandbox squash
+released 9.9.0 901 p.txt 'P holds both'
+released 9.9.1 902 p.txt 'P of the contained one'
+git checkout -q develop
+out="$(git combinar --incluir 9.9.0,9.9.1 --contenida 9.9.1 --version 9.9.2 --yes 2>&1)" || fail "C4: combinar: $out"
+[ "$(git show 9.9.2/RELEASE:p.txt)" = 'P holds both' ] &&
+	[ "$(git log --format=%s --grep='^chore(combine)' "develop..9.9.2/RELEASE" | wc -l)" = 1 ] &&
+	ok "C4: a contained RELEASE created later than its container is not squashed" || fail "C4: $out"

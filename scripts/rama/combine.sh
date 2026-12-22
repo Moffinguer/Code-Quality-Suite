@@ -687,8 +687,12 @@ cmd_combinar() {
 		# shellcheck disable=SC2046 # why: "<branch> <sha>" lines, one word each
 		okey[$r]="$(combine_order_key "$(branch_version "$r")" "${tip[$r]}" $(printf '%s' "${orig[$r]}"))"
 	done
-	mapfile -t ordered < <(for r in "${chosen[@]}"; do printf '%s\t%s\n' "${okey[$r]}" "$r"; done |
-		sort -t $'\t' -k1,1n -k2,2n -k3,3 | cut -f3-)
+	# why: a version declared with --contenida goes before the one that holds it, even when its tree
+	# was created later; after it, it would be squashed a second time and conflict with itself
+	mapfile -t ordered < <(for r in "${chosen[@]}"; do
+		case ",$held," in *",$(branch_version "$r"),"* | *",$r,"*) c=0 ;; *) c=1 ;; esac
+		printf '%s\t%s\t%s\n' "$c" "${okey[$r]}" "$r"
+	done | sort -t $'\t' -k1,1n -k2,2n -k3,3n -k4,4 | cut -f4-)
 	[ "${#ordered[@]}" -eq "${#chosen[@]}" ] || die "could not order the RELEASE branches by creation"
 	echo "Combine into $REL_RELEASE, on $QS_BR_MAINLINE ($(git rev-parse --short "$CB_BASE")), oldest first; one squash commit"
 	echo "per RELEASE with its own changes; their version/changelog/readme commits are written again for $target:"
