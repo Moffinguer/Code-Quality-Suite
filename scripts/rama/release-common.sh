@@ -98,6 +98,23 @@ rel_check_branches() {
 	return 0
 }
 
+# rel_stale_integrated <branch> <original>: whether every copy of a branch whose local and origin
+# tips diverged (the origin one is a stale pre-rebase copy after git integra) already has its
+# content in <original>: a 'Squashed:' trailer chain, or git cherry showing only '-' lines.
+# Arguments: $1 branch, $2 ORIGINAL. Returns: 0 when all copies are in, 1 otherwise.
+rel_stale_integrated() {
+	local b="$1" p="$2" pref ref seen=0
+	pref="$(best_ref "$p" || true)"
+	[ -n "$pref" ] || return 1
+	for ref in "refs/heads/$b" "refs/remotes/origin/$b"; do
+		exists_ref "$ref" || continue
+		seen=1
+		squashed_in_chain "$ref" "$pref" && continue
+		[ -z "$(git cherry "$pref" "$ref" 2>/dev/null | grep -v '^-' || true)" ] || return 1
+	done
+	[ "$seen" = 1 ]
+}
+
 # rel_print_report <consistent message> <ok label>: the first part of the checks of a release
 # preview: '## Checks', the consistent line when REL_ERRORS is empty, one '[!!]' line per error, one
 # '[ok]' line per branch of REL_OK and one '[!!]' line per branch of REL_ARCHIVE.

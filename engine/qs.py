@@ -1447,6 +1447,7 @@ def _tool_release_notes(ap, argv, where):
         ap.add_argument(opt, required=opt == "--version", default="")
     ap.add_argument("--ot", default="")
     ap.add_argument("--union", nargs="+", default=[])
+    ap.add_argument("--absorbed", nargs="+", default=[])
     ap.add_argument("--date", default=datetime.date.today().isoformat())
     ap.add_argument("--previous", default="")
     ap.add_argument("--tag", default="")
@@ -1462,7 +1463,8 @@ def _tool_release_notes(ap, argv, where):
     ot_rx = levels[1] if len(levels) > 1 else policy.OT_RX
     link = tag_t.replace("{tag}", a.tag or a.version) if tag_t else ""
     if a.union:
-        block = changelog.union(a.version, a.date, [read_text(f) for f in a.union], link)
+        absorbed = [(t, tag_t.replace("{tag}", t) if tag_t else "") for t in a.absorbed]
+        block = changelog.union(a.version, a.date, [read_text(f) for f in a.union], link, absorbed)
         items, omitted = [], []
     else:
         items, omitted = changelog.entries(

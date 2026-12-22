@@ -349,6 +349,11 @@ ot_release_analyse() {
 		tb="$(branch_tip "$b")"
 		p="$(nearest_original "$b")"
 		tp="$(branch_tip "$p")"
+		if [ "$tb" = diverged ] && [ "$tp" != diverged ] && ! is_parent_branch "$b" && rel_stale_integrated "$b" "$p"; then
+			# why: a final kept after git integra has a stale origin copy; its content is in the ORIGINAL
+			REL_OK+=("$b"$'\t'"$p (stale copy, content already in it)")
+			continue
+		fi
 		if [ "$tb" = diverged ] || [ "$tp" = diverged ]; then
 			REL_ERRORS+=("$([ "$tb" = diverged ] && echo "$b" || echo "$p"): local and origin diverged; run git subir on it first")
 			continue
@@ -436,7 +441,7 @@ ot_ref_create() {
 # ot_release_report: the checks and the plan of the OT release (preview and before running).
 # Arguments: none; reads the REL_* variables. Returns: 0.
 ot_release_report() {
-	local entry b p new i=1
+	local entry b p new safe i=1
 	rel_print_report "$REL_TOP is consistent (local/origin), contains $REL_VTOP and has its own commits" "contained in "
 	for entry in ${REL_SPECIAL[@]+"${REL_SPECIAL[@]}"}; do
 		IFS=$'\t' read -r b p new <<<"$entry"
@@ -452,6 +457,14 @@ ot_release_report() {
 	fi
 	if [ "${#REL_SPECIAL[@]}" -gt 0 ]; then
 		echo "$i. delete ${#REL_SPECIAL[@]} special branch(es) (on_release = delete), with the restore line of each"
+		i=$((i + 1))
+	fi
+	safe="$(for entry in ${REL_OK[@]+"${REL_OK[@]}"}; do
+		b="${entry%%$'\t'*}"
+		is_parent_branch "$b" || is_testing_branch "$b" || printf ' %s' "$b"
+	done)"
+	if [ -n "$safe" ]; then
+		echo "$i. safe to delete (content already in its ORIGINAL), deleted with the tree:$safe"
 		i=$((i + 1))
 	fi
 	echo "$i. $REL_TOP -> $REL_RELEASE with one commit \"$(ot_changelog_subject)\" ($QS_BR_CHANGELOG); $QS_BR_VERSION_FILE and the README badge untouched"

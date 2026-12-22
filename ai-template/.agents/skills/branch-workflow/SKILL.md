@@ -57,8 +57,8 @@ develop
 ## Closing
 
 - OT RELEASE: `git release` inside an OT closes it (hidden ref `refs/ot/...`, subtree deleted).
-- version RELEASE: `git release --version <v>`, then `git publicar` into `develop`.
-  `git changelog` previews; `git limpiar-unmerged` cleans the `unmerged/...` leftovers.
+- version RELEASE: `git release --version <v>`, then `git publicar` into `develop`. `git changelog`
+  previews; `git limpiar-unmerged` cleans leftovers. Every version keeps its tag and CHANGELOG section.
 - `git release`, `git publicar`, `git combinar`, `git changelog --escribir`: human only. Never
   edit `VERSION`, the `<version>` of pom.xml, CHANGELOG.md or the README badge by hand.
 

@@ -157,17 +157,18 @@ integra_rebase() {
 		die "'$b' was not rebased onto '$onto' (see the messages above); nothing was changed"
 }
 
-# squash_drop_child <branch>: delete the integrated <branch> locally and on origin (-D: a squashed
-# branch is not an ancestor of its parent). Asks first unless --yes; when the answer is no (or
-# there is no terminal) it keeps the branch and prints the commands. A kept branch that was
-# rebased no longer descends from its origin copy: it warns, prints the safe update command
-# (git push --force-with-lease origin <branch>) and offers to run it after a confirmation (never
-# silently, never with --yes, which deletes instead). Returns 0.
+# squash_drop_child <branch> <parent>: delete the integrated <branch> (-D: a squashed branch is not
+# an ancestor of its parent), by default and without asking, once <parent> is on origin: ONE atomic
+# push of <parent> and the deletion of <branch>, then the local delete. Without an origin copy of
+# <branch> only the local delete. --keep opts out: it keeps the branch and prints the commands. When
+# the push is refused nothing is deleted. A kept branch that was rebased no longer descends from
+# its origin copy: it warns and offers the safe update (git push --force-with-lease origin <branch>)
+# after a confirmation (never silently, never with --yes). Returns 0.
 squash_drop_child() {
-	local b="$1" where="locally"
+	local b="$1" parent="$2" where="locally"
 	qs_ref_exists "refs/remotes/origin/$b" && where="locally and on origin"
-	if ! confirm "delete the integrated '$b' $where?" 2>/dev/null; then
-		say "kept '$b'. Delete it: git branch -D $b$(qs_ref_exists "refs/remotes/origin/$b" && echo " && git push origin --delete $b")"
+	if [ "$KEEP" = 1 ]; then
+		say "kept '$b' (--keep). Delete it: git branch -D $b$(qs_ref_exists "refs/remotes/origin/$b" && echo " && git push origin --delete $b")"
 		if qs_ref_exists "refs/remotes/origin/$b" && ! git merge-base --is-ancestor "refs/remotes/origin/$b" "$b"; then
 			say "WARNING: '$b' was rebased and now diverges from origin/$b: a plain push is rejected."
 			say "Update origin safely (pre-push needs the bypass: the branch is behind its parent now): QUALITY_SKIP_PARENT_CHECK=1 git push --force-with-lease origin $b"
@@ -177,10 +178,13 @@ squash_drop_child() {
 		fi
 		return 0
 	fi
-	git branch -q -D "$b" || say "could not delete '$b' locally (checked out in another worktree?)"
 	if qs_ref_exists "refs/remotes/origin/$b"; then
-		git push -q origin --delete "$b" || say "could not delete '$b' on origin"
+		if ! git push -q --atomic origin "$parent" ":refs/heads/$b"; then
+			say "kept '$b': the push of '$parent' with the deletion was refused. Fix it, push '$parent', then: git branch -D $b && git push origin --delete $b"
+			return 0
+		fi
 	fi
+	git branch -q -D "$b" || say "could not delete '$b' locally (checked out in another worktree?)"
 	say "deleted '$b' $where"
 }
 
@@ -198,6 +202,22 @@ migration_subject() {
 	else
 		printf 'build: %s' "$s"
 	fi
+}
+
+# integra_target_stale <parent>: refuse (die) when the target ORIGINAL <parent> is behind its own
+# parent ORIGINAL on origin: a squash into it would carry the unrelated files of that gap. Only
+# an ORIGINAL whose parent is an ORIGINAL is checked (not a version ORIGINAL, whose parent is
+# develop); without an origin copy of that parent nothing is judged.
+# Arguments: $1 the target ORIGINAL. Returns: 0 when up to date or not applicable; dies when stale.
+integra_target_stale() {
+	local t="$1" pp
+	is_parent_branch "$t" || return 0
+	pp="$(parent_branch "$t")"
+	{ [ -n "$pp" ] && is_parent_branch "$pp"; } || return 0
+	qs_ref_exists "refs/remotes/origin/$pp" || return 0
+	git merge-base --is-ancestor "refs/remotes/origin/$pp" "$t" ||
+		die "'$t' is behind its parent '$pp' on origin: a squash into it would carry unrelated files. Nothing was changed. Run 'git subir' on '$t' first, then re-run git integra"
+	return 0
 }
 
 # integra_squash <branch> <parent>: git integra with branches.flow = squash. A final branch, or a
@@ -228,6 +248,7 @@ integra_squash() {
 			fi
 		fi
 	fi
+	integra_target_stale "$parent"
 	for m in "$cur" "$parent"; do
 		! checked_out_elsewhere "$m" || die "'$m' is checked out in another worktree: free it there first (git switch -)"
 	done
@@ -269,7 +290,7 @@ integra_squash() {
 		die "the squash commit into '$parent' failed (see above); '$parent' is unchanged"
 	fi
 	say "done: '$cur' integrated into '$parent' as $(git rev-parse --short HEAD). Push: git push origin $parent"
-	squash_drop_child "$cur"
+	squash_drop_child "$cur" "$parent"
 	# shellcheck disable=SC2086 # why: pending is a space separated list of branch names (no spaces)
 	[ "$mig" = 0 ] || mg_after_squash "${cur%%/*}" $pending
 	return 0
@@ -290,6 +311,7 @@ cmd_integra() {
 	is_mainline "$cur" && die "'$cur' is a mainline branch; nothing to integrate"
 	parent="$(parent_branch "$cur")"
 	[ -n "$parent" ] || die "'$cur' has no parent"
+	[ "$parent" != "$QS_BR_NIGHTLY/$QS_BR_LEAF" ] || die "'$cur' is an OT of $QS_BR_NIGHTLY: it reaches $QS_BR_MAINLINE through a version: git promover $(branch_ot "$cur") --version <v>"
 	si_integra_refuse "$cur" "$parent" || exit 1 # SPIKE, ATTEMPT, REVIEW, QUARANTINE, CHECKPOINT never go up
 	require_clean
 	fetch_origin

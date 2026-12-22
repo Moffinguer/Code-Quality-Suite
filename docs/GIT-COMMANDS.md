@@ -200,6 +200,20 @@ printf '6.22.7\n  188858\n    login\n    bank/\n      bugfix\n' | git es -n
   apart from the main tree.
 - **Who:** lead and systems-analyst (a version: human only).
 
+### git promover
+
+- **Syntax:** `git promover <ot> --version <v> [-n]` (alias `git promote`)
+- **Does:** moves the nightly OT tree `nightly/<ot>/...` to `<v>/<ot>/...`: every branch is
+  replayed on top of `<v>/ORIGINAL` (children on top of their moved parent, messages and authors
+  kept), then ONE atomic push creates the new names and deletes the old ones (never a force
+  push). Refused, with nothing changed, when the working tree is dirty, a branch of the tree is
+  checked out, the target exists, `<v>/ORIGINAL` is missing or a commit conflicts (rebase it by
+  hand inside nightly first). `-n` shows the plan only.
+- **Use it when:** an experiment of the nightly line (`nightly/ORIGINAL`, see GIT-WORKFLOW) must
+  reach `develop`: it travels through a version like any OT. `git release` / `git publicar`
+  refuse on `nightly/...` and point here.
+- **Who:** human or lead.
+
 ### git arbol
 
 - **Syntax:** `git arbol [prefix] [--limpiar [--yes]]`
@@ -293,9 +307,10 @@ origin) nothing else can be created in it. The commands below are described when
 
 ### git integra
 
-- **Syntax:** `git integra [-m "<subject>" [-m "<body>"]] [--force] [--yes]`
+- **Syntax:** `git integra [-m "<subject>" [-m "<body>"]] [--force] [--keep] [--yes]`
 - **Does:** (flow squash) final branch -> its `ORIGINAL`: rebased onto it, then **one squash
-  commit**; the branch is then deleted locally and on origin (confirmation, `--yes` skips it).
+  commit**; the branch is then deleted locally and on origin, by default and without asking, in
+  one atomic push of the `ORIGINAL` and the deletion (`--keep` keeps it).
   `<F>/ORIGINAL` -> its parent `ORIGINAL` once all its children are in (`--force` skips that
   check): rebased onto the parent, then squashed into it. Refused for an OT `ORIGINAL` and a
   `<v>/ORIGINAL`: use `git release`. Refused for a `<F>/ORIGINAL` checked out in another worktree.
@@ -390,7 +405,9 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
   and `git release --reset --version <v> [--yes]`
 - **Does:**
   - **Inside `<v>/<ot>/...` (or `--ot`): the OT release.** Checks that every branch of the OT is
-    integrated (others are set aside as `unmerged/<name>`). Creates `<v>/<ot>/RELEASE` at the OT
+    integrated (others are set aside as `unmerged/<name>`); it lists the finals whose content is
+    already in the ORIGINAL as safe to delete (a kept final with a stale origin copy included) and
+    deletes them with the tree. Creates `<v>/<ot>/RELEASE` at the OT
     ORIGINAL tip with one `docs(changelog)` commit (one line per change, `(<hash>; <ot>)`), writes the
     hidden ref `refs/ot/<v>/<ot>` (`branches.ot_ref`, no tag) at the OT ORIGINAL tip, pushes RELEASE and the
     ref, deletes the OT subtree. Resumable.

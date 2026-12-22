@@ -25,7 +25,7 @@ add_child() {
 	git add "$1.py"
 	git commit -q -m "feat: add $1" || fail "commit $1"
 	git push -q origin "$RF/$1" 2>/dev/null || fail "push $1"
-	git integra -m "feat: integrate $1" -m "why $1" >/dev/null 2>&1 </dev/null || fail "integra $1"
+	git integra --keep -m "feat: integrate $1" -m "why $1" >/dev/null 2>&1 </dev/null || fail "integra $1"
 	QUALITY_SKIP_PARENT_CHECK=1 git push -q --force-with-lease origin "$RF/$1" 2>/dev/null || fail "repush $1"
 	git checkout -q "$RF/ORIGINAL"
 }
@@ -36,7 +36,7 @@ git np "$V" >/dev/null && git np 700 >/dev/null && git np RF3 >/dev/null || fail
 add_child a
 add_child b
 QUALITY_SKIP_PARENT_CHECK=1 git push -q origin "$RF/ORIGINAL" 2>/dev/null || fail "push RF ORIGINAL"
-git integra -m "feat: integrate RF3" -m "why RF3" >/dev/null 2>&1 </dev/null || fail "integra RF3"
+git integra --keep -m "feat: integrate RF3" -m "why RF3" >/dev/null 2>&1 </dev/null || fail "integra RF3"
 git checkout -q "$OT/ORIGINAL"
 QUALITY_SKIP_PARENT_CHECK=1 git push -q origin "$OT/ORIGINAL" 2>/dev/null || fail "push OT ORIGINAL"
 git fetch -q origin
@@ -61,7 +61,7 @@ BASE="$(git rev-parse "$RF/ORIGINAL")"
 add_child a
 add_child b
 QUALITY_SKIP_PARENT_CHECK=1 git push -q origin "$RF/ORIGINAL" 2>/dev/null || fail "AB1b push RF ORIGINAL"
-git integra -m "feat: integrate RF3" -m "why RF3" >/dev/null 2>&1 </dev/null || fail "AB1b integra RF3"
+git integra --keep -m "feat: integrate RF3" -m "why RF3" >/dev/null 2>&1 </dev/null || fail "AB1b integra RF3"
 git checkout -q "$OT/ORIGINAL"
 QUALITY_SKIP_PARENT_CHECK=1 git push -q origin "$OT/ORIGINAL" 2>/dev/null || fail "AB1b push OT ORIGINAL"
 git branch -q -D "$RF/a" "$RF/b" || fail "AB1b drop the local children"

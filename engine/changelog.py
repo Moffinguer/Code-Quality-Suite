@@ -393,7 +393,7 @@ def _seen_hashes(item, seen):
     return False
 
 
-def union(version, date, sections, tag_url=""):
+def union(version, date, sections, tag_url="", absorbed=()):
     """One release block from several release sections.
 
     Args:
@@ -401,6 +401,8 @@ def union(version, date, sections, tag_url=""):
         date: its date, YYYY-MM-DD.
         sections: section texts (with or without their '## ' heading), in order.
         tag_url: URL of the release tag; when set the heading links the version.
+        absorbed: (tag, url) of each version a combined release absorbed; they are listed
+            as 'Combines: [tag](url), ...' under the heading (url empty: the bare tag).
 
     Returns:
         str: the block like render(); groups in Common Changelog order, items in section
@@ -427,6 +429,9 @@ def union(version, date, sections, tag_url=""):
                 _add_line(found[group], item)
     head = f"## [{version}] - {date}" if tag_url else f"## {version} - {date}"
     lines = [head, ""]
+    if absorbed:
+        names = [f"[{t}]({u})" if u else t for t, u in absorbed]
+        lines += ["Combines: " + ", ".join(names), ""]
     if not any(found.values()):
         lines += ["_Maintenance release: no user-facing changes._", ""]
     for g in GROUPS:

@@ -140,6 +140,8 @@ git checkout -q "$V/ORIGINAL"
 out="$(git integra --yes -m "feat: version" 2>&1)" && fail "squash: version ORIGINAL integrated"
 grep -q 'git release' <<<"$out" && ok "squash: OT and version ORIGINALs refused, pointing to git release (I4)" ||
 	fail "squash: version refusal: $out"
+# why: integra pushes the ORIGINAL now; the hook case needs the OT ORIGINAL absent from origin
+git push -q origin ":refs/heads/$OT/ORIGINAL" 2>/dev/null || true
 out="$(.git/hooks/pre-rebase "$V/ORIGINAL" "$OT/ORIGINAL" 2>&1)" && fail "squash: pre-rebase let the OT ORIGINAL move"
 grep -q 'never rebase' <<<"$out" && ok "squash: pre-rebase still refuses to rebase the OT ORIGINAL" ||
 	fail "squash: OT pre-rebase: $out"
@@ -191,10 +193,10 @@ git integra --yes -m "feat(q): module q" >/dev/null 2>&1 || fail "squash2: integ
 [ "$(git log -1 --format='%(trailers:key=Norms,valueonly)' | sed '/^$/d')" = "none" ] &&
 	ok "squash: no Norms: in the commits gives 'Norms: none'" || fail "squash2: Norms none: $(body_of HEAD)"
 
-# declined deletion of a rebased branch: warn, print the safe command, never push by force silently
+# --keep (no deletion) of a rebased branch: warn, print the safe command, never push by force silently
 git checkout -q "$OT2/p"
 otip="$(git rev-parse "origin/$OT2/p")"
-out="$(git integra -m "feat(p): module p" 2>&1)" || fail "squash2: integra p: $out"
+out="$(git integra --keep -m "feat(p): module p" 2>&1)" || fail "squash2: integra p: $out"
 git rev-parse -q --verify "refs/heads/$OT2/p" >/dev/null && ! git merge-base --is-ancestor "origin/$OT2/p" "$OT2/p" &&
 	grep -q "WARNING.*rebased" <<<"$out" && grep -q "git push --force-with-lease origin $OT2/p" <<<"$out" &&
 	[ "$(git rev-parse "origin/$OT2/p")" = "$otip" ] && [ "$(git ls-remote origin "refs/heads/$OT2/p" | cut -f1)" = "$otip" ] &&
