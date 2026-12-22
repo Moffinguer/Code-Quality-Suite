@@ -380,6 +380,11 @@ The text between the markers is replaced. The gate checks that it matches the la
 
 ## Several version trees: `git combinar`
 
+**Rule:** every created version (combined or never released) keeps its annotated tag and its
+CHANGELOG section. `git release --version` refuses when `## <v>` is missing; `git combinar` keeps
+the tags of the absorbed versions and recreates a missing one from `refs/archive/<v>/RELEASE` or
+the RELEASE tip (it refuses when neither exists).
+
 With several trees at the root (`6.22.6`, `6.22.6-SNAPSHOT`, `6.22.7`...), each one first becomes
 its own `RELEASE`. Then `git combinar` asks yes/no for each `<v>/RELEASE` and the version of the
 result, and joins the chosen ones **in creation order**:

@@ -16,7 +16,7 @@ CB_ARCHIVE=() CB_ROLLBACK=0 CB_HEAD_REF="" CB_HEAD_SHA="" CB_PWD="" CB_PREV_TRAP
 # flow = squash: CB_UNION holds "<version><TAB><tip>" per combined RELEASE, oldest first (the
 # sections the new entry unites); CB_TAGS "<tag><TAB><object>" per local version tag that git
 # release put on a combined RELEASE tip (kept, never deleted, and pushed with the combined result)
-CB_UNION=() CB_TAGS=()
+CB_UNION=() CB_TAGS=() CB_MKTAG=()
 
 # combine_union_notes [--write]: the CHANGELOG.md entry of the combined version with branches.flow
 # = squash: qs.py release-notes --union over the '## <v>' section of each combined RELEASE, read on
@@ -48,11 +48,20 @@ combine_union_inputs() {
 # done. Arguments: $1 the RELEASE branch; $2 its tip. Returns: 0; ends the script through die when
 # origin has that tag on another commit (nothing is changed yet).
 combine_source_tags() {
-	local v tag remote
+	local v tag remote src
 	[ "${QS_BR_FLOW:-merge}" = squash ] || return 0
 	v="$(branch_version "$1")"
 	tag="$(git config "qs.release.$v.tag" 2>/dev/null || render_tag "$v/$QS_BR_LEAF")"
-	exists_ref "refs/tags/$tag" && [ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$2" ] || return 0
+	if ! exists_ref "refs/tags/$tag"; then
+		# why: a version made keeps its tag; recreate it from the archived RELEASE, else the tip
+		src="$2"
+		exists_ref "refs/archive/$v/RELEASE" && src="$(git rev-parse "refs/archive/$v/RELEASE^{commit}")"
+		git rev-parse -q --verify "$src^{commit}" >/dev/null || die "tag $tag of $v is missing and neither refs/archive/$v/RELEASE nor its RELEASE tip exists; nothing was changed"
+		CB_MKTAG+=("$tag"$'\t'"$src")
+		CB_TAGS+=("$tag"$'\t'"$src")
+		return 0
+	fi
+	[ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$2" ] || return 0
 	if has_origin; then
 		remote="$(git ls-remote origin "refs/tags/$tag^{}" "refs/tags/$tag" 2>/dev/null | awk 'END { print $1 }')"
 		[ -z "$remote" ] || [ "$remote" = "$2" ] || die "tag $tag is on another commit on origin ($remote); nothing was changed"
@@ -441,7 +450,7 @@ combine_message() {
 # Exit status: 0; ends the script through die when no free name is left.
 combine_archive_plan() {
 	local b new
-	REL_PLANNED=$'\n' CB_ARCHIVE=() CB_TAGS=()
+	REL_PLANNED=$'\n' CB_ARCHIVE=() CB_TAGS=() CB_MKTAG=()
 	while [ "$#" -ge 2 ]; do
 		b="$1"
 		new="$(archive_name "$b")" || die "no free name to set '$b' aside; nothing was changed"
@@ -468,6 +477,10 @@ combine_archive_plan() {
 # with nothing changed.
 combine_apply() {
 	local res="$1" tx="$CB_GD/combine.tx" undo="$CB_GD/combine.undo" old entry b new t
+	for entry in ${CB_MKTAG[@]+"${CB_MKTAG[@]}"}; do
+		IFS=$'\t' read -r b t <<<"$entry"
+		git tag -a -m "Release $b (recreated by git combinar)" "$b" "$t" || die "could not recreate tag $b; nothing was changed"
+	done
 	: >"$tx"
 	: >"$undo.new"
 	for entry in ${CB_ARCHIVE[@]+"${CB_ARCHIVE[@]}"}; do

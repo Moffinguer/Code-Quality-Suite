@@ -620,6 +620,8 @@ version_release_run() {
 		release_commits
 		REL_UNION=0
 	fi
+	[ -n "$(version_section "refs/heads/$REL_RELEASE")" ] ||
+		die "$QS_BR_CHANGELOG has no '## $REL_VERSION' section on $REL_RELEASE: every version needs its entry; add it there and run git release --version $REL_VERSION again"
 	version_tag_create
 	REL_PUSH=0 # why: the copies on origin go in the atomic push below
 	release_set_aside
