@@ -106,7 +106,7 @@ forge_refuse_tracked_token() {
 	local tok
 	for tok in "${GH_TOKEN:-}" "${GITHUB_TOKEN:-}"; do
 		[ -n "$tok" ] || continue
-		if git grep -qF -f <(printf '%s\n' "$tok") 2>/dev/null; then
+		if git grep -qF -f - 2>/dev/null <<<"$tok"; then
 			qs_say "refusing: GH_TOKEN/GITHUB_TOKEN comes from a tracked file. Unset it and use 'gh auth login'." >&2
 			return 1
 		fi
