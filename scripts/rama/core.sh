@@ -21,6 +21,14 @@ confirm() {
 	case "$r" in y | Y | s | S | yes | si) return 0 ;; esac
 	return 1
 }
+# behind_count REF PARENT PREF: how many commits of PREF (a copy of the branch PARENT) REF lacks.
+# why: on the squash develop only the first-parent line is work; the rest are linked old versions
+# Arguments: $1 a commit, $2 the parent branch name, $3 its ref. Output: the number. Returns: 0.
+behind_count() {
+	local fp=()
+	[ "$2" != "$QS_BR_MAINLINE" ] || [ "${QS_BR_FLOW:-merge}" != squash ] || fp=(--first-parent)
+	git rev-list --count ${fp[@]+"${fp[@]}"} "$1..$3"
+}
 # exists_ref REF: tell whether REF names an existing object (wrapper over qs_ref_exists, see qs-common.sh).
 # Arguments: $1 a ref or revision. Return value: 0 when it resolves, 1 otherwise. Never prints.
 exists_ref() { qs_ref_exists "$1"; }

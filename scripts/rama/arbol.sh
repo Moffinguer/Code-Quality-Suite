@@ -232,7 +232,7 @@ cmd_arbol() {
 			fi
 			if [ "$plain" = 0 ] && [ -n "$pref" ] && [ -n "$ref" ]; then
 				ahead="$(git rev-list --count "$pref..$ref")"
-				behind="$(git rev-list --count "$ref..$pref")"
+				behind="$(behind_count "$ref" "$p" "$pref")"
 				if [ "$ahead" = 0 ]; then st=" (nothing pending for $p)"; else
 					st=" (+$ahead pending"
 					[ "$behind" = 0 ] && st="$st)" || st="$st, $behind behind $p)"
@@ -312,7 +312,7 @@ behind_note() { # ' (N behind <parent>: git subir)' when the branch lacks commit
 	pr="$(best_ref "$p" || true)"
 	br="$(best_ref "$b" || true)"
 	[ -n "$pr" ] && [ -n "$br" ] || return 0
-	n="$(git rev-list --count "$br..$pr")"
+	n="$(behind_count "$br" "$p" "$pr")"
 	[ "$n" = 0 ] || printf ' (%s behind %s: git subir)' "$n" "$p"
 }
 

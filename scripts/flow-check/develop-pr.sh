@@ -26,6 +26,7 @@ fc_develop_pr() {
 	forge_load "$remote" || return 0
 	while IFS= read -r c; do
 		[ -n "$c" ] || continue
+		! fc_is_link "$c" || continue # why: git publicar pushes it after the pull request landed
 		short="${c:0:10}"
 		rc=0
 		forge_commit_has_pr "$c" || rc=$?

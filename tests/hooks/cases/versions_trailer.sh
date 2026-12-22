@@ -18,7 +18,7 @@ s1="$(git rev-parse "1.0.0/RELEASE")" s2="$(git rev-parse "1.1.0/RELEASE")"
 git checkout -q develop
 out="$(git combinar --incluir 1.0.0,1.1.0 --version 2.0.0 --yes 2>&1)" || fail "combinar: $out"
 out="$(git publicar --version 2.0.0 --yes 2>&1)" || fail "publicar: $out"
-msg="$(git log -1 --format=%B develop)"
+msg="$(git log -1 --format=%B develop^1)" # the release, under the link of both tags
 grep -qx "Versions: $t1 $s1" <<<"$msg" && grep -qx "Versions: $t2 $s2" <<<"$msg" &&
 	[ "$(grep -c '^Versions: ' <<<"$msg")" = 2 ] &&
 	ok "the develop commit lists both absorbed versions with their RELEASE tips" || fail "trailer: $msg"

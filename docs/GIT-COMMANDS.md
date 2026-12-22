@@ -513,7 +513,9 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
 - **Qué hace:** `<version>/RELEASE` se rebasa sobre `develop` (si `develop` avanzó) y aterriza en
   ella como **un solo commit** `chore(release): <tag>`, con `Commits:`, `Files:`, `Refs:` y
   `Squashed:` (y `Squashes:` para una versión combinada). El tag se anota con su entrada de
-  `CHANGELOG.md` y se mueve al commit nuevo cuando hace falta. Un push atómico de `develop` y el
+  `CHANGELOG.md` y se mueve al commit nuevo cuando hace falta. Las etiquetas de release que
+  `develop` no alcanza (versiones combinadas) se enlazan con un commit más, sin cambios de ficheros,
+  encima del de release; el plan las lista. Un push atómico de `develop` y el
   tag; RELEASE se borra. Con dos o más ramas `RELEASE` es obligatorio `--version`: una release cada
   vez. Los conflictos en líneas propias de la release (versión, insignia del README, entradas del
   CHANGELOG) se resuelven solos; cualquier otro conflicto detiene el proceso con los pasos, y
@@ -541,8 +543,8 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
   versión: (a) un push fast-forward de la punta de la release y del tag a `develop`; (b) cuando el
   proveedor hizo squash del pull request, verifica que el commit de merge tiene el árbol de
   `<v>/RELEASE` y mueve el tag a ese commit de merge; (c) cuando el pull request ya está fusionado,
-  solo limpia. Cualquier fallo conserva `<v>/RELEASE`, el tag y el estado `qs.publish.<v>.*` e
-  indica qué volver a ejecutar. Necesita `origin`.
+  solo limpia. Al final enlaza las etiquetas sueltas. Cualquier fallo conserva `<v>/RELEASE`, el
+  tag y el estado `qs.publish.<v>.*` e indica qué volver a ejecutar. Necesita `origin`.
 - **Úsalo cuando:** el pull request de `git publicar --version <v>` se ha fusionado en el proveedor
   (con squash está bien), o sus checks están en verde y está a punto de fusionarse.
 - **Who:** human only (solo una persona).
@@ -551,12 +553,12 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
 
 - **Syntax:** `git publicar --main [<tag>] [--completar]`
 - **Qué hace:** mueve `main` (`branches.main`, por defecto `main`) a un commit de `develop` con tag
-  de release. Sin `<tag>` toma el tag de versión más reciente alcanzable desde `develop`. El tag
+  de release. Sin `<tag>` toma el tag de versión más reciente de la línea de `develop`. El tag
   debe estar en el historial de primer padre de `develop`; si no, no cambia nada. Con `push` hace
   fast-forward de `main` a ese commit con lease. Con `pr` abre el pull request `develop` -> `main`,
-  y solo cuando la punta de `develop` es ese commit etiquetado. `--completar` solo aterriza el
-  fast-forward y rechaza cualquier otra cosa; úsalo después de que el pull request esté fusionado o
-  en verde.
+  y solo cuando la punta de `develop` es ese commit etiquetado (o un enlace encima). `--completar`
+  solo aterriza el fast-forward y rechaza cualquier otra cosa; úsalo después de que el pull request
+  esté fusionado o en verde.
 - **Úsalo cuando:** una versión está publicada en `develop` y `main` debe seguirla.
 - **Who:** human only (solo una persona).
 

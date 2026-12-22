@@ -59,7 +59,7 @@ publish_pr_push() {
 # Arguments: none; reads the REL_* variables of release_args. Returns: 0; exits through die on a
 # refusal, a stop or a failure.
 qs_publish_pr_open() {
-	local start base tip entry rc=0 out num url body
+	local start base tip entry rc=0 out num url body loose
 	cd "$(git rev-parse --show-toplevel)" || die "cannot enter the top of the work tree"
 	has_origin || die "branches.delivery is pr but there is no origin remote; nothing was changed"
 	[ "$REL_PUSH" = 1 ] || die "--no-push cannot open a pull request; nothing was changed"
@@ -80,7 +80,8 @@ qs_publish_pr_open() {
 	echo "Release $REL_TAG ($REL_VERSION)"
 	echo
 	[ -z "$entry" ] || printf '%s\n\n' "$entry"
-	echo "Plan: $(git merge-base --is-ancestor "$base" "$tip" || echo "rebase $REL_RELEASE onto $QS_BR_MAINLINE, ")ONE release commit on $REL_RELEASE (\"$(release_subject "$REL_TAG")\"), tag $REL_TAG local (not pushed), push $REL_RELEASE, open the pull request into $QS_BR_MAINLINE; $QS_BR_MAINLINE does not move"
+	loose="$(publish_link_tags "$base")"
+	echo "Plan: $(git merge-base --is-ancestor "$base" "$tip" || echo "rebase $REL_RELEASE onto $QS_BR_MAINLINE, ")ONE release commit on $REL_RELEASE (\"$(release_subject "$REL_TAG")\"), tag $REL_TAG local (not pushed), push $REL_RELEASE, open the pull request into $QS_BR_MAINLINE; $QS_BR_MAINLINE does not move${loose:+ (--completar then links $(publish_link_names "$loose") into it)}"
 	confirm "Open the pull request for $REL_VERSION as $REL_TAG?" || die "cancelled; nothing was changed"
 	if ! publish_pr_built "$base"; then
 		publish_rebase_release "$base" "$tip"

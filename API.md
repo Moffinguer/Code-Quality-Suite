@@ -213,7 +213,7 @@ bash scripts/ci-flow-check.sh <check> --ref <ref> [--before <sha>] [--after <sha
 | `messages` | mensajes de commit: asunto Conventional, bloque `Files:`, coautor de IA prohibido (G4), `fixup!`/`squash!`/`amend!` en ramas compartidas (G5); en PR de forks o bots es un aviso, salvo G4 |
 | `history` | merges que meten un hijo en un ORIGINAL, squashes que nombran un tipo de rama prohibido, reescrituras de referencias compartidas (HC1, HC2, HC6) |
 | `tags` | etiquetas de release (anotadas, bien formadas, coherentes con VERSION, CHANGELOG y la insignia), etiquetas inmutables, ninguna `refs/tags/ot/*`, `refs/ot/*` nunca movidas ni borradas, `main` solo avanza a un commit de `develop` con etiqueta de release (G2) |
-| `develop` | cada commit nuevo de `develop` es un commit de release de un solo padre con `Refs: <v>/RELEASE -> develop`, o una fila de errores conocidos (G1); con entrega `pr`, un commit que no pertenece a ninguna PR fusionada |
+| `develop` | cada commit nuevo de `develop` es un commit de release de un solo padre con `Refs: <v>/RELEASE -> develop`, o una fila de errores conocidos, o el commit que une etiquetas de versión sueltas sin cambiar ficheros (G1); con entrega `pr`, un commit que no pertenece a ninguna PR fusionada |
 | `specials` | rutas de los tipos especiales de rama (HC5); `CHANGELOG.md` y la insignia solo en `DOCS` |
 
 Las partes de una comprobación (`tags-main`, `messages-coauthor`, `develop-pr`, ...) se ejecutan con

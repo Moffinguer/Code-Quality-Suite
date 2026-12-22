@@ -26,7 +26,53 @@ fc_commits() {
 	local range
 	range="$(fc_range "$@")" || return 1
 	# shellcheck disable=SC2086 # why: the range is one or more words by design
-	git rev-list --reverse $range
+	fc_unlinked $range
+}
+
+# fc_unlinked REVISION...: git rev-list --reverse without the commits that a link commit brings in
+# (the link itself stays): they were judged when their version was pushed.
+# Arguments: the revision arguments. Output: one sha per line. Return value: 0; 1 when git fails.
+fc_unlinked() {
+	local all c skip=""
+	all="$(git rev-list --reverse "$@")" || return 1
+	[ -n "$all" ] || return 0
+	while read -r c; do
+		if [ -n "$c" ] && fc_is_link "$c"; then skip="$skip$(git rev-list "$c" "^$c^1" | grep -vx "$c" || true)"$'\n'; fi
+	done < <(git rev-list --merges "$@")
+	if [ -z "$skip" ]; then printf '%s\n' "$all"; else grep -vxF -f <(grep . <<<"$skip") <<<"$all" || true; fi
+}
+
+# fc_release_regex: the regex of a release tag name (fc_tags_regex of flow-check/tags.sh).
+# Arguments: none. Output: the anchored regex. Return value: 0.
+fc_release_regex() {
+	# shellcheck source=scripts/flow-check/tags.sh
+	declare -F fc_tags_regex >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/flow-check/tags.sh"
+	fc_tags_regex
+}
+
+# fc_is_link COMMIT: tell whether COMMIT only joins tagged versions to a line: several parents, the
+# tree of the first one, and an annotated release tag on every other one.
+# Arguments: $1 the commit. Return value: 0 when it is a link commit, 1 otherwise.
+fc_is_link() {
+	local c="$1" p rx ps=()
+	read -r -a ps < <(git rev-list --no-walk --parents "$c" 2>/dev/null) || return 1
+	[ "${#ps[@]}" -gt 2 ] || return 1
+	[ "$(git rev-parse "$c^{tree}")" = "$(git rev-parse "$c^1^{tree}")" ] || return 1
+	rx="$(fc_release_regex)"
+	for p in "${ps[@]:2}"; do
+		git for-each-ref --points-at "$p" --format='%(objecttype) %(refname:strip=2)' refs/tags |
+			sed -n 's/^tag //p' | grep -E "$rx" >/dev/null || return 1
+	done
+	return 0
+}
+
+# fc_link_base COMMIT: the commit under the link commits on top of a line (COMMIT when it is none).
+# Arguments: $1 the commit. Output: a commit id. Return value: 0.
+fc_link_base() {
+	local c
+	c="$(git rev-parse "$1^{commit}")"
+	while fc_is_link "$c"; do c="$(git rev-parse "$c^1")"; done
+	printf '%s\n' "$c"
 }
 
 # fc_finding CHECK REF MESSAGE [HINT]: report one finding and count it.

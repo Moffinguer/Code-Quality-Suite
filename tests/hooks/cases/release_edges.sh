@@ -112,9 +112,9 @@ out="$(git combinar --incluir 9.3.0,9.3.1 --version 9.3.2 --yes 2>&1)" || fail "
 	ok "E3: combinar keeps the work of the OT squashes of both RELEASEs (and their chore(ot) lines)" ||
 	fail "E3 combinar: $out / $(git log --format=%s "develop..9.3.2/RELEASE")"
 out="$(git publicar --version 9.3.2 --yes 2>&1)" || fail "E3: publicar: $out"
-[ "$(git rev-list --count "$start..develop")" = 1 ] && [ "$(git rev-list --parents -n1 develop | wc -w)" = 2 ] &&
+[ "$(git rev-list --count "$start..develop^1")" = 1 ] && [ "$(git rev-list --parents -n1 develop^1 | wc -w)" = 2 ] &&
 	[ "$(git show develop:p.txt)" = P ] && [ "$(git show develop:q.txt)" = Q ] &&
-	ok "E3: publicar lands the combined release as ONE single-parent commit on develop" || fail "E3 publicar: $out"
+	ok "E3: publicar lands the combined release as ONE single-parent commit on develop, under the link" || fail "E3 publicar: $out"
 # a plain version release with an OT, then publicar: one commit, the chore(ot) in its Commits:
 case_sandbox squash
 released_ot 9.4.0 401 r.txt 'R'

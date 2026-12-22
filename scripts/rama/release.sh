@@ -146,7 +146,7 @@ release_analyse() {
 		if git merge-base --is-ancestor "$REL_TIP" "$REL_BASE"; then
 			REL_ERRORS+=("$REL_TOP is already inside $QS_BR_MAINLINE (integrated with git integra?): nothing to release")
 		elif ! git merge-base --is-ancestor "$REL_BASE" "$REL_TIP"; then
-			REL_ERRORS+=("$QS_BR_MAINLINE has $(git rev-list --count "$REL_TIP..$REL_BASE") commit(s) that $REL_TOP lacks; bring them in first: git checkout $REL_TOP && git subir")
+			REL_ERRORS+=("$QS_BR_MAINLINE has $(behind_count "$REL_TIP" "$QS_BR_MAINLINE" "$REL_BASE") commit(s) that $REL_TOP lacks; bring them in first: git checkout $REL_TOP && git subir")
 		fi
 	fi
 	if exists_branch "$REL_RELEASE" && [ "${#REL_ERRORS[@]}" -eq 0 ]; then

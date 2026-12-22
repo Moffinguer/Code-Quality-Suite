@@ -159,3 +159,13 @@ out="$(complete)" || fail "case c: $out"
 	[ -z "$(git ls-remote origin refs/heads/1.0.0/RELEASE)" ] && ! git rev-parse -q --verify refs/heads/1.0.0/RELEASE >/dev/null &&
 	[ -z "$(git config --get qs.publish.1.0.0.pr || true)" ] && git rev-parse -q --verify refs/tags/1.0.0 >/dev/null &&
 	ok "publish_pr_complete: (c) merged and tagged: only cleanup" || fail "publish_pr_complete: (c): $out"
+
+# --- a loose release tag is linked on top of the landed release, with a push of its own -----------
+setup
+side="$(git commit-tree "$DEV^{tree}" -p "$DEV" -m "chore: side")"
+git tag -a -m "Release 0.9.0" 0.9.0 "$side"
+git -C "$CASE_REPO.git" fetch -q "$CASE_REPO" refs/tags/0.9.0:refs/tags/0.9.0
+out="$(complete)" || fail "case link: $out"
+[ "$(git rev-parse 'origin/develop^@')" = "$TIP"$'\n'"$side" ] && [ "$(git ls-remote origin refs/heads/develop | cut -f1)" = "$(git rev-parse origin/develop)" ] &&
+	[ "$(git rev-parse 'origin/develop^{tree}')" = "$(git rev-parse "$TIP^{tree}")" ] && [ "$(git rev-parse '1.0.0^{commit}')" = "$TIP" ] &&
+	ok "publish_pr_complete: loose tag linked on top of the release" || fail "publish_pr_complete: link: $out"

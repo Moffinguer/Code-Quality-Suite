@@ -5,6 +5,7 @@
 # shellcheck disable=SC2034,SC1091
 . "$DIR/forge/delivery.sh"
 . "$DIR/forge/pr.sh"
+. "$DIR/flow-check-lib.sh"
 
 # _pm_tip: print the commit of a branch, preferring the tip on origin (after a fetch) and
 # falling back to the local branch.
@@ -16,13 +17,15 @@ _pm_tip() {
 
 # _pm_target: resolve the release-tagged develop commit that main must reach. The tag must
 # exist and sit on the first-parent history of develop. Without a tag argument the newest
-# version tag reachable from develop is used.
+# version tag on that line is used (a linked tag is reachable, but main never moves to it).
 # Arguments: $1 tag (may be empty), $2 develop tip. Output: "<tag> <sha>". Returns: 0; exits
 # through die (nothing changed) when there is no such tag or it is not a first-parent commit.
 _pm_target() {
 	local tag="$1" dev="$2" sha
 	if [ -z "$tag" ]; then
-		tag="$(git tag --merged "$dev" --sort=-v:refname | sed -n 1p)"
+		tag="$(awk 'NR == FNR { line[$1]; next } ($2 in line) && !n++ { print $1 }' <(git rev-list --first-parent "$dev") \
+			<(git for-each-ref --merged "$dev" --sort=-v:refname \
+				--format='%(refname:strip=2) %(if)%(*objectname)%(then)%(*objectname)%(else)%(objectname)%(end)' refs/tags))"
 		[ -n "$tag" ] || die "no release tag is reachable from ${QS_BR_MAINLINE:-develop}: pass the tag, git publicar --main <tag>; nothing was changed"
 	fi
 	sha="$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)"
@@ -48,7 +51,7 @@ _pm_forward() {
 
 # qs_publish_pr_main: move main to a tagged develop commit. Push mode: fast-forward push with a
 # lease. Pr mode: open a pull request develop -> main (only when the develop tip is the tagged
-# commit); with --completar only the fast-forward is done and anything else is refused.
+# commit, or a link commit on top of it); with --completar only the fast-forward is done and anything else is refused.
 # Arguments: [--completar] [<tag>] (default tag: the newest one reachable from develop).
 # Returns: 0 done; exits through die, changing nothing, when the tag is missing or not a
 # first-parent develop commit, when main would not move by fast-forward, or when the delivery
@@ -78,7 +81,7 @@ qs_publish_pr_main() {
 		_pm_forward "$sha" "$maintip" "$tag"
 		return 0
 	fi
-	[ "$devtip" = "$sha" ] ||
+	[ "$(fc_link_base "$devtip")" = "$sha" ] ||
 		die "$dev has moved past the tag $tag: a pull request $dev -> $main would carry untagged commits; nothing was changed"
 	if [ "$maintip" = "$sha" ]; then
 		say "$main is already at the tag $tag; nothing to do"

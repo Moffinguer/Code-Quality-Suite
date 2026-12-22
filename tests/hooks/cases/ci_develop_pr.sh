@@ -63,3 +63,13 @@ bug="$(git commit-tree "$(git write-tree)" -p "$c" -m "docs(bugs): x" -m "Known-
 echo '[]' >"$FAKE_GH/resp/GET_repos_o_r_commits_${bug}_pulls"
 out="$(QS_BR_DELIVERY="pr" bash "$CLI" develop --ref refs/heads/develop --before "$c" --after "$bug" 2>&1)" && rc=0 || rc=$?
 [ "$rc" = 1 ] && grep -q "has no merged pull request" <<<"$out" && ok "bug-row commit without merged pull request reported" || fail "bugrow rc=$rc out=$out"
+
+# a link commit (it changes no file and joins only tagged versions) needs no pull request
+echo '[{"number": 7, "merged_at": "2026-01-01T00:00:00Z"}]' >"$resp"
+side="$(git commit-tree "$tree" -p "$base" -m "chore: side")"
+git tag -a 0.9.0 -m x "$side"
+rel="$c"
+c="$(git commit-tree "$(git rev-parse "$rel^{tree}")" -p "$rel" -p "$side" -m "chore(history): link tagged versions into develop")"
+echo '[]' >"$FAKE_GH/resp/GET_repos_o_r_commits_${c}_pulls"
+run pr
+[ "$rc" = 0 ] && ! grep -q "merged pull request" <<<"$out" && ok "link commit needs no pull request" || fail "link rc=$rc out=$out"

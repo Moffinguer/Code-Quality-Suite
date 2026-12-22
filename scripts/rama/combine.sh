@@ -684,7 +684,7 @@ cmd_combinar() {
 		t="${tip[$r]}"
 		orig[$r]="$(combine_originals "$t")"
 		git merge-base --is-ancestor "$CB_BASE" "$t" ||
-			echo "[rama] WARN: $r lacks $(git rev-list --count "$t..$CB_BASE") commit(s) of $QS_BR_MAINLINE: merging $QS_BR_MAINLINE into a temporary commit (no branch moves)" >&2
+			echo "[rama] WARN: $r lacks $(behind_count "$t" "$QS_BR_MAINLINE" "$CB_BASE") commit(s) of $QS_BR_MAINLINE: merging $QS_BR_MAINLINE into a temporary commit (no branch moves)" >&2
 		if combine_up_to_date "$t"; then
 			up[$r]="$CB_OUT"
 		else

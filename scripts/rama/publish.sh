@@ -6,7 +6,7 @@
 # why: delivery (push or pull request) is resolved by the forge layer; the pr routes are modules
 # shellcheck disable=SC1091
 . "$DIR/forge/delivery.sh"
-for _pub_mod in publish-pr publish-complete publish-main; do
+for _pub_mod in publish-link publish-pr publish-complete publish-main; do
 	# shellcheck disable=SC1090
 	. "$DIR/rama/$_pub_mod.sh"
 done
@@ -596,14 +596,15 @@ publish_reset() {
 # publish_squash: git publicar with branches.flow = squash (ACs M1-M3): REL_RELEASE rebased onto
 # develop (release-file conflicts solved, any other conflict stops with the steps), ONE
 # single-parent commit on develop with its tree (publish_message), the tag moved onto that commit,
-# one atomic push of develop + tag + the deletion of REL_RELEASE, then REL_RELEASE deleted locally.
+# a link commit on top when release tags are loose (publish_link_tags), one atomic push of develop +
+# tag + the deletion of REL_RELEASE, then REL_RELEASE deleted locally.
 # Re-running resumes: a stopped rebase of REL_RELEASE, a develop commit already made (its
 # 'Squashed: <v>/RELEASE <tip>' line), a push that failed. A failure before the develop commit
 # puts REL_RELEASE back where it was.
 # Arguments: none; reads the REL_* variables of release_args. Returns: 0; exits through die on a
 # refusal, a stop or a failure.
 publish_squash() {
-	local start base tip remote dev landed=0 entry
+	local start base tip remote dev landed=0 entry loose link=""
 	cd "$(git rev-parse --show-toplevel)"
 	publish_begin
 	for start in "$REL_RELEASE" "$QS_BR_MAINLINE"; do
@@ -613,6 +614,7 @@ publish_squash() {
 	publish_ends
 	tip="$PUB_TIP" base="$PUB_BASE"
 	dev="$(git rev-parse -q --verify "refs/heads/$QS_BR_MAINLINE" || true)"
+	[ -z "$dev" ] || dev="$(fc_link_base "$dev")"
 	if [ -n "$dev" ] && git log -1 --format=%B "$dev" | grep -xF "Squashed: $REL_RELEASE $tip" >/dev/null; then
 		landed=1 # resumed after the develop commit
 	fi
@@ -625,10 +627,12 @@ publish_squash() {
 	echo "Release $REL_TAG ($REL_VERSION)"
 	echo
 	[ -z "$entry" ] || printf '%s\n\n' "$entry"
+	loose="$(publish_link_tags "$base")"
+	[ -z "$loose" ] || link=", link $(publish_link_names "$loose") into $QS_BR_MAINLINE with one more commit (no file changes)"
 	if [ "$landed" = 1 ]; then
-		echo "Plan: $REL_RELEASE is already on $QS_BR_MAINLINE as $(git rev-parse --short "$dev"): tag $REL_TAG there, push, delete $REL_RELEASE"
+		echo "Plan: $REL_RELEASE is already on $QS_BR_MAINLINE as $(git rev-parse --short "$dev"): tag $REL_TAG there$link, push, delete $REL_RELEASE"
 	else
-		echo "Plan: $(git merge-base --is-ancestor "$base" "$tip" || echo "rebase $REL_RELEASE onto $QS_BR_MAINLINE, ")ONE commit on $QS_BR_MAINLINE (\"$(release_subject "$REL_TAG")\"), tag $REL_TAG on it$([ "$REL_PUSH" = 1 ] && has_origin && echo ", push $QS_BR_MAINLINE and $REL_TAG"), delete $REL_RELEASE"
+		echo "Plan: $(git merge-base --is-ancestor "$base" "$tip" || echo "rebase $REL_RELEASE onto $QS_BR_MAINLINE, ")ONE commit on $QS_BR_MAINLINE (\"$(release_subject "$REL_TAG")\"), tag $REL_TAG on it$link$([ "$REL_PUSH" = 1 ] && has_origin && echo ", push $QS_BR_MAINLINE and $REL_TAG"), delete $REL_RELEASE"
 	fi
 	confirm "Publish $REL_VERSION as $REL_TAG?" || die "cancelled; nothing was changed"
 	if [ "$landed" = 0 ]; then
@@ -645,6 +649,13 @@ publish_squash() {
 		git checkout -q "$QS_BR_MAINLINE"
 	fi
 	publish_tag "$dev"
+	if [ -n "$loose" ]; then
+		base="$(git rev-parse HEAD)"
+		if ! link="$(publish_link_commit "$base" "$loose")" || ! git update-ref "refs/heads/$QS_BR_MAINLINE" "$link" "$base"; then
+			die "the link commit failed; run git publicar --version $REL_VERSION again (it resumes)"
+		fi
+		say "linked $(publish_link_names "$loose") into $QS_BR_MAINLINE: $(git rev-parse --short "$link") (no file changes)"
+	fi
 	# why: a tag already on origin (resume after a partial run) must not skip the push of develop
 	if ! publish_push; then
 		die "push failed: $QS_BR_MAINLINE and $REL_TAG are ready locally and $REL_RELEASE is kept. Fix the push and run git publicar --version $REL_VERSION again (it resumes)"

@@ -256,7 +256,7 @@ version_release_analyse() {
 	if [ "${#REL_ERRORS[@]}" -eq 0 ]; then
 		REL_CL_BASE="$REL_BASE"
 		git merge-base --is-ancestor "$REL_BASE" "$REL_TIP" ||
-			REL_ERRORS+=("$QS_BR_MAINLINE has $(git rev-list --count "$REL_TIP..$REL_BASE") commit(s) that $REL_TOP lacks; bring them in first: git checkout $REL_TOP && git subir")
+			REL_ERRORS+=("$QS_BR_MAINLINE has $(behind_count "$REL_TIP" "$QS_BR_MAINLINE" "$REL_BASE") commit(s) that $REL_TOP lacks; bring them in first: git checkout $REL_TOP && git subir")
 	fi
 	# why: the plan is the state of a release in progress; without '<v>/RELEASE' it is stale
 	plan=""

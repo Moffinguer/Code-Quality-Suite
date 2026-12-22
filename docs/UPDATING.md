@@ -14,7 +14,7 @@ mismas en cada push, en su job `flow`, pero no puede rechazarlo: deja la ejecuci
 
 | Código | Se rechaza |
 | --- | --- |
-| G1 | un commit de `develop` que no es ni un commit de release de un solo padre (`chore(release): <tag>` con `Refs: <v>/RELEASE -> develop`) ni una fila de errores conocidos (solo `KNOWN_BUGS.md`, trailer `Known-bug:`) |
+| G1 | un commit de `develop` que no es ni un commit de release de un solo padre (`chore(release): <tag>` con `Refs: <v>/RELEASE -> develop`) ni una fila de errores conocidos (solo `KNOWN_BUGS.md`, trailer `Known-bug:`) ni un enlace de etiquetas (varios padres, árbol del primero, y los demás con etiqueta de release) |
 | G2 | mover `main` a algo que no sea un avance hasta un commit con etiqueta de release de la línea del primer padre de `develop` |
 | G3 | una etiqueta no anotada o mal formada, una etiqueta que se mueve o se borra, una etiqueta `refs/tags/ot/*`; una `refs/ot/*` existente que se mueve o se borra |
 | G4 | un mensaje de commit con un coautor de IA prohibido (`commit.forbidden_coauthors`) o una línea `Generated with` |

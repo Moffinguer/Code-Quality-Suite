@@ -483,7 +483,9 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
 - **Does:** `<version>/RELEASE` is rebased onto `develop` (if `develop` moved) and lands on it as
   **one commit** `chore(release): <tag>`, with `Commits:`, `Files:`, `Refs:` and `Squashed:` (and
   `Squashes:` for a combined version). The tag is annotated with its `CHANGELOG.md` entry and moved
-  onto the new commit when needed. One atomic push of `develop` and the tag; RELEASE is deleted.
+  onto the new commit when needed. Release tags that `develop` does not reach (combined versions)
+  are linked by one more commit, without file changes, on top of the release one; the plan lists
+  them. One atomic push of `develop` and the tag; RELEASE is deleted.
   With two or more `RELEASE` branches `--version` is required: one release at a time. Conflicts on
   release-owned lines (version, README badge, CHANGELOG entries) are solved; any other conflict
   stops with the steps, and running it again after `git rebase --continue` resumes.
@@ -509,9 +511,9 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
   not the release tip, or its checks are pending or red. Then it lands the version: (a) a
   fast-forward push of the release tip and the tag to `develop`; (b) when the provider squashed the
   pull request, it verifies that the merge commit has the tree of `<v>/RELEASE`, then moves the tag
-  onto that merge commit; (c) when the pull request is already merged, it only cleans up. Any
-  failure keeps `<v>/RELEASE`, the tag and the `qs.publish.<v>.*` state and names what to run
-  again. It needs `origin`.
+  onto that merge commit; (c) when the pull request is already merged, it only cleans up. Last, it
+  links the loose tags. Any failure keeps `<v>/RELEASE`, the tag and the `qs.publish.<v>.*` state
+  and names what to run again. It needs `origin`.
 - **Use it when:** the pull request of `git publicar --version <v>` is merged in the provider
   (squash is fine), or its checks are green and it is about to be merged.
 - **Who:** human only.
@@ -520,11 +522,11 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
 
 - **Syntax:** `git publicar --main [<tag>] [--completar]`
 - **Does:** moves `main` (`branches.main`, default `main`) to a release-tagged commit of `develop`.
-  Without `<tag>` it takes the newest version tag reachable from `develop`. The tag must sit on the
+  Without `<tag>` it takes the newest version tag on the line of `develop`. The tag must sit on the
   first-parent history of `develop`; otherwise nothing changes. With `push` it fast-forwards `main`
   to that commit with a lease. With `pr` it opens the pull request `develop` -> `main`, and only when
-  the tip of `develop` is that tagged commit. `--completar` lands the fast-forward only and refuses
-  anything else; use it after the pull request is merged or green.
+  the tip of `develop` is that tagged commit (or a link on top of it). `--completar` lands the
+  fast-forward only and refuses anything else; use it after the pull request is merged or green.
 - **Use it when:** a version is released in `develop` and `main` must follow it.
 - **Who:** human only.
 

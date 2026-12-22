@@ -34,6 +34,7 @@
 # platform_installers: not verified on Windows yet
 # precommit_unstaged: not verified on Windows yet
 # prepush_sha_src: not verified on Windows yet
+# publish_link: not verified on Windows yet
 # publish_mainline: not verified on Windows yet
 # publish_ot: not verified on Windows yet
 # publish_pr: not verified on Windows yet

@@ -84,3 +84,30 @@ run "$ft" "$c"
 export QS_BR_FLOW=squash
 run "$ft" "$Z"
 [ "$rc" = 0 ] && [ "$(grep -c "develop created" <<<"$out")" = 1 ] && ok "new develop: one notice, not judged" || fail "new develop rc=$rc out=$out"
+
+# --- link commits: tree of the first parent, a release tag on every other parent ---------------
+git read-tree "$c"
+git tag -a 0.9.0 -m x "$other"
+lk="$(mk "chore(history): link tagged versions into develop" "x" "$c" "$other")"
+run "$lk" "$c"
+[ "$rc" = 0 ] && [ -z "$out" ] && ok "link commit passes, the commits it brings are not judged" || fail "link rc=$rc out=$out"
+
+untagged="$(mk "feat: untagged side" "x" "$base")"
+git tag light "$untagged"
+git tag 0.8.0 "$untagged"
+bad="$(mk "chore(history): link tagged versions into develop" "x" "$c" "$other" "$untagged")"
+run "$bad" "$c"
+[ "$rc" = 1 ] && grep -q "merge commit" <<<"$out" && ok "link with a parent without an annotated release tag refused" || fail "untagged rc=$rc out=$out"
+
+echo changed >f
+git add f
+bad="$(mk "chore(history): link tagged versions into develop" "x" "$c" "$other")"
+git read-tree "$c"
+run "$bad" "$c"
+[ "$rc" = 1 ] && grep -q "merge commit" <<<"$out" && ok "link that changes the tree refused" || fail "tree rc=$rc out=$out"
+
+git tag -a 0.7.0 -m x "$base"
+stale="$(mk "chore(release): 0.9.0" "Refs: 0.9.0/RELEASE -> develop" "$base")"
+bad="$(mk "chore(history): link tagged versions into develop" "x" "$stale" "$c")"
+run "$bad" "$c"
+[ "$rc" = 1 ] && grep -q "first-parent line" <<<"$out" && ok "link with the old develop as second parent refused" || fail "foxtrot rc=$rc out=$out"

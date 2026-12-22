@@ -32,7 +32,7 @@ publish_complete_cleanup() {
 # RELEASE tip to develop plus the tag. (b) PR merged by the provider (squash or merge commit): the
 # merge commit tree must equal the RELEASE tree; the tag moves to the merge commit and is pushed.
 # (c) merged and tagged on origin: clean up only. Then RELEASE (local and origin) and the state
-# are deleted. Any failure keeps RELEASE, the tag and the state and prints the recovery.
+# are deleted and the loose release tags are linked (publish_link_origin). Any failure keeps RELEASE, the tag and the state and prints the recovery.
 # Arguments: none; reads REL_VERSION REL_RELEASE (REL_TAG is derived when empty).
 # Returns: 0 when done; exits through die otherwise.
 qs_publish_pr_complete() {
@@ -90,6 +90,7 @@ qs_publish_pr_complete() {
 		say "pushed $QS_BR_MAINLINE and $REL_TAG in one atomic push"
 	fi
 	publish_complete_cleanup
+	publish_link_origin
 	say "published $REL_VERSION as $REL_TAG through #$n; $REL_RELEASE deleted. Update the local $QS_BR_MAINLINE: git checkout $QS_BR_MAINLINE && git pull --ff-only"
 	return 0
 }

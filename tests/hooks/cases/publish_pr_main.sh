@@ -86,6 +86,10 @@ grep -q 'base=main' "$FAKE_GH/calls.log" && grep -q 'head=develop' "$FAKE_GH/cal
 # --- --completar ----------------------------------------------------------------------------
 [ "$(rc --completar v2.0.0)" = 0 ] && [ "$(o_main)" = "$(git rev-parse "v2.0.0^{commit}")" ] &&
 	ok "publish_pr_main: --completar fast-forwards main" || fail "publish_pr_main: completar: $(cat "$T/out")"
+git reset -q --hard "$(git commit-tree "develop^{tree}" -p develop -p side -m link)"
+git push -q origin develop
+[ "$(rc)" = 0 ] && grep -q "already at the tag v2.0.0" "$T/out" &&
+	ok "publish_pr_main: a link commit on top is not work past the tag, a linked tag is not the newest" || fail "publish_pr_main: link: $(cat "$T/out")"
 git push -q -f origin "side:refs/heads/main"
 git fetch -q origin
 before="$(o_main)"

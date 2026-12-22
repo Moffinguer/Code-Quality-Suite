@@ -2,7 +2,8 @@
 # develop.sh - flow check "develop": shape of every new commit on the mainline (HC4).
 # A commit on develop is single-parent and one of: a release commit (subject
 # 'chore(release): <tag>' with an optional ' (#n)', body line 'Refs: <v>/RELEASE -> develop', the
-# tag must exist) or a bug-row commit ('Known-bug:' trailer, touching only KNOWN_BUGS.md).
+# tag must exist) or a bug-row commit ('Known-bug:' trailer, touching only KNOWN_BUGS.md). The only
+# merge allowed is a link commit (fc_is_link): it changes no file and joins only release tags.
 # A missing tag is "pending" on the push event (a notice, no finding) and an error in the weekly
 # run (fc_weekly: the spec does not define another signal yet).
 # Loaded by scripts/ci-flow-check.sh (fc_develop) and the pre-push stage (fc_develop_local).
@@ -25,6 +26,7 @@ fc_develop_commit() {
 	hint="a commit on $main is a git publicar release commit or a git bug row commit"
 	parents="$(git rev-list --parents -n1 "$c" | wc -w)"
 	if [ "$parents" -gt 2 ]; then
+		! fc_is_link "$c" || return 0
 		fc_finding develop "$main" "commit $short is a merge commit (several parents)" "$hint; use a single-parent commit"
 		return 0
 	fi
@@ -69,6 +71,12 @@ fc_develop_run() {
 		{ [ "$where" = ci ] || ! git rev-parse -q --verify "refs/remotes/$remote/$main" >/dev/null 2>&1; }; then
 		fc_notice develop "$main" "$main created: its history is the baseline, not judged"
 		return 0
+	fi
+	# why: a link whose first parent is another line would undo the releases of the old tip
+	if [ "$mode" = push ] && [ -n "${before//0/}" ] && git merge-base --is-ancestor "$before" "$after" 2>/dev/null &&
+		! git rev-list --first-parent "$after" | grep -x "$(git rev-parse "$before")" >/dev/null; then
+		fc_finding develop "$main" "the old tip ${before:0:10} is not on the first-parent line of ${after:0:10}" \
+			"keep $main as the first parent"
 	fi
 	while IFS= read -r c; do
 		[ -n "$c" ] || continue

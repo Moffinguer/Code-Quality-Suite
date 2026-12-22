@@ -93,7 +93,7 @@ fc_tags_trace() {
 	local -a list=(fc_commits "$before" "$after" "$remote")
 	case "$ref" in refs/heads/*) ;; *) return 0 ;; esac
 	[ -n "${after//0/}" ] || return 0
-	! fc_weekly || list=(git rev-list --reverse "$after") # why: weekly scans all history
+	! fc_weekly || list=(fc_unlinked "$after") # why: weekly scans all history
 	tags="$(fc_trace_tags "$remote")"
 	while read -r c; do
 		[ -n "$c" ] || continue

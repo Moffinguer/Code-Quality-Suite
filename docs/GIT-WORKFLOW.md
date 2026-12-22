@@ -258,8 +258,8 @@ copia principal. Nunca hagas force-push de un ORIGINAL.
 
 - **Fichero de reglas generado.** Cuando el motor crea un `.quality-rules.json` por defecto registra el
   sha256 en `<git-dir>/quality-suite/rules.generated` (el directorio git de ese worktree). En un
-  worktree enlazado `git integra` se rechaza si el fichero falta o aún tiene ese hash. La copia principal
-  puede conservar un fichero generado.
+  worktree enlazado `git integra` se rechaza si el fichero falta o aún tiene ese hash. La copia
+  principal puede conservar un fichero generado.
 - **Discrepancia de flujo.** `git integra` compara `branches.flow` con la historia del ORIGINAL de
   destino: el último commit con una línea `Refs: <x> -> <target>` es squash con un padre y
   merge con dos (sin ninguno, decide el ORIGINAL padre; los commits sin `Refs:` no son prueba). Una
@@ -338,7 +338,11 @@ que se abandonó. Se rechaza mientras exista `<v>/RELEASE`.
 3. `develop` recibe **un** commit `chore(release): <tag>`, con el árbol de la punta de RELEASE, y
    el cuerpo: `Commits:` (los commits de RELEASE, anidados), `Files:`, `Refs:`, `Squashed:` y
    `Squashes:` cuando se combinaron varias versiones.
-4. Un push atómico de `develop` y la etiqueta; `<v>/RELEASE` se borra (en local y en origin).
+4. Si alguna etiqueta de release no es alcanzable desde `develop` (versiones combinadas), un commit
+   más, sin cambios de ficheros, la enlaza (`chore(history): link tagged versions into develop`). La
+   etiqueta nueva y `main` se quedan en el commit de release, justo debajo. Se omiten las etiquetas
+   que no están en origin o que retiene una versión aún abierta.
+5. Un push atómico de `develop` y la etiqueta; `<v>/RELEASE` se borra (en local y en origin).
 
 `git publicar --reset --version <v> [--yes]` olvida el estado de publicación guardado mientras RELEASE
 se rebasa. Se rechaza mientras una rebase está detenida; un estado que dejó `git rebase --abort` también lo
@@ -511,7 +515,7 @@ por defecto si su clave no lleva una entrada `why` (o `<clave>_why`).
 | `messages` | reglas del mensaje de commit y bloque `Files:`; coautor de IA o línea "Generated with" (G4); commits `fixup!`, `squash!` o `amend!` en ORIGINAL, develop o main (G5) | commits de PR de forks y bots (salvo G4); commits hechos desde la web de GitHub (G6) |
 | `history` | un merge dentro de un ORIGINAL; reescribir historial compartido; commits de TESTING que llegan a un ORIGINAL o una RELEASE | - |
 | `tags` (partes `immutable`, `trace`, `refs`, `main`) | ver [Etiquetas y referencias ocultas](#etiquetas-y-referencias-ocultas) y [Trazabilidad](#trazabilidad-de-las-versiones-combinadas) | G7: borrar un ORIGINAL que aún tiene hijos |
-| `develop` (parte `pr`) | G1: un commit de develop que no es ni `chore(release)` con `Refs: <v>/RELEASE` ni una fila de errores conocidos; con entrega `pr`, un commit de develop sin PR fusionada (también las filas de errores) | un `chore(release)` cuya etiqueta aún no ha llegado (la ejecución semanal lo da como error) |
+| `develop` (parte `pr`) | G1: un commit de develop que no es ni `chore(release)` con `Refs: <v>/RELEASE` ni una fila de errores conocidos ni un enlace de etiquetas (mismo árbol que su primer padre; los demás padres, con etiqueta de release); con entrega `pr`, un commit de develop sin PR fusionada (también las filas de errores) | un `chore(release)` cuya etiqueta aún no ha llegado (la ejecución semanal lo da como error) |
 | `specials` | HC5: un fichero fuera de las rutas (`paths`) de su tipo especial en `branches.special`; CHANGELOG.md o la insignia del README cambiados fuera de DOCS; una rama FORMAT que no pasa el formateador de la imagen | - |
 
 Los avisos no cuentan como hallazgos. La creación de `develop` es el punto de partida: su historial
@@ -541,10 +545,12 @@ La variable de entorno `QS_BR_DELIVERY` hace lo mismo. Este repositorio usa `pus
   punta y sube la etiqueta; o verifica que el squash del proveedor tiene el mismo árbol y pone la
   etiqueta en el commit de fusión; o, si la pull request ya estaba fusionada, limpia. Un fallo
   conserva `<v>/RELEASE`, la etiqueta y el estado. La etiqueta se sube por primera vez en este paso,
-  así que nunca se mueve una que ya esté en origin (TC4).
+  así que nunca se mueve una que ya esté en origin (TC4). El enlace de etiquetas sueltas va
+  después, en otro push; si el servidor lo rechaza, solo avisa.
 - `git publicar --main [<tag>] [--completar]` (solo el humano) avanza `main` hasta el commit de la
   etiqueta en `develop`, con lease. En modo `pr` abre la pull request `develop` -> `main` solo cuando
-  la punta de `develop` es el commit etiquetado; `--completar` solo avanza.
+  la punta de `develop` es el commit etiquetado (o un enlace encima de él); `--completar` solo
+  avanza.
 - Si el servidor rechaza un push directo (GH013), se sugiere usar la entrega `pr`.
 - Con entrega `pr`, `git bug-conocido` lleva su fila a develop con una rama corta
   `<version>/bug/<slug>-<sha7>` y una pull request.

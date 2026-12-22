@@ -39,24 +39,25 @@ released_version() {
 	git checkout -q develop
 }
 
-# landed_one V OLD: succeed when develop has exactly one commit since OLD, with one parent, the
+# landed_one V OLD [REL]: succeed when REL (default develop; develop^1 under a link commit, which
+# shares its tree) is exactly one commit since OLD, with one parent, the
 # subject chore(release): V, the tree of the RELEASE tip it names ('Squashed:'), a body with
 # the changelog entry, Commits:, Files: and 'Refs: V/RELEASE -> develop'; the tag V on that
 # commit, locally and on origin; origin develop at it; V/RELEASE gone (local and origin).
 landed_one() {
 	local v="$1" old="$2" body sq dev
-	dev="$(git rev-parse develop)"
-	body="$(git log -1 --format=%B develop)"
+	dev="$(git rev-parse "${3:-develop}")"
+	body="$(git log -1 --format=%B "$dev")"
 	sq="$(sed -n "s#^Squashed: $v/RELEASE ##p" <<<"$body")"
-	[ "$(git rev-list --count "$old..develop")" = 1 ] &&
-		[ "$(git rev-list --parents -n1 develop | wc -w)" = 2 ] &&
-		[ "$(git log -1 --format=%s develop)" = "chore(release): $v" ] &&
+	[ "$(git rev-list --count "$old..$dev")" = 1 ] &&
+		[ "$(git rev-list --parents -n1 "$dev" | wc -w)" = 2 ] &&
+		[ "$(git log -1 --format=%s "$dev")" = "chore(release): $v" ] &&
 		[ -n "$sq" ] && [ "$(git rev-parse "$sq^{tree}")" = "$(git rev-parse "develop^{tree}")" ] &&
 		grep -qx 'Commits:' <<<"$body" && grep -qx 'Files:' <<<"$body" &&
 		grep -qxF "Refs: $v/RELEASE -> develop" <<<"$body" && grep -q '^### ' <<<"$body" &&
 		[ "$(git rev-parse "$v^{commit}")" = "$dev" ] && [ "$(git cat-file -t "$v")" = tag ] &&
 		[ "$(git ls-remote --tags origin "refs/tags/$v^{}" | cut -f1)" = "$dev" ] &&
-		[ "$(git ls-remote --heads origin refs/heads/develop | cut -f1)" = "$dev" ] &&
+		[ "$(git ls-remote --heads origin refs/heads/develop | cut -f1)" = "$(git rev-parse develop)" ] &&
 		! git rev-parse -q --verify "refs/heads/$v/RELEASE" >/dev/null &&
 		[ -z "$(git ls-remote --heads origin "refs/heads/$v/RELEASE")" ]
 }
@@ -218,8 +219,8 @@ cl="$(git show 8.3.0/RELEASE:CHANGELOG.md)"
 	ok "M5: combinar unites the 8.1.0 and 8.2.0 sections into 8.3.0 (their own sections stay below), Files: in each squash, source tags kept" ||
 	fail "M5 combinar: $out / $cl"
 out="$(git publicar --version 8.3.0 --yes 2>&1)" || fail "M5: publicar 8.3.0: $out"
-body="$(git log -1 --format=%B develop)"
-landed_one 8.3.0 "$start" && grep -q '^Squashes: 8\.1\.0/RELEASE [0-9a-f]\{40\}$' <<<"$body" &&
+body="$(git log -1 --format=%B develop^1)"
+landed_one 8.3.0 "$start" develop^1 && grep -q '^Squashes: 8\.1\.0/RELEASE [0-9a-f]\{40\}$' <<<"$body" &&
 	grep -q '^Squashes: 8\.2\.0/RELEASE [0-9a-f]\{40\}$' <<<"$body" &&
 	[ "$(git show develop:g.txt)" = 'from g' ] && [ "$(git show develop:h.txt)" = 'from h' ] &&
 	ok "M5: the combined 8.3.0 lands as ONE commit listing Squashes: of both sources" || fail "M5 publicar: $out / $body"
