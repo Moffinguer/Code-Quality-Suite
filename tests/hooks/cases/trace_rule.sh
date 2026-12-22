@@ -9,26 +9,10 @@ set -euo pipefail
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
-# released VERSION OT FILE: a version tree with one OT, both released (as combine_tags.sh does).
-released() {
-	local v="$1" ot="$2" file="$3"
-	git checkout -q develop
-	git np "$v" >/dev/null && git push -q origin "$v/ORIGINAL" 2>/dev/null || fail "tree $v"
-	git np "$ot" >/dev/null && git nr work >/dev/null || fail "OT $v/$ot"
-	printf 'x\n' >"$file"
-	git add "$file"
-	git commit -q -m "feat: add $file" || fail "commit $file"
-	git integra --yes -m "feat($ot): add $file" >/dev/null 2>&1 || fail "integra $v/$ot"
-	git push -q origin "$v/$ot/ORIGINAL" 2>/dev/null || true
-	git release --yes >/dev/null 2>&1 || fail "OT release $v/$ot"
-	git checkout -q develop
-	git release --version "$v" --yes >/dev/null 2>&1 || fail "version release $v"
-}
-
 # --- T1: a missing tag of an absorbed version is recreated on its RELEASE tip and pushed ---------
 case_sandbox squash
-released 9.1.0 901 a.txt
-released 9.2.0 902 b.txt
+case_release_version 9.1.0 901 a.txt
+case_release_version 9.2.0 902 b.txt
 t1="$(git tag --points-at 9.1.0/RELEASE | head -n1)"
 [ -n "$t1" ] || fail "T1 fixture: no release tag"
 tip="$(git rev-parse 9.1.0/RELEASE)"

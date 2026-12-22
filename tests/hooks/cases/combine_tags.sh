@@ -9,46 +9,24 @@ set -euo pipefail
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
-# released VERSION OT FILE TEXT: tree VERSION with one OT adding FILE with TEXT; the OT release and
-# the version release. Fails with the step name.
-released() {
-	local v="$1" ot="$2" file="$3" c
-	git checkout -q develop
-	git np "$v" >/dev/null && git push -q origin "$v/ORIGINAL" 2>/dev/null || fail "tree $v"
-	git np "$ot" >/dev/null && git nr work >/dev/null || fail "OT $v/$ot"
-	printf '%s\n' "$4" >"$file"
-	git add "$file"
-	git commit -q -m "feat: add $file" || fail "commit $file"
-	# REWRITE=1: the OT also rewrites a line of an older changelog section (made with commit-tree:
-	# the branch rules let only the docs branch write the changelog)
-	if [ "${REWRITE:-0}" = 1 ]; then
-		git show HEAD:CHANGELOG.md | sed 's/^- old line$/- old line rewritten/' >"$T/cl.new"
-		GIT_INDEX_FILE="$T/cl.idx" git read-tree HEAD
-		GIT_INDEX_FILE="$T/cl.idx" git update-index --cacheinfo "100644,$(git hash-object -w "$T/cl.new"),CHANGELOG.md"
-		c="$(git commit-tree "$(GIT_INDEX_FILE="$T/cl.idx" git write-tree)" -p HEAD -m "docs: rewrite an older section")"
-		git reset -q --hard "$c"
-	fi
-	git integra --yes -m "feat($ot): add $file" >/dev/null 2>&1 || fail "integra $v/$ot"
-	git push -q origin "$v/$ot/ORIGINAL" 2>/dev/null || true
-	git release --yes >/dev/null 2>&1 || fail "OT release $v/$ot"
-	git checkout -q develop
-	git release --version "$v" --yes >/dev/null 2>&1 || fail "version release $v"
-}
-
-# tag_of VERSION: the annotated tag git release made for VERSION/RELEASE (empty when none).
-tag_of() {
-	local t
-	for t in $(git tag --points-at "$1/RELEASE"); do
-		printf '%s' "$t"
-		return 0
-	done
+# case_release_hook: with REWRITE=1 the OT also rewrites a line of an older changelog section (made
+# with commit-tree: the branch rules let only the docs branch write the changelog).
+# Arguments: none. Returns: 0.
+case_release_hook() {
+	local c
+	[ "${REWRITE:-0}" = 1 ] || return 0
+	git show HEAD:CHANGELOG.md | sed 's/^- old line$/- old line rewritten/' >"$T/cl.new"
+	GIT_INDEX_FILE="$T/cl.idx" git read-tree HEAD
+	GIT_INDEX_FILE="$T/cl.idx" git update-index --cacheinfo "100644,$(git hash-object -w "$T/cl.new"),CHANGELOG.md"
+	c="$(git commit-tree "$(GIT_INDEX_FILE="$T/cl.idx" git write-tree)" -p HEAD -m "docs: rewrite an older section")"
+	git reset -q --hard "$c"
 }
 
 # --- T1: the tags of the absorbed versions stay and reach origin with the combined result -------
 case_sandbox squash
-released 9.1.0 901 a.txt A
-released 9.2.0 902 b.txt B
-t1="$(tag_of 9.1.0)" t2="$(tag_of 9.2.0)"
+case_release_version 9.1.0 901 a.txt A
+case_release_version 9.2.0 902 b.txt B
+t1="$(case_tag_of 9.1.0)" t2="$(case_tag_of 9.2.0)"
 [ -n "$t1" ] && [ -n "$t2" ] || fail "T1 fixture: no release tag (t1='$t1' t2='$t2')"
 o1="$(git rev-parse "refs/tags/$t1")" o2="$(git rev-parse "refs/tags/$t2")"
 c1="$(git rev-parse "refs/tags/$t1^{commit}")"
@@ -65,9 +43,9 @@ grep -qx "refs/tags/$t1" <<<"$remote" && grep -qx "refs/tags/$t2" <<<"$remote" &
 
 # --- T2: a tag on another commit on origin stops the run, nothing changes ------------------------
 case_sandbox squash
-released 9.4.0 904 a.txt A
-released 9.5.0 905 b.txt B
-t1="$(tag_of 9.4.0)"
+case_release_version 9.4.0 904 a.txt A
+case_release_version 9.5.0 905 b.txt B
+t1="$(case_tag_of 9.4.0)"
 [ -n "$t1" ] || fail "T2 fixture: no release tag"
 git checkout -q develop
 git push -q origin "develop:refs/tags/$t1" 2>/dev/null || fail "T2 fixture: tag on origin"
@@ -83,8 +61,8 @@ printf '# Changelog\n\n## [8.0.0] - 2026-01-01\n\n- old line\n\n[8.0.0]: https:/
 git add CHANGELOG.md
 git commit -q -m "docs: add changelog" || fail "T3 fixture: changelog"
 git push -q origin develop 2>/dev/null || true
-REWRITE=1 released 9.7.0 907 a.txt A
-released 9.8.0 908 b.txt B
+REWRITE=1 case_release_version 9.7.0 907 a.txt A
+case_release_version 9.8.0 908 b.txt B
 git checkout -q develop
 out="$(git combinar --incluir 9.7.0,9.8.0 --version 9.9.0 --yes 2>&1)" || fail "T3: combinar: $out"
 cl="$(git show 9.9.0/RELEASE:CHANGELOG.md)"

@@ -367,6 +367,20 @@ publish_message() {
 	echo "Refs: $REL_RELEASE -> $QS_BR_MAINLINE"
 	echo "Squashed: $REL_RELEASE $(git rev-parse "$tip^{commit}")"
 	git log --reverse --format=%B "$tip" "^$base" -- | grep '^Squashes: ' | awk '!seen[$0]++' || true
+	publish_versions_trailer "$base" "$tip"
+}
+
+# publish_versions_trailer <base> <tip>: one 'Versions: <tag> <RELEASE tip sha>' line per version
+# a combined RELEASE absorbed, read from the Squashes: lines git combinar wrote (never recomputed);
+# nothing for a release that combined no version. The tag is the one git release put on that tip.
+# Arguments: $1 the develop commit; $2 the RELEASE tip. Output: the lines. Returns: 0.
+publish_versions_trailer() {
+	local base="$1" tip="$2" b sha
+	while read -r b sha; do
+		case "$b" in */"$QS_BR_RELEASE_LEAF") ;; *) continue ;; esac
+		[ "${b%/"$QS_BR_RELEASE_LEAF"}" != "$REL_VERSION" ] || continue
+		echo "Versions: $(combine_absorbed_tag "${b%/"$QS_BR_RELEASE_LEAF"}") $sha"
+	done < <(git log --reverse --format=%B "$tip" "^$base" -- | sed -n 's/^Squashes: \([^ ]*\) \([0-9a-f]\{40\}\)[[:space:]]*$/\1 \2/p' | awk '!seen[$0]++')
 }
 
 # publish_commit <base> <tip>: ONE single-parent commit on develop with the tree of <tip> (the

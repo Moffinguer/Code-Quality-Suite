@@ -229,6 +229,38 @@ case_testing_tree() {
 	case_commit t1.txt t1 "feat: t1"
 }
 
+# case_release_version VERSION OT FILE [TEXT]: a version tree with one OT that adds FILE (content
+# TEXT, default x), integrated and released, then the version released. When the function
+# case_release_hook is defined it runs after the OT commit, before the integration.
+# Arguments: version, OT, file name, optional text. Returns: 0; fails the case with the step name.
+case_release_version() {
+	local v="$1" ot="$2" file="$3"
+	git checkout -q develop
+	git np "$v" >/dev/null || fail "tree $v"
+	git push -q origin "$v/ORIGINAL" 2>/dev/null || fail "tree $v"
+	git np "$ot" >/dev/null || fail "OT $v/$ot"
+	git nr work >/dev/null || fail "OT $v/$ot"
+	printf '%s\n' "${4:-x}" >"$file"
+	git add "$file"
+	git commit -q -m "feat: add $file" || fail "commit $file"
+	if declare -F case_release_hook >/dev/null; then case_release_hook; fi
+	git integra --yes -m "feat($ot): add $file" >/dev/null 2>&1 || fail "integra $v/$ot"
+	git push -q origin "$v/$ot/ORIGINAL" 2>/dev/null || true
+	git release --yes >/dev/null 2>&1 || fail "OT release $v/$ot"
+	git checkout -q develop
+	git release --version "$v" --yes >/dev/null 2>&1 || fail "version release $v"
+}
+
+# case_tag_of VERSION: the release tag git release put on VERSION/RELEASE.
+# Arguments: the version. Output: the tag, no newline (nothing when none). Returns: 0.
+case_tag_of() {
+	local t
+	for t in $(git tag --points-at "$1/RELEASE"); do
+		printf '%s' "$t"
+		return 0
+	done
+}
+
 # run_cases DIR: run every DIR/*.sh in name order, each as its own bash process. Stops at the
 # first failing case, printing "FAIL: case <name>" and exiting 1. An empty or missing DIR is
 # fine. Returns 0 when every case passed.

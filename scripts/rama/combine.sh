@@ -25,7 +25,19 @@ CB_UNION=() CB_TAGS=() CB_MKTAG=()
 # Arguments: extra options of release-notes (--write merges the entry into CHANGELOG.md); reads
 # REL_VERSION (the combined version) and REL_TAG. Returns: the exit status of the engine.
 combine_union_notes() {
-	rel_union_notes combine_union_inputs "$@"
+	local entry v tags=()
+	for entry in ${CB_UNION[@]+"${CB_UNION[@]}"}; do
+		v="${entry%%$'\t'*}"
+		[ "$v" = "$REL_VERSION" ] || tags+=("$(combine_absorbed_tag "$v")")
+	done
+	rel_union_notes combine_union_inputs ${tags[@]+--absorbed "${tags[@]}"} "$@"
+}
+
+# combine_absorbed_tag <version>: the release tag of an absorbed version (qs.release.<v>.tag, else the
+# tag template), the one git release put on its RELEASE tip.
+# Arguments: $1 the version. Output: the tag, no newline. Returns: 0.
+combine_absorbed_tag() {
+	git config "qs.release.$1.tag" 2>/dev/null || render_tag "$1/$QS_BR_LEAF"
 }
 
 # combine_union_inputs <root> <dir>: write the inputs of combine_union_notes into <dir>: the '## <v>'
