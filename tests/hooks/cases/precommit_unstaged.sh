@@ -87,3 +87,14 @@ for where in far near; do
 		git checkout -q -- fmt.txt
 	fi
 done
+
+# shebang marking: a big staged blob must not break a pipe; only a "#!" on line 1 counts
+git reset -q --hard HEAD
+seq 1 50000 >big.txt
+printf '#!/usr/bin/env bash\necho hi\n' >"tool name.sh"
+printf 'text\n#!/not/a/shebang\n' >late.txt
+git add big.txt "tool name.sh" late.txt
+out="$(git commit -m "feat: shebang marks" 2>&1)" || fail "shebang commit refused: $out"
+grep -q 'unable to stream' <<<"$out" && fail "broken pipe on a big blob: $out" || ok "big blob: no broken pipe"
+git ls-files -s -- "tool name.sh" | grep '^100755 ' >/dev/null && ok "shebang script marked 100755" || fail "not marked: $out"
+git ls-files -s -- late.txt big.txt | grep '^100755 ' >/dev/null && fail "file without a shebang marked" || ok "no shebang: not marked"

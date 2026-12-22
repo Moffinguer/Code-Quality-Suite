@@ -167,15 +167,17 @@ restore_unstaged || rc=1
 # with "#!" and are recorded as 100644. Arguments: none (reads LIST). Return value: 0; a file
 # that cannot be marked is left as it is.
 mark_executable() {
-	local f meta
-	while IFS= read -r -d '' f; do
+	local f line meta
+	# why: git grep reads the index itself (no pipe to close early on a big blob) and takes the
+	# files in batches, so only files with a shebang cost further git processes
+	while IFS= read -r -d '' f && IFS= read -r -d '' line && IFS= read -r _; do
+		[ "$line" = 1 ] || continue
 		meta="$(git --literal-pathspecs ls-files -s -- "$f")"
 		case "$meta" in "100644 "*) ;; *) continue ;; esac
-		[ "$(git cat-file blob ":$f" | head -c 2)" = "#!" ] || continue
 		git --literal-pathspecs update-index --chmod=+x -- "$f" || continue
 		chmod +x "$f" 2>/dev/null || true
 		echo "[quality-suite] $f: has a shebang, marked executable (100755)."
-	done <"$LIST"
+	done < <(xargs -0 git --literal-pathspecs grep --cached --text -z -n --no-column --no-color '^#!' -- <"$LIST")
 }
 if [ "$rc" -eq 0 ] && [ "${QS_EXEC_BITS:-1}" != 0 ]; then mark_executable; fi
 
