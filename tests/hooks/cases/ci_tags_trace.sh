@@ -68,6 +68,13 @@ run "$R" "$c2" "$k"
 odel refs/tags/1.0.0
 run "$R" "$c2" "$k"
 [ "$rc" = 1 ] && grep -q "1.0.0: version 1.0.0 was combined.*no tag" <<<"$out" && ok "a missing tag is reported" || fail "no tag rc=$rc out=$out"
+cmd="git tag -a -m 'Release 1.0.0' 1.0.0 $c1 && git push origin refs/tags/1.0.0"
+grep -qF "recreate it: $cmd" <<<"$out" && [ -z "$(git ls-remote --tags origin refs/tags/1.0.0)" ] &&
+	ok "it prints the command that recreates the tag on its RELEASE tip, and writes none" || fail "recreate command: $out"
+git tag -d 1.0.0 >/dev/null
+eval "${cmd%% && *}"
+[ "$(git cat-file -t refs/tags/1.0.0)" = tag ] && [ "$(git rev-parse '1.0.0^{commit}')" = "$c1" ] &&
+	ok "the printed command makes the annotated tag" || fail "recreated tag"
 oset refs/tags/1.0.0 "$(git rev-parse refs/tags/1.0.0)"
 
 oset refs/tags/1.1.0 "$c2" # why: a ref straight to the commit is a lightweight tag

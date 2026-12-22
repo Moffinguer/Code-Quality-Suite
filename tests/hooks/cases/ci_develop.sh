@@ -65,6 +65,8 @@ run "$np" "$c"
 [ "$rc" = 0 ] && grep -q "pending" <<<"$out" && ok "missing tag is pending on the push event" || fail "pending rc=$rc out=$out"
 QS_FC_WEEKLY=1 run "$np" "$c"
 [ "$rc" = 1 ] && grep -q "has no tag '2.0.0'" <<<"$out" && ok "missing tag is an error in the weekly run" || fail "weekly rc=$rc out=$out"
+grep -Eq "recreate it: git tag -a -m 'Release 2\.0\.0' 2\.0\.0 [0-9a-f]{40} && git push origin refs/tags/2\.0\.0" <<<"$out" &&
+	[ -z "$(git tag -l 2.0.0)" ] && ok "the weekly error prints the recreate command and writes no tag" || fail "recreate command: $out"
 
 nr="$(mk "chore(release): 1.0.0" "no refs" "$c")"
 run "$nr" "$c"

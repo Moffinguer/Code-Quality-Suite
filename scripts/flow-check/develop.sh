@@ -44,7 +44,8 @@ fc_develop_commit() {
 			fc_finding develop "$main" "release commit $short lacks 'Refs: ${tag#v}/RELEASE -> $main'" "$hint"
 		if ! fc_develop_tag_exists "$tag"; then
 			if [ "$mode" = weekly ]; then
-				fc_finding develop "$main" "release commit $short has no tag '$tag'" "create it: git publicar tags the release"
+				fc_finding develop "$main" "release commit $short has no tag '$tag'" \
+					"recreate it: git tag -a -m 'Release ${tag#v}' $tag $c && git push origin refs/tags/$tag"
 			else
 				fc_notice develop "$main" "tag $tag of release commit $short is pending"
 			fi
