@@ -20,7 +20,8 @@ import policy  # noqa: E402
 TOOL = os.path.join(ROOT, "tools", "ci-rules-drift.py")
 RULES = os.path.join(ROOT, ".github", "quality-rules.json")
 spec = importlib.util.spec_from_file_location("ci_rules_drift", TOOL)
-assert spec is not None and spec.loader is not None
+assert spec is not None
+assert spec.loader is not None
 drift = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(drift)
 
