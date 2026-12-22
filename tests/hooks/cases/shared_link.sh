@@ -84,3 +84,8 @@ QS_SHARED=0 bash "$SUITE/scripts/ai-init.sh" "$R2" >/dev/null 2>&1 || fail "git 
 out="$(QS_SHARED=0 bash "$SUITE/scripts/ai-init.sh" --estado "$R2" 2>&1)"
 echo "$out" | grep -q 'plain copy' &&
 	ok "QS_SHARED=0: --estado says copies" || fail "estado with QS_SHARED=0"
+echo "oc mine" >"$R2/.opencode/agents/developer.md"
+rm -f "$R2/.opencode/agents/qa.md"
+QS_SHARED=0 bash "$SUITE/scripts/ai-sync.sh" "$R2" >/dev/null 2>&1
+[ "$(cat "$R2/.opencode/agents/developer.md")" = "oc mine" ] && [ -s "$R2/.opencode/agents/qa.md" ] &&
+	ok "ai-sync with copies: OpenCode override kept, missing agent generated" || fail "ai-sync with copies"
