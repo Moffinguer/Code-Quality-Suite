@@ -95,8 +95,8 @@ cl_section() {
 		[ -n "$H" ] || continue
 		read -r p1 p2 _ <<<"$P"
 		if [ -n "${p2:-}" ]; then
-			src="$(sed -n 's/^Refs: \([^ ]*\) -> .*/\1/p' <<<"$body" | head -n1)"
-			[ -n "$src" ] || src="$(sed -n "s/^Merge \(remote-tracking \)\{0,1\}branch '\(origin\/\)\{0,1\}\([^']*\)'.*/\3/p" <<<"$body" | head -n1)"
+			src="$(sed -n 's/^Refs: \([^ ]*\) -> .*/\1/p' <<<"$body" | sed -n 1p)"
+			[ -n "$src" ] || src="$(sed -n "s/^Merge \(remote-tracking \)\{0,1\}branch '\(origin\/\)\{0,1\}\([^']*\)'.*/\3/p" <<<"$body" | sed -n 1p)"
 			[ -n "$src" ] || src="merge $h"
 			sub="$(cl_section $((depth + 1)) "$p2" "$@" "$p1")"
 			[ -n "$sub" ] || continue # a sync merge (parent into child): nothing new
@@ -104,7 +104,7 @@ cl_section() {
 			[ "$depth" -ge 5 ] && hd="######"
 			subs="$subs"$'\n'"$hd $src"$'\n'"Integrated $ad by $an ($h): $s"$'\n'"$sub"$'\n'
 		else
-			src="$(sed -n 's/^Refs: \([^ ]*\) -> .*/\1/p' <<<"$body" | head -n1)"
+			src="$(sed -n 's/^Refs: \([^ ]*\) -> .*/\1/p' <<<"$body" | sed -n 1p)"
 			line="- $h $s ($an, $ad)${nm:+ [Norms: $nm]}"
 			if [ -n "$src" ] && grep -q '^Commits:' <<<"$body"; then # squash integration
 				hd="$(printf '%*s' $((depth + 1)) '' | tr ' ' '#')"

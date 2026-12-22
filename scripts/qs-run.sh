@@ -37,7 +37,7 @@ if [ "$HOOK" = 1 ]; then
 	# shellcheck source=scripts/qs-common.sh
 	. "$(dirname "${BASH_SOURCE[0]}")/qs-common.sh"
 	f="$(printf '%s' "$json" | "$(qs_python || echo python3)" -c 'import json,sys; d=json.load(sys.stdin); print((d.get("tool_input") or {}).get("file_path",""))' 2>/dev/null ||
-		printf '%s' "$json" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 | sed 's/\\\\/\\/g')"
+		printf '%s' "$json" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sed -n 1p | sed 's/\\\\/\\/g')"
 	[ -n "$f" ] || exit 0
 	# why: on Windows the agent passes C:\dir\file; Git Bash tools need /c/dir/file
 	case "$f" in [A-Za-z]:\\* | [A-Za-z]:/*) command -v cygpath >/dev/null 2>&1 && f="$(cygpath -u "$f")" ;; esac

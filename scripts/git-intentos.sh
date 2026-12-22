@@ -87,7 +87,7 @@ att_worktree_of() {
 	local p
 	p="$(git worktree list --porcelain | awk -v b="branch refs/heads/$1" '
 		$1 == "worktree" { sub(/^worktree /, ""); w = $0 }
-		$0 == b { print w; exit }')"
+		$0 == b { print w }')"
 	[ -n "$p" ] || return 1
 	printf '%s' "$p"
 }
@@ -224,7 +224,7 @@ att_propose() {
 		fail = ($3 == "FAIL") ? 1 : 0
 		f = ($2 == "?") ? 999999 : $2
 		printf "%d %d %d %d %d\n", fail, f, $4 + $5, $1, $1
-	}' | sort -n -k1,1 -k2,2 -k3,3 -k4,4 | head -n1 | awk '{ print $4 }'
+	}' | sort -n -k1,1 -k2,2 -k3,3 -k4,4 | sed -n 1p | awk '{ print $4 }'
 }
 
 # The union of the 'Norms:' ids of the commits base..rev, comma separated ('none' when none).
@@ -354,7 +354,7 @@ cmd_elegir() {
 	printf 'Choose the attempt number, y = the proposal, anything else = change nothing: '
 	read -r ans || ans=""
 	case "$ans" in y | Y | s | S | yes | si) chosen="$proposal" ;; *) chosen="$ans" ;; esac
-	if ! printf '%s' "$chosen" | grep -qE '^[0-9]+$' || ! printf '%s' "$rows" | grep -q "^$chosen|"; then
+	if ! printf '%s' "$chosen" | grep -qE '^[0-9]+$' || ! printf '%s' "$rows" | grep "^$chosen|" >/dev/null; then
 		att_say "nothing chosen; nothing was changed"
 		exit 1
 	fi

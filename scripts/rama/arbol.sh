@@ -14,13 +14,13 @@ arbol_testing_sources() {
 	m="$(git log --first-parent -n1 --format=%H --grep='^Testing-Create: ' "$ref" 2>/dev/null || true)"
 	[ -n "$m" ] || return 0
 	git log -n1 --format=%B "$m" |
-		awk '/^Sources:$/ { on = 1; next } on && NF == 0 { exit } on { printf "%s%s", sep, $1; sep = ", " }'
+		awk '/^Sources:$/ { on = 1; next } on && NF == 0 { on = 0 } on { printf "%s%s", sep, $1; sep = ", " }'
 }
 
 # checked_out_anywhere <branch>: succeed when <branch> is checked out in any worktree, this one
 # included. Arguments: $1 branch. Returns: 0 checked out, 1 otherwise.
 checked_out_anywhere() {
-	git worktree list --porcelain | grep -qxF "branch refs/heads/$1"
+	git worktree list --porcelain | grep -xF "branch refs/heads/$1" >/dev/null
 }
 
 # limpiar_verdict <branch> <original>: decide whether git arbol --limpiar may delete a branch.

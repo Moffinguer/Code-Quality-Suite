@@ -135,7 +135,7 @@ ok "O2: the hashes are the OT ORIGINAL first-parent commits"
 [ "$(git for-each-ref --format='%(refname:short)' "refs/heads/$OT/")" = "$OT/RELEASE" ] &&
 	[ "$(git ls-remote --heads origin | awk '{print $2}' | grep "^refs/heads/$OT/")" = "refs/heads/$OT/RELEASE" ] &&
 	git rev-parse -q --verify "refs/heads/unmerged/$OT/c" >/dev/null &&
-	git ls-remote --heads origin | grep -q "refs/heads/unmerged/$OT/c$" &&
+	git ls-remote --heads origin | grep "refs/heads/unmerged/$OT/c$" >/dev/null &&
 	! git rev-parse -q --verify "refs/heads/unmerged/$OT/b" >/dev/null &&
 	! git rev-parse -q --verify "refs/heads/unmerged/$OT/RF1/a" >/dev/null &&
 	ok "O3: OT subtree deleted; c set aside; squash-integrated a (nested) and b deleted" || fail "O3 tree: $(git branch -a)"
@@ -144,7 +144,7 @@ ok "O2: the hashes are the OT ORIGINAL first-parent commits"
 ! git rev-parse -q --verify "refs/heads/unmerged/$OT/TESTING" >/dev/null &&
 	git rev-parse -q --verify "refs/heads/unmerged/$OT/RF2/TESTING" >/dev/null &&
 	grep -q "$OT/RF2/TESTING has undistributed commits" <<<"$out" && grep -q 'feat: tried on testing' <<<"$out" &&
-	! git ls-tree -r --name-only "$OT/RELEASE" | grep -qx t.py &&
+	! git ls-tree -r --name-only "$OT/RELEASE" | grep -x t.py >/dev/null &&
 	ok "O7: a clean TESTING is deleted; one with undistributed commits is set aside; neither enters RELEASE" ||
 	fail "O7: $out"
 

@@ -187,7 +187,7 @@ main() {
 	git rev-parse --git-dir >/dev/null 2>&1 || die "not a git repository"
 	qs_policy_load
 	qs_ref_exists "refs/heads/$QS_BR_MAINLINE" || die "no local branch $QS_BR_MAINLINE"
-	git remote | grep -qx origin && has_origin=1
+	git remote | grep -x origin >/dev/null && has_origin=1
 	if [ "$has_origin" = 1 ] && [ "$DRY" = 0 ]; then
 		git fetch -q --prune origin || die "fetch from origin failed"
 		# why: test-only hook (see the header) so a test can move origin between fetch and push;

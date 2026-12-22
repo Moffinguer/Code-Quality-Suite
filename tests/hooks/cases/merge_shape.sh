@@ -36,7 +36,7 @@ lib() {
 xfail_row() {
 	local log="$SUITE/dev_documents/KNOWN-BUGS.md"
 	[ -f "$log" ] || return 0
-	grep -F "| $1 |" "$log" | grep -qF -- "$2" || echo "WARN: no KNOWN-BUGS.md row '$1 | $2'" >&2
+	grep -F "| $1 |" "$log" | grep -F -- "$2" >/dev/null || echo "WARN: no KNOWN-BUGS.md row '$1 | $2'" >&2
 }
 
 # xfail DATE WHERE TEXT CMD...: TEXT describes a check that fails today because of a known bug

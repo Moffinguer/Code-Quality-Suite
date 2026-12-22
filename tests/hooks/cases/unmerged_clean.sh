@@ -34,7 +34,7 @@ mkforeign() {
 squash_local() {
 	local tree commit
 	# why: plumbing; the sandbox pins merge.ff=false, which 'git merge --squash' rejects
-	tree="$(git merge-tree --write-tree develop "$1" | head -1)" || fail "squash $1"
+	tree="$(git merge-tree --write-tree develop "$1" | sed -n 1p)" || fail "squash $1"
 	commit="$(git commit-tree "$tree" -p develop -m "feat: squash $1")" || fail "commit squash of $1"
 	git reset -q --hard "$commit" || fail "move develop to the squash of $1"
 }
@@ -57,7 +57,7 @@ refs() { git for-each-ref --format='%(refname) %(objectname)'; }
 # --- U1 alias and manual
 case_sandbox ""
 git config alias.limpiar-unmerged >/dev/null && ok "U1 alias exists" || fail "U1 alias"
-bash "$SUITE/scripts/qs-help.sh" limpiar-unmerged | grep -q 'git limpiar-unmerged \[-n\]' &&
+bash "$SUITE/scripts/qs-help.sh" limpiar-unmerged | grep 'git limpiar-unmerged \[-n\]' >/dev/null &&
 	ok "U1 manual entry" || fail "U1 manual entry"
 
 # --- U12 nothing archived
@@ -95,7 +95,7 @@ run_unmerged -n
 after="$(refs)"
 [ "$RC" = 0 ] || fail "U7 exit $RC: $OUT"
 [ "$before" = "$after" ] && ok "U7 -n leaves refs untouched" || fail "U7 refs changed"
-git ls-remote origin | grep -q 'refs/heads/unmerged/a' && ok "U7 origin untouched" || fail "U7 origin"
+git ls-remote origin | grep 'refs/heads/unmerged/a' >/dev/null && ok "U7 origin untouched" || fail "U7 origin"
 for b in unmerged/a unmerged-20261102/b unmerged/c; do
 	grep -q "^integrated: $b\$" <<<"$OUT" && ok "U2/U3 $b integrated" || fail "U2/U3 $b: $OUT"
 done
@@ -103,9 +103,9 @@ grep -q 'feature/x\|5.0.0-RC1' <<<"$OUT" && fail "U2 out-of-scope branch listed:
 ok "U2 only archived branches listed"
 grep -q '^integrated: unmerged/rel$' <<<"$OUT" && grep -q '^integrated: unmerged/readme$' <<<"$OUT" &&
 	ok "U4 release files ignored" || fail "U4 ignored: $OUT"
-grep -q '^pending: unmerged/readme2$' <<<"$OUT" && grep -A1 '^pending: unmerged/readme2$' <<<"$OUT" | grep -q 'M README.md' &&
+grep -q '^pending: unmerged/readme2$' <<<"$OUT" && grep -A1 '^pending: unmerged/readme2$' <<<"$OUT" | grep 'M README.md' >/dev/null &&
 	ok "U4 extra README line is pending" || fail "U4 pending: $OUT"
-grep -A1 '^pending: unmerged/p$' <<<"$OUT" | grep -q 'p.txt' && ok "U6 pending lists its file" || fail "U6 pending: $OUT"
+grep -A1 '^pending: unmerged/p$' <<<"$OUT" | grep 'p.txt' >/dev/null && ok "U6 pending lists its file" || fail "U6 pending: $OUT"
 
 # --- U6 conflict and no merge base
 case_sandbox ""
@@ -165,8 +165,8 @@ run_unmerged --yes
 [ "$RC" = 0 ] || fail "U8 exit $RC: $OUT"
 grep -q "deleted unmerged/a (was $sha_a)" <<<"$OUT" && ok "U8 prints the deleted hash" || fail "U8 line: $OUT"
 git rev-parse -q --verify refs/heads/unmerged/a >/dev/null && fail "U8 local a kept"
-git ls-remote origin refs/heads/unmerged/a | grep -q . && fail "U8 origin a kept"
-git rev-parse -q --verify refs/heads/unmerged/p >/dev/null && git ls-remote origin refs/heads/unmerged/p | grep -q "$sha_p" &&
+git ls-remote origin refs/heads/unmerged/a | grep . >/dev/null && fail "U8 origin a kept"
+git rev-parse -q --verify refs/heads/unmerged/p >/dev/null && git ls-remote origin refs/heads/unmerged/p | grep "$sha_p" >/dev/null &&
 	ok "U8 pending kept" || fail "U8 pending lost"
 git branch unmerged/a "$sha_a" && ok "U8 restore with git branch" || fail "U8 restore"
 
@@ -180,7 +180,7 @@ git add README.md && git commit -q -m "chore: local only"
 git checkout -q develop
 run_unmerged --yes
 grep -q '^pending: unmerged/d$' <<<"$OUT" && git rev-parse -q --verify refs/heads/unmerged/d >/dev/null &&
-	git ls-remote origin refs/heads/unmerged/d | grep -q . && ok "U10 divergent tips stay pending" || fail "U10: $OUT"
+	git ls-remote origin refs/heads/unmerged/d | grep . >/dev/null && ok "U10 divergent tips stay pending" || fail "U10: $OUT"
 
 # --- U11 checked out in a worktree
 case_sandbox ""
@@ -188,7 +188,7 @@ mkbranch unmerged/w w.txt W
 squash unmerged/w
 git worktree add -q "$T/wt-u11" unmerged/w
 run_unmerged --yes
-[ "$RC" = 0 ] && git rev-parse -q --verify refs/heads/unmerged/w >/dev/null && ! git ls-remote origin refs/heads/unmerged/w | grep -q . &&
+[ "$RC" = 0 ] && git rev-parse -q --verify refs/heads/unmerged/w >/dev/null && ! git ls-remote origin refs/heads/unmerged/w | grep . >/dev/null &&
 	grep -q 'kept local unmerged/w' <<<"$OUT" && ok "U11 worktree branch kept locally, gone on origin" || fail "U11: $RC $OUT"
 git worktree remove --force "$T/wt-u11"
 
@@ -207,7 +207,7 @@ export QS_TEST=1 QS_UNMERGED_PAUSE_CMD="cd '$other' && git checkout -q unmerged/
 RC=0
 OUT="$(echo y | git limpiar-unmerged 2>&1)" || RC=$?
 unset QS_UNMERGED_PAUSE_CMD QS_TEST
-[ "$RC" = 1 ] && git ls-remote origin refs/heads/unmerged/m1 | grep -q . && git ls-remote origin refs/heads/unmerged/m2 | grep -q . &&
+[ "$RC" = 1 ] && git ls-remote origin refs/heads/unmerged/m1 | grep . >/dev/null && git ls-remote origin refs/heads/unmerged/m2 | grep . >/dev/null &&
 	git rev-parse -q --verify refs/heads/unmerged/m1 >/dev/null && grep -q 'rejected' <<<"$OUT" &&
 	ok "U9 lease failure deletes nothing, exit 1" || fail "U9: $RC $OUT"
 
@@ -227,7 +227,7 @@ echo n | env QS_TEST=1 QS_UNMERGED_PAUSE_CMD="touch '$marker'" git limpiar-unmer
 # --- hook: a stamped archive branch (prefix taken) passes pre-push
 case_sandbox ""
 mkbranch unmerged-20261102101500/s s.txt S
-git ls-remote origin refs/heads/unmerged-20261102101500/s | grep -q . &&
+git ls-remote origin refs/heads/unmerged-20261102101500/s | grep . >/dev/null &&
 	ok "stamped archive branch pushes through the hooks" || fail "stamped archive push"
 
 # --- dependency bumps are real changes, not release lines
@@ -279,7 +279,7 @@ mkbranch unmerged/loc l.txt L
 squash_local unmerged/loc
 run_unmerged --yes
 [ "$RC" != 0 ] && git rev-parse -q --verify refs/heads/unmerged/loc >/dev/null &&
-	git ls-remote origin refs/heads/unmerged/loc | grep -q . && grep -q 'not contained in origin/develop' <<<"$OUT" &&
+	git ls-remote origin refs/heads/unmerged/loc | grep . >/dev/null && grep -q 'not contained in origin/develop' <<<"$OUT" &&
 	ok "local-only squash deletes nothing" || fail "local-only squash: $RC $OUT"
 
 # --- without origin the local develop is used, and the output says so

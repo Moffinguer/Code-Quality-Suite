@@ -470,7 +470,7 @@ publish_squash() {
 	[ -n "$base" ] || die "'$QS_BR_MAINLINE' does not exist"
 	base="$(git rev-parse "$base^{commit}")"
 	dev="$(git rev-parse -q --verify "refs/heads/$QS_BR_MAINLINE" || true)"
-	if [ -n "$dev" ] && git log -1 --format=%B "$dev" | grep -qxF "Squashed: $REL_RELEASE $tip"; then
+	if [ -n "$dev" ] && git log -1 --format=%B "$dev" | grep -xF "Squashed: $REL_RELEASE $tip" >/dev/null; then
 		landed=1 # resumed after the develop commit
 	fi
 	remote="$(publish_remote_tag)"

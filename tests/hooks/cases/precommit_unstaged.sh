@@ -39,7 +39,7 @@ git add good.py
 printf 'one\nUNSTAGED_OK\n' >notes.txt
 git commit -q -m "feat: good" || fail "good commit refused"
 grep -q UNSTAGED_OK notes.txt && ok "success: unstaged edit kept" || fail "unstaged edit lost on success"
-git show HEAD:notes.txt | grep -q UNSTAGED_OK && fail "unstaged edit committed" || ok "success: unstaged edit not committed"
+git show HEAD:notes.txt | grep UNSTAGED_OK >/dev/null && fail "unstaged edit committed" || ok "success: unstaged edit not committed"
 
 # formatter rewrites the staged file that ALSO has an unstaged hunk (fake docker edits it like a formatter)
 REAL_DOCKER="$(command -v docker)"
@@ -83,7 +83,7 @@ for where in far near; do
 		}
 		git reset -q --hard HEAD
 	else
-		git show HEAD:fmt.txt | grep -q "UNSTAGED_$where" && fail "unstaged edit committed ($where)" || ok "committed ($where): unstaged edit not committed"
+		git show HEAD:fmt.txt | grep "UNSTAGED_$where" >/dev/null && fail "unstaged edit committed ($where)" || ok "committed ($where): unstaged edit not committed"
 		git checkout -q -- fmt.txt
 	fi
 done

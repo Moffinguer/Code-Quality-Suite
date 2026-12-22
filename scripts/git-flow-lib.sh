@@ -658,7 +658,7 @@ squash_commit() {
 	local sha
 	while IFS= read -r sha; do
 		[ -n "$sha" ] || continue
-		if git log -n1 --format=%B "$sha" | grep -qxF "Refs: $1 -> $2"; then
+		if git log -n1 --format=%B "$sha" | grep -xF "Refs: $1 -> $2" >/dev/null; then
 			git rev-parse --short "$sha"
 			return 0
 		fi
@@ -879,7 +879,7 @@ testing_leak_in_range() {
 	while IFS= read -r t; do
 		m="$(testing_marker_of "$t")" || continue
 		hit="$(comm -12 <(git rev-list -n 2000 "${TST_RANGE[@]}" 2>/dev/null | sort) \
-			<(git rev-list --first-parent --no-merges -n 2000 "$m..$t" 2>/dev/null | sort) | head -n1)"
+			<(git rev-list --first-parent --no-merges -n 2000 "$m..$t" 2>/dev/null | sort) | sed -n 1p)"
 		if [ -n "$hit" ]; then
 			printf '%s' "$hit"
 			return 0
@@ -970,7 +970,7 @@ testing_copy_in_range() {
 			body="$(git log -n1 --format=%B "$c")"
 			for t in $cand; do
 				grep -qF "(cherry picked from commit $t)" <<<"$body" && continue
-				git config --get-regexp '^qs\.testing\..*\.distributed$' 2>/dev/null | grep -q " $t " && continue
+				git config --get-regexp '^qs\.testing\..*\.distributed$' 2>/dev/null | grep " $t " >/dev/null && continue
 				printf '%s %s' "$c" "$t"
 				rc=0
 				break 2
@@ -1011,7 +1011,7 @@ testing_squash_hit() {
 		own="$own $(git rev-list --first-parent --no-merges "$m..$t" 2>/dev/null | tr '\n' ' ')"
 	done < <(testing_local_refs)
 	while IFS= read -r sha; do
-		if git log -n1 --format=%B "$sha" 2>/dev/null | grep -q '^Testing-Create: ' ||
+		if git log -n1 --format=%B "$sha" 2>/dev/null | grep '^Testing-Create: ' >/dev/null ||
 			grep -qw "$sha" <<<"$own"; then
 			hit="$sha"
 			break
@@ -1109,7 +1109,7 @@ JSON_AWK='
 pom_artifacts() {
 	local f out="|"
 	while IFS= read -r f; do
-		out+="$(git show "$1:$f" 2>/dev/null | awk -v mode=art "$POM_AWK" | head -1)|"
+		out+="$(git show "$1:$f" 2>/dev/null | awk -v mode=art "$POM_AWK" | sed -n 1p)|"
 	done < <(git ls-tree -r --name-only "$1" 2>/dev/null | grep -E '(^|/)pom\.xml$' || true)
 	printf '%s' "$out"
 }
@@ -1128,7 +1128,7 @@ flow_history() {
 	[ -n "$ref" ] || return 0
 	while read -r h parents; do
 		[ -n "$h" ] || continue
-		git log -n1 --format=%B "$h" | grep -qE -- "^Refs: .* -> $b\$" || continue
+		git log -n1 --format=%B "$h" | grep -E -- "^Refs: .* -> $b\$" >/dev/null || continue
 		# shellcheck disable=SC2086 # why: parents is a list of object ids
 		set -- $parents
 		if [ "$#" -ge 2 ]; then echo merge; else echo squash; fi

@@ -32,13 +32,13 @@ out="$(git bug-conocido "git x" "it breaks | badly" 2>&1)" || fail "bug-conocido
 c="$(git rev-parse HEAD)"
 [ "$(git log -1 --format=%s)" = "docs(bugs): git x" ] &&
 	[ "$(git diff --name-only HEAD~1 HEAD)" = KNOWN_BUGS.md ] &&
-	git log -1 --format=%B | grep -q "^Known-bug: $(date +%Y-%m-%d) git x$" &&
+	git log -1 --format=%B | grep "^Known-bug: $(date +%Y-%m-%d) git x$" >/dev/null &&
 	ok "first commit: one file, subject and Known-bug trailer" || fail "commit shape"
 for b in develop "$V/ORIGINAL" "$OT/ORIGINAL" "$OT/b"; do
 	git fetch -q origin
 	row="$(git show "origin/$b:KNOWN_BUGS.md" | grep -c 'it breaks \| badly')"
 	[ "$row" = 1 ] && [ "$(git rev-list --parents -n1 "origin/$b" | wc -w)" = 2 ] &&
-		git log -1 --format=%B "origin/$b" | grep -q "^(cherry picked from commit $c)$" ||
+		git log -1 --format=%B "origin/$b" | grep "^(cherry picked from commit $c)$" >/dev/null ||
 		fail "$b did not get the row: $out"
 done
 ok "develop, ORIGINALs and the other final got one single-parent copy on origin"

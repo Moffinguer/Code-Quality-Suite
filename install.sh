@@ -145,7 +145,7 @@ for h in pre-commit pre-push prepare-commit-msg commit-msg pre-rebase pre-merge-
 	case "$h" in prepare-commit-msg | post-checkout | post-commit | reference-transaction) write_common "$h" 0 ;; *) write_common "$h" 1 ;; esac
 	# why: keep a hook that is not ours (e.g. Gerrit's Change-Id commit-msg) instead of overwriting it
 	if [ -e "${HOOK_DIR}/$h" ] || [ -L "${HOOK_DIR}/$h" ]; then
-		if ! { readlink "${HOOK_DIR}/$h" 2>/dev/null | grep -q 'code-quality-suite'; } &&
+		if ! { readlink "${HOOK_DIR}/$h" 2>/dev/null | grep 'code-quality-suite' >/dev/null; } &&
 			! grep -q 'code-quality-suite' "${HOOK_DIR}/$h" 2>/dev/null; then
 			mv "${HOOK_DIR}/$h" "${HOOK_DIR}/$h.pre-cqs"
 			echo "[install] existing $h hook kept as $h.pre-cqs (not chained)" >&2

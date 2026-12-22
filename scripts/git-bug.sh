@@ -76,7 +76,7 @@ kb_checked_out_elsewhere() {
 # Arguments: $1 commit, $2 base commit. Returns: 0 and prints the new commit; 1 on a conflict.
 kb_pick() {
 	local c="$1" base="$2" tree msg
-	tree="$(git merge-tree --write-tree --merge-base="$c^" "$base" "$c" 2>/dev/null | head -n1)" || return 1
+	tree="$(git merge-tree --write-tree --merge-base="$c^" "$base" "$c" 2>/dev/null | sed -n 1p)" || return 1
 	msg="$(git log -n1 --format=%B "$c")
 (cherry picked from commit $c)"
 	GIT_AUTHOR_NAME="$(git log -n1 --format=%an "$c")" GIT_AUTHOR_EMAIL="$(git log -n1 --format=%ae "$c")" \

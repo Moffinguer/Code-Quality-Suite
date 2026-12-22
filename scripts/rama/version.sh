@@ -224,7 +224,7 @@ version_ot_order() {
 	for o in "$@"; do
 		tip="$(best_ref "$REL_VERSION/$o/$QS_BR_RELEASE_LEAF" || true)"
 		key=""
-		[ -z "$tip" ] || key="$(git log --no-merges --format=%at "$tip" "^$REL_TIP" -- | LC_ALL=C sort -n | head -n1)"
+		[ -z "$tip" ] || key="$(git log --no-merges --format=%at "$tip" "^$REL_TIP" -- | LC_ALL=C sort -n | sed -n 1p)"
 		printf '%s\t%s\n' "${key:-9999999999}" "$o"
 	done | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2 | cut -f2
 }

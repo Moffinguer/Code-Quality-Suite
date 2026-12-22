@@ -81,11 +81,11 @@ git update-ref "refs/heads/$OT/pub/ORIGINAL" "$mc" "$pubtip"
 git checkout -q "$OT/pub/ORIGINAL" && git reset -q --hard HEAD
 git integra --yes -m "feat(pub): publish s" >/dev/null 2>&1 || fail "integra pub into the OT"
 git checkout -q "$OT/ORIGINAL"
-git log -n1 --format=%B | grep -q "^Squashed: $OT/pub/ORIGINAL " || fail "R2 fixture: pub was not squashed"
+git log -n1 --format=%B | grep "^Squashed: $OT/pub/ORIGINAL " >/dev/null || fail "R2 fixture: pub was not squashed"
 git rev-parse -q --verify "refs/heads/$OT/pub/sub/ORIGINAL" >/dev/null || fail "R2 fixture: sub is gone"
 git checkout -q "$OT/ORIGINAL"
 out="$(git arbol --limpiar </dev/null 2>&1 || true)"
-grep -q "pub/sub/ORIGINAL" <<<"$out" && ! git branch --list "unmerged/*" | grep -q . &&
+grep -q "pub/sub/ORIGINAL" <<<"$out" && ! git branch --list "unmerged/*" | grep . >/dev/null &&
 	ok "R2: arbol --limpiar sees the grandchild as integrated (in a branch squashed into the ORIGINAL)" || fail "R2 limpiar: $out / $(git arbol 2>&1) / $(git branch -a)"
 git push -q origin "$OT/ORIGINAL" 2>/dev/null || true
 out="$(git release --yes 2>&1)" || fail "R2: OT release failed: $out"

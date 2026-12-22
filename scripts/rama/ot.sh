@@ -196,7 +196,7 @@ ot_change_in() {
 	pid="$(git diff "$c^" "$c" | git patch-id --stable | cut -d' ' -f1)"
 	[ -n "$pid" ] || return 0
 	if git log -p --no-merges --format='commit %H' "$rev" ${REL_CL_BASE:+"^$REL_CL_BASE"} -- |
-		git patch-id --stable | cut -d' ' -f1 | grep -qxF "$pid"; then
+		git patch-id --stable | cut -d' ' -f1 | grep -xF "$pid" >/dev/null; then
 		return 0
 	fi
 	idx="$(mktemp)"
