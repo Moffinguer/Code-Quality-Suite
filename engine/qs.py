@@ -612,7 +612,7 @@ class App:
                 continue
             new, notes, left = policy.repair(raw, olds.get(c.path))
             if bom == "forbid" and new.startswith(policy.BOM_UTF8):
-                new, notes = new[3:], notes + ["BOM removed"]
+                new, notes = new[3:], [*notes, "BOM removed"]
             if new != raw:
                 with open(ap, "wb") as fh:
                     fh.write(new)
@@ -946,7 +946,7 @@ class App:
         )
         qslog.log("DEBUG", lid, traceback.format_exc(), action="run", status="ERROR")
         err = runner.StepResult("engine", "syntax")
-        err.status = {f: "ERROR" for f in (by_lang.get(lid) or [])}
+        err.status = dict.fromkeys(by_lang.get(lid) or [], "ERROR")
         err.output = [f"internal error in the {lid} pipeline: {e!r}"]
         return err
 
