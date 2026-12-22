@@ -171,13 +171,13 @@ def tool(  # noqa: PLR0913
     name,
     cmd,
     *,
-    bin=None,
+    bin=None,  # noqa: A002
     install=(),
     needs=(),
     config=None,
     defaults=None,
     homepage="",
-    license="",
+    license="",  # noqa: A002
     **kw,
 ):
     """Register a tool in TOOLS.
