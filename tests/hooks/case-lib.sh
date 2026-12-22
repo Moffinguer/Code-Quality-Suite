@@ -431,17 +431,52 @@ case_pr_release_fixture() {
 	export FORGE_URL=git@github.com:o/r.git
 }
 
-# run_cases DIR: run every DIR/*.sh in name order, each as its own bash process. Stops at the
-# first failing case, printing "FAIL: case <name>" and exiting 1. An empty or missing DIR is
-# fine. Returns 0 when every case passed.
+# case_isolated FILE: run one case file with a temp folder, a home, a git config and a fake docker
+# state of its own under $T, so that several cases can run at once. Prints one line with the time
+# and, when the case fails, its log. Returns the status of the case.
+case_isolated() {
+	local name start=$SECONDS rc=0 own
+	name="$(basename "$1")"
+	own="$T/cases/$name"
+	mkdir -p "$own/home" "$own/bin"
+	ln -s "$SUITE/tests/hooks/fake-docker" "$own/bin/docker"
+	: >"$own/gitconfig"
+	T="$own" HOME="$own/home" QS_HOME="$own/qs-home" GIT_CONFIG_GLOBAL="$own/gitconfig" \
+		FAKE_DOCKER_DIR="$own/docker" PATH="$own/bin:$PATH" \
+		bash "$1" </dev/null >"$own.log" 2>&1 || rc=$?
+	if [ "$rc" = 0 ]; then
+		echo "ok   case $name ($((SECONDS - start)) s)"
+	else
+		cat "$own.log"
+		echo "FAIL: case $name ($((SECONDS - start)) s)"
+	fi
+	return "$rc"
+}
+
+# run_cases DIR: run the DIR/*.sh of this part (HOOK_PART=N/TOTAL, default 1/1) in name order, each
+# as its own bash process. With HOOK_JOBS=1 (default) it stops at the first failing case; with more
+# jobs the cases run at once, isolated, and every failing one is reported. Prints "FAIL: case
+# <name>" and exits 1 on a failure. An empty or missing DIR is fine. Returns 0 when every case passed.
 run_cases() {
-	local dir="$1" f name
+	local dir="$1" f i=0 part="${HOOK_PART:-1/1}" files=()
 	[ -d "$dir" ] || return 0
 	for f in "$dir"/*.sh; do
 		[ -e "$f" ] || continue
-		name="$(basename "$f")"
-		echo "case $name"
-		bash "$f" || fail "case $name"
+		i=$((i + 1))
+		[ $((i % ${part#*/})) = $((${part%/*} % ${part#*/})) ] || continue
+		files+=("$f")
+	done
+	[ "${#files[@]}" -gt 0 ] || return 0
+	if [ "${HOOK_JOBS:-1}" -gt 1 ]; then
+		export -f case_isolated
+		# shellcheck disable=SC2016 # why: $1 belongs to the child shell
+		printf '%s\0' "${files[@]}" | xargs -0 -P "$HOOK_JOBS" -I {} bash -c 'case_isolated "$1"' _ {} ||
+			fail "at least one case failed"
+		return 0
+	fi
+	for f in "${files[@]}"; do
+		echo "case $(basename "$f")"
+		bash "$f" || fail "case $(basename "$f")"
 	done
 	return 0
 }

@@ -47,6 +47,14 @@ class PlatformMatrixTest(unittest.TestCase):
         )
         self.assertEqual(jobs["linux"]["runs-on"], "ubuntu-latest")
 
+    def test_linux_parts_cover_every_case(self):
+        """The parts of the Linux job go from 1 to the total that the hooks step declares."""
+        linux = _jobs()["linux"]
+        parts = linux["strategy"]["matrix"]["part"]
+        self.assertEqual(parts, list(range(1, len(parts) + 1)))
+        step = next(step for step in linux["steps"] if step.get("name") == "Hooks suite")
+        self.assertEqual(step["env"]["HOOK_PART"], "${{ matrix.part }}/" + str(len(parts)))
+
     def test_only_weekly_tags_and_dispatch(self):
         """The matrix never runs on a branch push or a pull request."""
         cond = " ".join(_jobs()["portable"]["if"].split())

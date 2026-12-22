@@ -32,7 +32,7 @@ nombre.
 
 | Sistema | Cuándo | Qué se ejecuta |
 | --- | --- | --- |
-| Linux (`linux`) | en cada ejecución de `selftest` | tests unitarios, `gen.py --check`, la batería completa de hooks |
+| Linux (`linux`) | en cada ejecución de `selftest`, en tres partes a la vez | tests unitarios, `gen.py --check`, la batería completa de hooks |
 | Windows, Git for Windows (`portable`) | cada semana, en etiquetas y a mano | tests unitarios, los casos de `tests/hooks/portable.list`, una instalación con `bootstrap.ps1` |
 | macOS (`portable`) | cada semana, en etiquetas y a mano | `brew install bash` (hace falta bash 5), tests unitarios, los casos de `tests/hooks/portable.list` |
 

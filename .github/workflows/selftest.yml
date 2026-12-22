@@ -14,6 +14,11 @@ permissions:
 
 jobs:
   linux:
+    # why: one machine needs about 50 minutes for every hook case
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
@@ -66,20 +71,27 @@ jobs:
       - name: Prepare worktree
         if: steps.decide.outputs.run == 'yes'
         run: |
-          git config --global --add safe.directory "$PWD"
-          grep -rlI "^#!" . --exclude-dir=.git | xargs chmod +x
+          # why --system: the workspace belongs to the runner user, not to root, and the hook cases
+          # set GIT_CONFIG_GLOBAL to their own file; .git is checked apart when it is cloned
+          git config --system --add safe.directory "$PWD"
+          git config --system --add safe.directory "$PWD/.git"
+          # why line 1 only: a mode change on any other file leaves the tree dirty
+          grep -rnI "^#!" . --exclude-dir=.git | sed -n 's/:1:#!.*//p' | xargs chmod +x
       - name: Unit tests
-        if: steps.decide.outputs.run == 'yes'
+        if: steps.decide.outputs.run == 'yes' && matrix.part == 1
         run: python -m unittest discover -s tests/unit
       - name: Generated files are current
-        if: steps.decide.outputs.run == 'yes'
+        if: steps.decide.outputs.run == 'yes' && matrix.part == 1
         run: python tools/gen.py --check
       - name: Hooks suite
         if: steps.decide.outputs.run == 'yes'
+        env:
+          HOOK_PART: ${{ matrix.part }}/3
+          HOOK_JOBS: "4"
         run: bash tests/hooks/run.sh
       - name: Summary
         if: steps.decide.outputs.run == 'yes'
-        run: echo "selftest passed (unit, gen.py --check, hooks suite)" >>"$GITHUB_STEP_SUMMARY"
+        run: echo "selftest passed (part ${{ matrix.part }} of 3)" >>"$GITHUB_STEP_SUMMARY"
 
   portable:
     if: >-
@@ -111,7 +123,8 @@ jobs:
         run: |
           python -m pip -q install pyyaml ruff==0.17.0 mypy==2.4.0 sqlfluff==4.4.0 shfmt-py==4.2.0 shellcheck-py==0.10.0.1
       - name: Prepare worktree
-        run: grep -rlI "^#!" . --exclude-dir=.git | tr '\n' '\0' | xargs -0 chmod +x
+        run: |
+          grep -rnI "^#!" . --exclude-dir=.git | sed -n 's/:1:#!.*//p' | tr '\n' '\0' | xargs -0 chmod +x
       - name: Unit tests
         run: python -m unittest discover -s tests/unit
       - name: Portable hook cases

@@ -42,6 +42,18 @@ class SelftestWorkflow(unittest.TestCase):
         self.assertRegex(text, r"(?m)^permissions:\n  contents: read")
         self.assertIn("timeout-minutes: 20", text)
 
+    def test_workspace_trusted_in_system_config(self):
+        """The trust of the workspace survives a case that replaces the global git config."""
+        text = _text()
+        for path in ('"$PWD"', '"$PWD/.git"'):
+            self.assertIn(f"git config --system --add safe.directory {path}\n", text)
+
+    def test_chmod_only_shebang_scripts(self):
+        """Both jobs mark as executable only the files whose first line is a shebang."""
+        text = _text()
+        self.assertEqual(text.count("sed -n 's/:1:#!.*//p'"), 2)
+        self.assertNotIn('grep -rlI "^#!"', text)
+
 
 if __name__ == "__main__":
     unittest.main()

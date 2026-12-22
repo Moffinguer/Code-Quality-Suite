@@ -25,6 +25,15 @@ export PATH="$T/bin:$PATH"
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
+# HOOK_PART=N/TOTAL splits the cases between machines; the checks of this file belong to part 1
+[[ ${HOOK_PART:-1/1} =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] ||
+	fail "HOOK_PART must be N/TOTAL"
+if [ "${HOOK_PART:-1/1}" != 1/1 ] && [ "${HOOK_PART%/*}" != 1 ]; then
+	run_cases "$SUITE/tests/hooks/cases"
+	echo "all hook checks of part $HOOK_PART passed"
+	exit 0
+fi
+
 git init -q -b main "$T/repo"
 cd "$T/repo"
 git config user.email t@example.com

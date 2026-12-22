@@ -45,6 +45,8 @@ python3 tests/unit/test_engine.py           # engine: policy, encoding, mojibake
 bash tests/hooks/run.sh                     # install + every hook and git alias, fake docker (~5 min)
 python3 tools/gen.py --check                # the generated files match the catalog
 python3 tests/noclash/run.py                # formatters and linters agree (needs the tools: real image)
+HOOK_JOBS=4 bash tests/hooks/run.sh         # the same, four cases at once
+HOOK_PART=2/3 bash tests/hooks/run.sh       # only one part, to split the cases between machines
 QS_TEST_DEBUG=1 bash tests/hooks/run.sh     # the same with set -x
 ```
 
