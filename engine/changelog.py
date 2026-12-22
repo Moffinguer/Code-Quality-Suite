@@ -279,7 +279,7 @@ def entries(  # noqa: PLR0913
                 add(c)
                 continue
             p1, p2 = c["parents"][0], c["parents"][1]
-            ex = excludes + [p1]
+            ex = [*excludes, p1]
             inner = _log(gitcmd, p2, ex, first_parent=False)
             if not inner:
                 continue  # a sync merge: brings nothing new
@@ -437,7 +437,7 @@ def union(version, date, sections, tag_url="", absorbed=()):
     for g in GROUPS:
         if found[g]:
             its = sorted(found[g], key=lambda ln: not ln.startswith("- **Breaking:**"))
-            lines += [f"### {g}", ""] + its + [""]
+            lines += [f"### {g}", "", *its, ""]
     return "\n".join(lines) + "\n"
 
 
@@ -472,7 +472,7 @@ def merge(text, version, block, tag_link=""):
         text = "# Changelog\n"
     header, blocks, links = _split(text)
     blocks = [b for b in blocks if b[0] != version]
-    new = (version, block.rstrip("\n").split("\n") + [""])
+    new = (version, [*block.rstrip("\n").split("\n"), ""])
     pos = len(blocks)
     for i, (v, _) in enumerate(blocks):
         if semver.key(v) is None or semver.key(v) < semver.key(version):
@@ -490,12 +490,12 @@ def merge(text, version, block, tag_link=""):
     other = [ln for ln in links if not semver.key(LINKDEF.match(ln).group("label"))]
     while header and not header[-1].strip():
         header.pop()
-    out = header + [""]
+    out = [*header, ""]
     for _, bl in blocks:
         end = len(bl)
         while end and not bl[end - 1].strip():
             end -= 1
-        out += bl[:end] + [""]
+        out += [*bl[:end], ""]
     if vlinks or other:
         out += vlinks + other + [""]
     return "\n".join(out).rstrip("\n") + "\n"
