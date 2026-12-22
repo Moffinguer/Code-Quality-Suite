@@ -113,7 +113,7 @@ class DetectLanguages(unittest.TestCase):
             for st in lang.get("subtypes", [])
             if st.get("match", {}).get("names") and len(lang["match"].get("ext", [])) == 1
         )
-        lid, sid, match = sub
+        lid, _, match = sub
         ext = REG.languages[lid]["match"]["ext"][0]
         files = {f"p/f{i}{ext}": "{}\n" for i in range(5)}
         files[f"q/{match['names'][0]}"] = "{}\n"
