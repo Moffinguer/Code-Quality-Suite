@@ -30,6 +30,7 @@
 
 ### Fixed
 
+- Contained releases go first ([fe4958b](https://github.com/Moffinguer/Code-Quality-Suite/commit/fe4958b456da4387b22b78574bb3b4122638a862); github)
 - Blame only files named in full ([1e63197](https://github.com/Moffinguer/Code-Quality-Suite/commit/1e631976354cd8458fd9888eab53d11dbccf36fc); github)
 - Do not judge mode-only changes ([8360546](https://github.com/Moffinguer/Code-Quality-Suite/commit/8360546d632a7d2c7f54ff7a7a3d6408276440b9); github)
 - Forge python, races and delivery ([7e70426](https://github.com/Moffinguer/Code-Quality-Suite/commit/7e704268439686a8267a003091a5c78491c6c3d4); github)
