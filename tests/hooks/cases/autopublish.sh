@@ -83,7 +83,7 @@ out="$(git nr off3 2>&1)"
 ! on_origin 6.0.0/ot1/off3 && ! grep -Eqi 'warn|stays local' <<<"$out" && ok "PB2 publish_on_create false: nothing on origin" || fail "PB2 policy: $out"
 git checkout -q 6.0.0/ot1/off3
 out="$(git subir 2>&1)" && published 6.0.0/ot1/off3 && ok "PB2 git subir publishes later with upstream" || fail "PB2 subir: $out"
-sed -i '/QS_BR_PUBLISH/d' .git/quality-suite/policy.env
+sedi '/QS_BR_PUBLISH/d' .git/quality-suite/policy.env
 git checkout -q 6.0.0/ot1/ORIGINAL
 
 # --- PB3 no remote

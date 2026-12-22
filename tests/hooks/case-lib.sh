@@ -10,6 +10,12 @@ fail() {
 	exit 1
 }
 
+# sedi SED_ARGS... FILE: portable `sed -i` (BSD needs a suffix); edits FILE in place, leaves no backup.
+sedi() {
+	local f="${!#}"
+	sed -i.bak "$@" && rm -f "$f.bak"
+}
+
 # ok MESSAGE...: print "ok   <message>" to stdout.
 ok() { echo "ok   $*"; }
 

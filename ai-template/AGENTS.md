@@ -78,3 +78,6 @@ each agent. `git release`, `git publicar` and `git combinar` are human only.
 - `knowledge/norms/` norms map (INDEX.md, one note per norm), `knowledge/recipes/` the team's
   recipe book, `knowledge/lessons/` lessons learned, `knowledge/decisions/` ADRs.
 - `.agents/skills/` skills for all agents (Claude Code reads the synced copy in `.claude/skills/`).
+- The suite's skills and subagents may be links into a shared folder read by every repository.
+  Do not edit a linked file: it is read-only and would change the others. To change one here,
+  replace the link with your own file (`git ia --estado` lists each item).

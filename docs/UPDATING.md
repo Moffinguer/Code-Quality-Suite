@@ -145,6 +145,28 @@ pointing at the checkout, and so follow its branch switches, until you reinstall
 For the suite's own repository use `install.sh --dev` (or `QS_DEV_SUITE=1`): it points at the
 working checkout.
 
+## Shared AI home (7.2.0)
+
+- **Where:** `~/.code-quality-suite/shared` (`QS_SHARED_HOME` moves it; for tests). It holds
+  `.agents/skills/` (with `git-commands`), `.claude/agents/`, `.opencode/agents/`, `manifest.json`
+  (version, suite path and sha256 of each file) and `<home>.history` (every path and sha256 shipped
+  so far). The files are read-only.
+- **Built by** `install.sh` from the pinned copy of the version: built in a sibling folder, then
+  swapped in, so a failed build keeps the old home and only warns.
+- **One home for all versions:** the latest install wins. Installing a version rewrites the home,
+  and every repository linked to it sees the new files at once. Repositories are not pinned to
+  the version of their links.
+- **Refresh:** a reinstall also turns the unchanged old copies in the repositories listed in
+  `repos.list` into links, and prints `[install] N repos refrescados`. Overrides are not touched.
+- **Check and repair:** `git ia --estado` (states in [GIT-COMMANDS.md, git ia](GIT-COMMANDS.md#git-ia));
+  `git ia --actualizar --reenlazar` links the missing and broken items, re-links copies, and turns
+  old unedited copies back into links.
+- **Home deleted or moved:** its links show `broken`. `git ia --actualizar` with no home in use
+  turns each broken link into a plain copy; a reinstall rebuilds the home, and `git ia --actualizar`
+  links the items again.
+- **Off:** `QS_SHARED=0` (for one command, or for the install): repositories keep plain copies.
+  There is no config key.
+
 ## Special branches table (6.0.0)
 
 `branches.special` (see `docs/QUALITY-RULES.md`) holds the rules of the reserved branch types.
@@ -219,4 +241,6 @@ builds. Checks never use the network.
 | a tool failed to install | `QS_RETRY_FAILED=1 git commit ...` (built-in checks run meanwhile; the other tools of the batch are kept) |
 | `could not be added to the image` | the whole build failed (network, proxy); log in `~/.config/code-quality-suite/install.log`; the next commit retries |
 | `existing rules file: branches.flow set to merge` | informational: see [Migrating to 5.0.0](#migrating-to-500-the-git-flow) |
+| `git ia --estado` shows `broken` | the shared home moved or was deleted; reinstall, then `git ia --actualizar` |
+| `git ia --estado` shows `override` | your own file where a shared link is expected; it is kept (delete it to take the shared item back) |
 | `TESTING is a sandbox: it cannot be merged, rebased or integrated` | move the commits with `git testing repartir`; see [GIT-WORKFLOW.md](GIT-WORKFLOW.md) |

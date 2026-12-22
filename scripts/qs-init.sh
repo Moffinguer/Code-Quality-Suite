@@ -25,6 +25,9 @@ init_repository() {
 	git symbolic-ref HEAD refs/heads/develop
 }
 SUITE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck disable=SC1091
+. "$SUITE/scripts/require-bash.sh"
+qs_require_bash || exit 1
 # shellcheck disable=SC2034
 QS_TAG=iniciar
 # shellcheck disable=SC1091

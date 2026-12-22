@@ -223,9 +223,9 @@ grep -q "WARNING.*$OT2/RF4/k" <<<"$out" && [ "$(git branch --show-current)" = "$
 git checkout -q "$OT2/ORIGINAL"
 printf 'l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\n' >same.txt && git add same.txt && git commit -q -m "chore: same.txt" || fail "squash2: same.txt"
 for s in s1 s2 s3; do git checkout -q "$OT2/ORIGINAL" && git nr "$s" >/dev/null || fail "squash2: nr $s"; done
-git checkout -q "$OT2/s1" && sed -i 's/^l1$/s1/' same.txt && git commit -qam "feat: s1 edits l1"
-git checkout -q "$OT2/s2" && sed -i 's/^l8$/s2/' same.txt && git commit -qam "feat: s2 edits l8"
-git checkout -q "$OT2/s3" && sed -i 's/^l1$/s3/' same.txt && git commit -qam "feat: s3 edits l1"
+git checkout -q "$OT2/s1" && sedi 's/^l1$/s1/' same.txt && git commit -qam "feat: s1 edits l1"
+git checkout -q "$OT2/s2" && sedi 's/^l8$/s2/' same.txt && git commit -qam "feat: s2 edits l8"
+git checkout -q "$OT2/s3" && sedi 's/^l1$/s3/' same.txt && git commit -qam "feat: s3 edits l1"
 git checkout -q "$OT2/s1" && git integra --yes -m "feat(s1): first" >/dev/null 2>&1 || fail "squash2: integra s1"
 git checkout -q "$OT2/s2" && git integra --yes -m "feat(s2): second" >/dev/null 2>&1 || fail "squash2: integra s2 (disjoint edits)"
 [ "$(sed -n '1p;8p' same.txt | tr '\n' ' ')" = "s1 s2 " ] && gone "$OT2/s2" &&

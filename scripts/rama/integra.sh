@@ -259,7 +259,8 @@ integra_squash() {
 	[ "${#MSG[@]}" -gt 1 ] && text="$(printf '%s\n' "${MSG[@]:1}")"
 	compose_squash_message "$cur" "$parent" "$tpl" "$text"
 	if [ "$mig" = 1 ]; then
-		sed -i '1s/^feat([^)]*): DESCRIPCION_BREVE$/build: DESCRIPCION_BREVE/' "$tpl"
+		# why: BSD/macOS sed -i needs a suffix argument; the attached suffix works on GNU too
+		sed -i.bak '1s/^feat([^)]*): DESCRIPCION_BREVE$/build: DESCRIPCION_BREVE/' "$tpl" && rm -f "$tpl.bak"
 		[ "${#MSG[@]}" -eq 0 ] || first="$(migration_subject "${MSG[0]}")" || exit 1
 	elif [ "${#MSG[@]}" -gt 0 ]; then first="${MSG[0]}"; fi
 	if [ "${#MSG[@]}" -gt 0 ]; then

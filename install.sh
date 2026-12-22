@@ -7,6 +7,7 @@
 # always refreshed; user parameters (versions, heavy command) are kept.
 #   QUALITY_LANGS="java python" ./install.sh   pre-installs those languages now (optional)
 #   QS_REPO_FILES=0 ./install.sh               do not create the missing standard repository files
+#   QS_SHARED=0 ./install.sh                   do not build the shared AI config home (~/.code-quality-suite/shared)
 #   QS_DEV_SUITE=1 ./install.sh (or --dev)     point the repo at this working checkout, not a pinned copy
 #   Usage: ./install.sh [--dev] [repo-path]
 set -euo pipefail
@@ -20,6 +21,9 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION="$(cat "${SCRIPT_DIR}/VERSION" 2>/dev/null || echo latest)"
 IMAGE="${QUALITY_SUITE_IMAGE:-code-quality-suite:${VERSION}}"
+# shellcheck disable=SC1091
+. "${SCRIPT_DIR}/scripts/require-bash.sh"
+qs_require_bash || exit 1
 
 # QS_SKIP_IMAGE=1: hooks only (qs-update.sh re-points repositories without building anything)
 if [ "${QS_SKIP_IMAGE:-0}" != 1 ]; then
@@ -48,6 +52,8 @@ fi
 HOOK_DIR="$(git rev-parse --path-format=absolute --git-path hooks 2>/dev/null || echo "$(git rev-parse --absolute-git-dir)/hooks")"
 mkdir -p "${HOOK_DIR}"
 ENV_FILE="${HOOK_DIR}/quality-suite.env"
+# shellcheck source=scripts/qs-common.sh
+. "${SCRIPT_DIR}/scripts/qs-common.sh" # qs_link / qs_unlink
 
 # Hooks: ONE copy per machine in $QS_HOME/hooks (default ~/.config/code-quality-suite/hooks; on
 # Windows %USERPROFILE%\.config\code-quality-suite\hooks) and, in each repository, symbolic links
@@ -104,6 +110,18 @@ pin_suite() {
 }
 SUITE_PIN="$(pin_suite)" || exit 1
 
+# Shared home: ONE folder per machine (~/.code-quality-suite/shared) with the AI/agent files of
+# this suite (skills, subagents), read-only, built from the pinned copy; the latest install wins.
+# QS_SHARED=0 skips it. A failure only warns: repositories keep working with their own copies.
+if [ "${QS_SHARED:-1}" != 0 ]; then
+	# shellcheck source=scripts/qs-shared.sh
+	. "$SCRIPT_DIR/scripts/qs-shared.sh"
+	qs_shared_build "$SUITE_PIN" "$VERSION" ||
+		echo "[install] WARN: the shared home $(qs_shared_home) could not be built." >&2
+	# old unedited copies in the installed repositories become links again (or fresh copies)
+	qs_shared_refresh_all
+fi
+
 mkdir -p "$COMMON"
 write_common() { # $1 = hook name, $2 = exit code when the suite is missing
 	cat >"$COMMON/$1.tmp.$$" <<EOF
@@ -125,14 +143,9 @@ EOF
 }
 link_hook() { # $1 = hook name: .git/hooks/<name> -> $COMMON/<name>
 	local target="$COMMON/$1" link="${HOOK_DIR}/$1" made=0
-	rm -f "$link"
-	if [ "${QS_HOOK_LINKS:-1}" != 0 ]; then
-		case "$(uname -s)" in
-		# why nativestrict: by default Git Bash's ln -s silently makes a copy, which would not update
-		MINGW* | MSYS* | CYGWIN*) MSYS=winsymlinks:nativestrict ln -s "$target" "$link" 2>/dev/null && made=1 ;;
-		*) ln -s "$target" "$link" && made=1 ;;
-		esac
-	fi
+	qs_unlink "$link"
+	# why symlink only: a copied hook would go stale; the stub below always runs the current one
+	if [ "${QS_HOOK_LINKS:-1}" != 0 ] && QS_LINK_MODE=symlink qs_link "$target" "$link"; then made=1; fi
 	if [ "$made" = 0 ]; then
 		printf '#!/usr/bin/env bash\n# code-quality-suite hook stub (no symbolic link here): runs the common hook\nexec "%s" "$@"\n' \
 			"$target" >"$link"

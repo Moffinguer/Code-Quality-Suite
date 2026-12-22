@@ -122,6 +122,30 @@ warning; with no tag for `VERSION` it pins `HEAD` (folder `<version>-<sha>`) and
 the suite itself, point a repository at the working checkout: `./install.sh --dev <repo>` (or
 `QS_DEV_SUITE=1`).
 
+### 2.2.2 Shared AI home
+
+`install.sh` builds one folder per machine, `~/.code-quality-suite/shared`, with the skills, the
+Claude Code subagents and the OpenCode agents. Each repository links to it, item by item, instead
+of keeping its own copies. A new install replaces the shared files for every linked repository.
+`git ia --estado` shows each item as `link`, `copy`, `override`, `broken` or `missing`;
+`git ia --actualizar --reenlazar` repairs them. Your own files are never overwritten. `QS_SHARED=0`
+turns it off. Details: [GIT-COMMANDS.md, git ia](GIT-COMMANDS.md#git-ia) and
+[UPDATING.md](UPDATING.md#shared-ai-home-720).
+
+### 2.2.3 Installers
+
+Pending: written with the installers (`bootstrap.ps1`, `bootstrap.bat`, `bootstrap.command`).
+
+### 2.2.4 Support by OS
+
+| OS | Shell | Links into the shared home | Notes |
+| --- | --- | --- | --- |
+| Linux | bash (system) | symlinks | the reference platform |
+| Windows | Git Bash (Git for Windows) | symlink, else junction for folders, else copy | run from Git Bash; PowerShell alone is not supported |
+| macOS | bash 5 (`brew install bash`), first on PATH | symlinks | the bash 3.2 that ships with macOS is not supported |
+
+The gate runs its checks in Docker on all three systems: a Docker engine must be running.
+
 ### 2.3 Update the suite on this machine
 
 Unzip the new suite version, then:
