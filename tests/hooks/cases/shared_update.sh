@@ -60,6 +60,26 @@ out="$("$SUITE/install.sh" "$R" 2>&1)"
 echo "$out" | grep -q 'repos refrescados' && ok "reinstall reports refreshed repos" || fail "no refresh message"
 [ "$(qs_shared_item_state "$R" "$skill")" != override ] && ok "reinstall refreshed the old copy" || fail "reinstall left the copy"
 
+# ---- the suite moved: --actualizar rewrites only the script folders and retires the old rows
+old="/old/suite dir"
+# agents_md FOLDER: print the sample AGENTS.md (BOM, CRLF) whose qs-run.sh lives under FOLDER.
+# Arguments: $1 the suite folder. Returns 0.
+agents_md() {
+	printf '\357\273\277run \140bash %s/scripts/qs-run.sh <files>\140\r\nsee %s/docs and /mine/scripts/build.sh\r\n' \
+		"$1" "$old"
+}
+agents_md "$old" >"$R/AGENTS.md"
+row="Bash(bash $old/scripts/qs-run.sh:*)"
+mine="Bash(bash ./scripts/qs-run.sh:*)"
+sed -i.bak "s|\"allow\": \[|\"allow\": [\"$row\", \"$mine\", |" "$R/.claude/settings.json"
+out="$(ia --actualizar)"
+echo "$out" | grep -q '1 suite path(s) rewritten' && ok "summary reports the rewrite" || fail "summary: $out"
+agents_md "$SUITE" | cmp -s - "$R/AGENTS.md" && ok "AGENTS.md: only the folder changed" ||
+	fail "AGENTS.md changed wrongly"
+grep -qF "$row" "$R/.claude/settings.json" && fail "old suite row left" || ok "old suite row retired"
+grep -qF "$mine" "$R/.claude/settings.json" && ok "user row kept" || fail "user row lost"
+ia --actualizar | grep -q 'rewritten' && fail "current path rewritten again" || ok "current path left alone"
+
 # ---- the home moved or deleted: broken, then repaired
 if ! _qs_win; then
 	qs_shared_ready || fail "home not ready"

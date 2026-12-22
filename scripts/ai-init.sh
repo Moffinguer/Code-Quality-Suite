@@ -12,8 +12,10 @@
 # The files stay OUT of the repository: a managed .gitignore block lists them (and the personal
 # .quality-rules.json), and any of them already committed is taken out of the index (the files
 # stay on disk; commit afterwards). Existing files are kept; --actualizar rewrites the suite's own
-# files (skills, subagents), merges its rows into .claude/settings.json (yours stay), but never AGENTS.md, CLAUDE.md, GEMINI.md, opencode.json or
-# knowledge/ or dev_documents/, which are yours (the dev_documents/ templates are added only when missing).
+# files (skills, subagents), merges its rows into .claude/settings.json (yours stay), and in AGENTS.md
+# rewrites only the folder of the suite's own scripts. It never touches CLAUDE.md, GEMINI.md,
+# opencode.json, knowledge/ or dev_documents/, which are yours (the dev_documents/ templates are added
+# only when missing).
 set -euo pipefail
 SUITE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/qs-common.sh
@@ -25,7 +27,7 @@ for a in "$@"; do
 	--reenlazar | --relink) relink=1 ;;
 	--estado | --status) estado=1 ;;
 	-h | --help)
-		sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	-*)
@@ -158,6 +160,13 @@ while IFS= read -r -d '' f; do
 	added=$((added + 1))
 done < <(find "$tpl" -type f -print0)
 
+agents_note="AGENTS.md"
+if [ "$update" = 1 ] && [ -f "$repo/AGENTS.md" ] && py="$(qs_python)"; then
+	# why stdin: Git Bash would turn a path argument into another spelling of the suite folder
+	n="$(printf '%s' "$SUITE" | "$py" "$SUITE/scripts/settings-merge.py" --repath "$repo/AGENTS.md")" || n=0
+	[ "$n" = 0 ] || agents_note="AGENTS.md ($n suite path(s) rewritten, rest kept)"
+fi
+
 # the manual of the git commands, as a skill: always the one of this suite version
 skill="$repo/.agents/skills/git-commands/SKILL.md"
 if [ "$shared" = 0 ] || ! covered "${skill#"$repo"/}"; then
@@ -208,5 +217,6 @@ if [ "$tracked" -gt 0 ]; then
 	echo '     Commit it: git commit -m "chore: keep AI agent files out of the repo"'
 fi
 if [ "$update" = 1 ]; then
-	echo "[ia] $updated file(s) updated, $added added; AGENTS.md, CLAUDE.md, opencode.json, knowledge/ and dev_documents/ untouched."
+	case "$agents_note" in AGENTS.md) rest="AGENTS.md, " ;; *) rest="$agents_note; " ;; esac
+	echo "[ia] $updated file(s) updated, $added added; ${rest}CLAUDE.md, opencode.json, knowledge/ and dev_documents/ untouched."
 else echo "[ia] $added file(s) added, $kept kept. Next: fill the Project section of AGENTS.md (git ayuda ia)."; fi

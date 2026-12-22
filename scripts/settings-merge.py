@@ -2,6 +2,7 @@
 """Merge the suite's Claude Code settings into a project's own settings.json.
 
 Usage: settings-merge.py TEMPLATE DEST OWNED
+       settings-merge.py --repath FILE    (the current suite path is read from stdin)
 
 TEMPLATE is the suite template (placeholders already replaced), DEST the project's
 .claude/settings.json (may be missing), OWNED a JSON file listing the rows the suite added to
@@ -9,16 +10,64 @@ that project (updated here). The result keeps the user's own keys and permission
 refreshes the suite rows, and drops rows the suite added before but no longer ships (never a
 deny row). A row the user already had when the suite first shipped it is the user's, not owned.
 DEST may start with a UTF-8 BOM (kept on write) and contain // and /* */ comments (dropped).
+A row that equals a shipped one except for the suite folder is the leftover of a suite that
+moved: it goes away too (never a deny row).
+
+--repath rewrites in FILE only the folder in front of the suite's own scripts when it is not the
+current suite, and prints how many it rewrote.
+
 Exit status: 0 on success, and also when DEST cannot be read (a warning is printed and the file
 is left untouched); 1 on a bad command line or an invalid TEMPLATE.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
 HOOK_MARK = "qs-run.sh"
-BOM = "﻿"
+BOM = "\ufeff"
+SCRIPTS = r"/scripts/(?:qs-run|ai-sync|ai-ask)\.sh"
+ROW = re.compile(r"^(Bash\(bash )(?:/|[A-Za-z]:/)[^;&|]*(" + SCRIPTS + r":\*\))$")
+# why: a folder with spaces is only followed right after "bash", where its start is certain
+FOLDER = re.compile(
+    r"(?:(?<=bash )|(?<=bash \"))(?:/|[A-Za-z]:/)(?:[^\s\"'`<>;&|]| (?![-/~$.]))*?(?="
+    + SCRIPTS
+    + r")"
+    r"|(?<![^\s\"'`(=])(?:/|[A-Za-z]:/)[^\s\"'`<>;&|()]*?(?=" + SCRIPTS + r")"
+)
+
+
+def any_suite(row: str) -> str:
+    """Return a suite script permission row with its folder blanked; other rows unchanged."""
+    return ROW.sub(r"\1<SUITE>\2", row)
+
+
+def same_folder(one: str, other: str) -> bool:
+    """Tell whether two paths name one folder, in the C:/x or the /c/x spelling."""
+    a, b = (re.sub(r"^([A-Za-z]):", r"/\1", p).rstrip("/") for p in (one, other))
+    return a.lower() == b.lower() if re.match(r"/[A-Za-z]/", a) else a == b
+
+
+def repath(path: Path, suite: str) -> int:
+    """Point the suite script paths of the file at suite; return how many were rewritten.
+
+    Every other byte of the file is kept. Raises OSError when the file cannot be read or written.
+    """
+    done = []
+
+    def new(found):
+        """Return the text that replaces one folder match, counting the rewrites."""
+        if same_folder(found.group(0), suite):
+            return found.group(0)
+        done.append(found)
+        return suite
+
+    text = path.read_bytes().decode("utf-8", errors="surrogateescape")
+    result = FOLDER.sub(new, text)
+    if done:
+        path.write_bytes(result.encode("utf-8", errors="surrogateescape"))
+    return len(done)
 
 
 def strip_comments(text: str) -> str:
@@ -78,7 +127,14 @@ def merge_rows(kind: str, current: list, shipped: list, owned: list) -> tuple:
     Retired suite rows (owned, no longer shipped) go away except in deny. A shipped row the user
     already had and the suite never added stays the user's: it is not recorded as owned.
     """
-    keep = [r for r in current if r in shipped or r not in owned or kind == "deny"]
+    moved = {any_suite(r) for r in shipped}
+    keep = [
+        r
+        for r in current
+        if r in shipped
+        or kind == "deny"
+        or (r not in owned and (any_suite(r) == r or any_suite(r) not in moved))
+    ]
     rows = dedupe(keep + [r for r in shipped if r not in keep])
     mine = [r for r in shipped if r in owned or r not in current]
     return rows, mine
@@ -117,7 +173,10 @@ def merge(tpl: dict, dst: dict, own: dict) -> tuple:
 
 
 def main(argv: list) -> int:
-    """Merge TEMPLATE into DEST and rewrite OWNED; return the exit status."""
+    """Merge TEMPLATE into DEST and rewrite OWNED, or run --repath; return the exit status."""
+    if len(argv) == 3 and argv[1] == "--repath":
+        sys.stdout.write(str(repath(Path(argv[2]), sys.stdin.read().strip())))
+        return 0
     if len(argv) != 4:
         print(__doc__, file=sys.stderr)
         return 1
