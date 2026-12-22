@@ -37,7 +37,7 @@ fi
 # --- G2: a failed git command is not cached as an empty list, and a later good run is
 case_commit t3.txt t3 "feat: t3"
 tip3="$(git rev-parse "$TST")"
-for mode in log patch-id; do
+for broken in log patch-id; do
 	# why: the wrapper only fails the command named by the mode; everything else is real git
 	if (
 		# shellcheck disable=SC1091
@@ -58,11 +58,11 @@ for mode in log patch-id; do
 			esac
 			command git "$@"
 		}
-		QS_FAIL="$mode" testing_patch_ids "$tip3" >/dev/null
+		QS_FAIL="$broken" testing_patch_ids "$tip3" >/dev/null
 	); then
-		fail "G2: a failed $mode was reported as success"
+		fail "G2: a failed $broken was reported as success"
 	fi
-	[ -e "$CACHE/tst-pids-$tip3" ] && fail "G2: a failed $mode was cached"
+	[ -e "$CACHE/tst-pids-$tip3" ] && fail "G2: a failed $broken was cached"
 done
 n="$(case_flow_eval testing_patch_ids "$tip3" | wc -l | tr -d ' ')"
 [ "$n" -ge 3 ] && [ -s "$CACHE/tst-pids-$tip3" ] && ok "G2 failures not cached, the next good run is" ||
