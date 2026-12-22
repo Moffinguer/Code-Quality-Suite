@@ -27,9 +27,27 @@ git checkout -q develop
 printf '#!/bin/sh\nwhile read o n r; do [ "$r" = refs/heads/develop ] && exit 1; done; exit 0\n' \
 	>"$CASE_REPO.git/hooks/pre-receive"
 chmod +x "$CASE_REPO.git/hooks/pre-receive"
+before="$(git ls-remote origin)"
 out="$(git publicar --version "$v" --yes 2>&1)" && fail "publicar passed a rejected push: $out"
 rm -f "$CASE_REPO.git/hooks/pre-receive"
 dev="$(git rev-parse develop)"
+told="push failed: origin did not change"
+again="git publicar --version $v"
+grep -q "$told" <<<"$out" && grep -qF "$again" <<<"$out" && [ "$(git ls-remote origin)" = "$before" ] &&
+	ok "a rejected push fails, says origin did not change and prints the command" || fail "rejected: $out"
+
+# the connection fails: for the push alone, then for every access to origin
+url="$(git remote get-url origin)"
+git config remote.origin.pushurl "$CASE_REPO.gone"
+out="$(git publicar --version "$v" --yes 2>&1)" && fail "publicar passed a push with no connection: $out"
+git config --unset remote.origin.pushurl
+grep -q "$told" <<<"$out" && grep -qF "$again" <<<"$out" && [ "$(git ls-remote origin)" = "$before" ] &&
+	ok "a push that cannot connect fails the same way" || fail "push offline: $out"
+git remote set-url origin "$CASE_REPO.gone"
+out="$(git publicar --version "$v" --yes 2>&1)" && fail "publicar passed with origin unreachable: $out"
+git remote set-url origin "$url"
+grep -q "$told" <<<"$out" && grep -qF "$again" <<<"$out" && [ "$(git rev-parse develop)" = "$dev" ] &&
+	ok "with origin unreachable it still says so, and keeps the one develop commit" || fail "offline: $out"
 
 # the partial run: the tag alone reached origin (same commit); develop did not
 git push -q origin "refs/tags/$v" || fail "push the tag alone"

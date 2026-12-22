@@ -378,7 +378,8 @@ publish_remote_tag() {
 	git ls-remote --tags origin 2>/dev/null | awk -v t="refs/tags/$REL_TAG" '
 		$2 == t { plain = $1 }
 		$2 == t "^{}" { peeled = $1 }
-		END { if (peeled != "") print peeled; else if (plain != "") print plain }'
+		END { if (peeled != "") print peeled; else if (plain != "") print plain }' ||
+		true # why: unreachable origin must reach the push, which reports it
 }
 
 # publish_message <base> <tip>: the message of the develop commit of the release: subject
@@ -658,7 +659,8 @@ publish_squash() {
 	fi
 	# why: a tag already on origin (resume after a partial run) must not skip the push of develop
 	if ! publish_push; then
-		die "push failed: $QS_BR_MAINLINE and $REL_TAG are ready locally and $REL_RELEASE is kept. Fix the push and run git publicar --version $REL_VERSION again (it resumes)"
+		# why: a tag given by hand is repeated, or the resume would tag the default name too
+		die "push failed: origin did not change (atomic push). $QS_BR_MAINLINE and $REL_TAG are ready locally and $REL_RELEASE is kept. Fix the push and run: git publicar $([ "$REL_TAG_GIVEN" = 0 ] || echo "$REL_TAG ")--version $REL_VERSION (it resumes)"
 	fi
 	git branch -q -D "$REL_RELEASE"
 	git config --unset "qs.release.$REL_VERSION.tag" 2>/dev/null || true
@@ -818,13 +820,13 @@ cmd_publicar() { # step 2: RELEASE merged into develop, tagged, pushed, deleted
 		say "tag $REL_TAG created on $REL_RELEASE"
 	fi
 	if [ "$REL_PUSH" = 1 ] && has_origin; then
-		git push -q origin "$QS_BR_MAINLINE" "refs/tags/$REL_TAG" 2>"$notes.push" ||
+		git push -q --atomic origin "$QS_BR_MAINLINE" "refs/tags/$REL_TAG" 2>"$notes.push" ||
 			{
 				cat "$notes.push" >&2
 				publish_push_hint "$notes.push"
 				false
 			} ||
-			die "push failed: $QS_BR_MAINLINE and $REL_TAG are ready locally and $REL_RELEASE is kept. Fix the push and run git publicar again (it resumes)"
+			die "push failed: origin did not change (atomic push). $QS_BR_MAINLINE and $REL_TAG are ready locally and $REL_RELEASE is kept. Fix the push and run: git publicar --version $REL_VERSION (it resumes)"
 		pushed=1
 		say "pushed $QS_BR_MAINLINE and $REL_TAG"
 		exists_ref "refs/remotes/origin/$REL_RELEASE" && git push -q origin --delete "$REL_RELEASE"
