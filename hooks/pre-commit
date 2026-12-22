@@ -106,19 +106,15 @@ git diff --cached --raw -z --diff-filter=ACMR | {
 
 # Partially staged files: set the unstaged edits aside so the check sees the commit content.
 PATCH="${STATE}/unstaged.patch"
+ASIDE=0 # why: 1 only once the edits are really set aside (a signal before that restores nothing)
 INDEX_TREE="$(git write-tree)"
-git diff --binary --no-color --no-ext-diff >"$PATCH" || true
-if [ -s "$PATCH" ]; then
-	cp "$PATCH" "${STATE}/unstaged.backup.patch" # why: a copy survives even a killed hook
-	git diff --name-only -z | xargs -0 git checkout -- 2>/dev/null || true
-fi
 # restore_unstaged: put the set-aside unstaged edits back after the check.
 # Arguments: none (uses PATCH, INDEX_TREE and STATE from the caller). Return value: 0 when
 # restored (or nothing was set aside), 1 when the edits overlap the formatter changes; in that
 # case the whole commit state is rolled back and the message tells the user what to do.
 # Errors: the patch and the formatter overlap prints a message to stderr; no exit is forced.
 restore_unstaged() {
-	[ -s "$PATCH" ] || return 0
+	[ "$ASIDE" = 1 ] && [ -s "$PATCH" ] || return 0
 	if git apply --whitespace=nowarn "$PATCH" 2>/dev/null; then
 		rm -f "$PATCH" "${STATE}/unstaged.backup.patch"
 		return 0
@@ -128,13 +124,24 @@ restore_unstaged() {
 	git read-tree "$INDEX_TREE"
 	git checkout -- . 2>/dev/null || true
 	git apply --whitespace=nowarn "$PATCH" && rm -f "$PATCH" "${STATE}/unstaged.backup.patch"
+	[ ! -s "${STATE}/unstaged.backup.patch" ] || echo "[quality-suite] Your unstaged edits are saved in ${STATE}/unstaged.backup.patch (git apply it)." >&2
 	echo "[quality-suite] The formatter changes overlap your unstaged edits; nothing was changed." >&2
 	echo "  Stage the whole file (git add) or set the rest aside (git stash --keep-index), then commit again." >&2
 	return 1
 }
 
-# why: whatever happens below, the user's unstaged edits come back
+# why: whatever happens below (success, gate failure, error, signal) the unstaged edits come back;
+# the traps are armed BEFORE the edits are set aside, so no exit path can lose them.
 trap 'restore_unstaged >/dev/null 2>&1 || true' EXIT
+trap 'restore_unstaged >/dev/null 2>&1 || true; exit 130' INT
+trap 'restore_unstaged >/dev/null 2>&1 || true; exit 143' TERM HUP
+
+git diff --binary --no-color --no-ext-diff >"$PATCH" || true
+if [ -s "$PATCH" ]; then
+	cp "$PATCH" "${STATE}/unstaged.backup.patch" # why: a copy survives even a killed hook
+	git diff --name-only -z | xargs -0 git checkout -- 2>/dev/null || true
+	ASIDE=1
+fi
 
 ENVF="$(qs_env_file "$ENV_FILE" "${STATE}/docker.env")"
 qs_docker_opts
