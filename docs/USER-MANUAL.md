@@ -427,9 +427,26 @@ name. The reference of each command is in [GIT-COMMANDS.md section 5](GIT-COMMAN
   git spike --llevar 7.1.1/188858/SPIKE 7.1.1/188858/login
   ```
 
+- **FORMAT (human).** A baseline cleanup: its commit and push gates judge whole files
+  (`QS_GATE_SCOPE=full`), not only the changed lines, so the formatter may touch any line of a
+  file. Other types keep the default scope (changed hunks).
+
 The commands above are described by the API reference of the suite ([../API.md](../API.md)
 section 4), which lists the aliases and their version. Check each one with `git ayuda <command>`
 before you rely on it in a script.
+
+#### Gate scope: changed hunks or whole files
+
+By default the gate formats and judges only the lines changed since `HEAD`, so old findings in a
+file you touch do not block you. Use the whole-file scope when a file must be made clean in one
+go, for example a baseline cleanup or a FORMAT branch:
+
+```bash
+bash scripts/qs-run.sh --full src/app.sh     # same as QS_GATE_SCOPE=full bash scripts/qs-run.sh src/app.sh
+```
+
+The whole-file scope is slower and reports every old finding of the file; keep it for cleanup
+work, not for an ordinary feature commit.
 
 ### 3.14 The merge flow (deprecated)
 

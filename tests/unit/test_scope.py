@@ -103,5 +103,32 @@ class ScopedRunTest(unittest.TestCase):
             self.assertEqual(scope.build("/nonexistent", ["x.sh"], {"x.sh": b"a\n"}), {})
 
 
+NEW = "a  =1\nb=2\nc  =3\n"  # only line 2 changed against OLD
+FINDINGS = ["x.sh:1:1: error: untouched", "x.sh:2:1: error: changed", "x.sh:3:1: error: untouched"]
+
+
+class FullScopeTest(unittest.TestCase):
+    def _kept(self, env, lines):
+        """Findings the gate shows for NEW under the environment env (scope from build)."""
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "x.sh"), "w", newline="") as fh:
+                fh.write(NEW)
+            with mock.patch.dict(os.environ, env, clear=True):
+                ranges = scope.build(d, ["x.sh"], {"x.sh": OLD.encode()})
+            return scope.filter_output(lines, ranges)[0]
+
+    def test_default_drops_findings_on_untouched_lines(self):
+        self.assertEqual(self._kept({"QS_BASE_REV": "HEAD"}, FINDINGS), [FINDINGS[1]])
+
+    def test_full_judges_untouched_lines_too(self):
+        env = {"QS_BASE_REV": "HEAD", "QS_GATE_SCOPE": "full"}
+        self.assertEqual(self._kept(env, FINDINGS), FINDINGS)
+
+    def test_full_builds_no_scope_so_every_file_is_whole(self):
+        env = {"QS_BASE_REV": "HEAD", "QS_GATE_SCOPE": "full"}
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(scope.build(d, ["x.sh"], {"x.sh": OLD.encode()}), {})
+
+
 if __name__ == "__main__":
     unittest.main()

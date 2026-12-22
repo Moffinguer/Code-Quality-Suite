@@ -369,6 +369,17 @@ special_gate_level() {
 	special_prop "$t" LEVEL
 }
 
+# The gate scope a special type imposes: a FORMAT branch reformats and judges whole files
+# (baseline cleanup), other types keep the default changed-hunks scope.
+# Arguments: $1 branch. Returns: 0; prints "full" on a FORMAT branch, nothing otherwise.
+special_gate_scope() {
+	local t
+	t="$(special_kind "$1")"
+	# why: the test keeps the status 0 for ordinary branches (set -e callers)
+	[ "$t" = FORMAT ] && printf 'full'
+	return 0
+}
+
 # Whether a merge, squash, cherry-pick or rebase is in progress: the suite and git make those
 # commits; the rules of a type apply to the commits a person makes.
 # Arguments: none. Returns: 0 when one is in progress; 1 otherwise.
