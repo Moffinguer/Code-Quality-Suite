@@ -22,6 +22,14 @@ import policy as P  # noqa: N812 - legacy code, kept as is in the 7.1.1 cleanup
 from registry import LEVELS, ROLE_CATEGORY
 
 CATEGORIES = ("syntax", "formatting", "analysis")
+LANGUAGE_KEYS = (
+    *("enabled", "level", "version", "detected_version", "extensions", "$comment"),
+    *CATEGORIES,
+)
+TOP_KEYS = (
+    *("$schema", "$comment", "version", "level", "exclude", "global", "languages", "tests"),
+    *P.SECTIONS,
+)
 _REG = None  # set by qs.App so settings fall back to registry defaults when a block is absent
 
 
@@ -163,20 +171,7 @@ def validate(data, reg):  # noqa: C901, PLR0912 - legacy code, kept as is in the
         return ["root must be a JSON object"], []
     errors += P.validate(data)
     for k in data:
-        if (
-            k
-            not in (
-                "$schema",
-                "$comment",
-                "version",
-                "level",
-                "exclude",
-                "global",
-                "languages",
-                "tests",
-            )
-            + P.SECTIONS
-        ):
+        if k not in TOP_KEYS:
             warnings.append(f"{k}: unknown top-level key (ignored)")
     if data.get("level", "standard") not in LEVELS:
         errors.append(f"level: must be one of {LEVELS}")
@@ -196,7 +191,7 @@ def validate(data, reg):  # noqa: C901, PLR0912 - legacy code, kept as is in the
         if not isinstance(sec, dict):
             errors.append(f"{p}: must be an object")
             continue
-        if sec.get("level", "standard") not in LEVELS + ["inherit"]:
+        if sec.get("level", "standard") not in [*LEVELS, "inherit"]:
             errors.append(f"{p}.level: must be one of {LEVELS}")
         for cat in CATEGORIES:
             for tid, blk in (sec.get(cat) or {}).items():
@@ -204,11 +199,7 @@ def validate(data, reg):  # noqa: C901, PLR0912 - legacy code, kept as is in the
                 if tid not in reg.tools:
                     warnings.append(f"{p}.{cat}.{tid}: unknown tool (ignored)")
         for k in sec:
-            if (
-                k
-                not in ("enabled", "level", "version", "detected_version", "extensions", "$comment")
-                + CATEGORIES
-            ):
+            if k not in LANGUAGE_KEYS:
                 warnings.append(f"{p}.{k}: unknown key (ignored)")
     t = data.get("tests") or {}
     if not isinstance(t, dict):
