@@ -43,12 +43,12 @@ def key(v):
     core = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
     pre = m.group(4)
     if pre is None:
-        return core + ((1,),)  # a release outranks its prereleases
+        return (*core, (1,))  # a release outranks its prereleases
     ids = []
     for p in pre.split("."):
         # numeric identifiers rank below alphanumeric ones and compare as numbers
         ids.append((0, int(p), "") if p.isdigit() else (1, 0, p))
-    return core + ((0, tuple(ids)),)
+    return (*core, (0, tuple(ids)))
 
 
 def compare(a, b):
