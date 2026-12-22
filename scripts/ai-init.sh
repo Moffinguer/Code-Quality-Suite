@@ -2,7 +2,9 @@
 # ai-init.sh - git ia: add the AI working files to a repository: AGENTS.md (+ CLAUDE.md, GEMINI.md),
 # shared skills (with the manual of the git commands), Claude Code and OpenCode subagents, the
 # quality-gate hook, and the knowledge map. <SUITE> becomes this suite's path.
-#   ai-init.sh [--actualizar | --estado] [repo]
+#   ai-init.sh [--actualizar [--reenlazar] | --estado] [repo]
+# --reenlazar turns an old copy you never edited (it matches an earlier shared version in the
+# manifest history) back into a link; a copy that differs from every shared version stays an override.
 # With the shared home (~/.code-quality-suite/shared, built by install.sh) every skill folder and
 # every agent file is a LINK to it (a copy where links are not possible); QS_SHARED=0 keeps plain
 # copies. A real file or folder where a link is expected is your override: never overwritten.
@@ -16,10 +18,11 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/qs-common.sh
 . "$SUITE/scripts/qs-common.sh"
-update=0 estado=0 target=""
+update=0 estado=0 relink=0 target=""
 for a in "$@"; do
 	case "$a" in
 	--actualizar | --update) update=1 ;;
+	--reenlazar | --relink) relink=1 ;;
 	--estado | --status) estado=1 ;;
 	-h | --help)
 		sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
@@ -39,6 +42,12 @@ added=0 kept=0 updated=0
 shared=0
 if qs_shared_ready; then shared=1; fi
 if [ "$estado" = 1 ]; then
+	if [ "$shared" = 0 ] && [ "${QS_SHARED:-1}" != 0 ]; then
+		# shared home moved or deleted: report the links that now point nowhere
+		for rel in "$repo"/.agents/skills/* "$repo"/.claude/agents/*.md "$repo"/.opencode/agents/*.md; do
+			if [ "$(qs_link_state "$rel")" = broken ]; then printf '%-9s %s\n' broken "${rel#"$repo"/}"; fi
+		done
+	fi
 	if [ "$shared" = 0 ]; then
 		echo "[ia] no shared home in use (QS_SHARED=0 or $(qs_shared_home) not built): every file is a plain copy"
 		exit 0
@@ -73,9 +82,29 @@ if [ "$shared" = 1 ]; then
 				qs_shared_link "$repo" "$rel" && updated=$((updated + 1))
 			else kept=$((kept + 1)); fi
 			;;
+		link)
+			# a link to another home (the home moved): point it at the current one
+			if [ "$update" = 1 ] && [ -L "$repo/$rel" ] && [ "$(readlink "$repo/$rel")" != "$(qs_shared_home)/$rel" ]; then
+				qs_shared_link "$repo" "$rel" && updated=$((updated + 1))
+			else kept=$((kept + 1)); fi
+			;;
+		override)
+			if [ "$relink" = 1 ] && qs_shared_item_stale "$repo" "$rel"; then
+				qs_shared_link "$repo" "$rel" && updated=$((updated + 1))
+			else kept=$((kept + 1)); fi
+			;;
 		*) kept=$((kept + 1)) ;;
 		esac
 	done < <(qs_shared_items)
+else
+	# no shared home (moved, deleted or QS_SHARED=0): a dangling link would make the copy below
+	# write through it, so drop it first; the item is then restored as a plain copy
+	for rel in "$repo"/.agents/skills/* "$repo"/.claude/agents/*.md "$repo"/.opencode/agents/*.md; do
+		if [ "$(qs_link_state "$rel")" = broken ]; then
+			qs_unlink "$rel"
+			updated=$((updated + 1))
+		fi
+	done
 fi
 # yours - tell whether a template file belongs to the project (never rewritten by --actualizar).
 # Arguments: $1 path relative to the template root. Returns 0 when it is the project's own file.

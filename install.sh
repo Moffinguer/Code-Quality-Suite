@@ -115,6 +115,8 @@ if [ "${QS_SHARED:-1}" != 0 ]; then
 	. "$SCRIPT_DIR/scripts/qs-shared.sh"
 	qs_shared_build "$SUITE_PIN" "$VERSION" ||
 		echo "[install] WARN: the shared home $(qs_shared_home) could not be built." >&2
+	# old unedited copies in the installed repositories become links again (or fresh copies)
+	qs_shared_refresh_all
 fi
 
 mkdir -p "$COMMON"

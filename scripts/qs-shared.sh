@@ -4,7 +4,9 @@
 # installs: the skills (.agents/skills, with git-commands), the Claude Code subagents
 # (.claude/agents) and the OpenCode agents (.opencode/agents). Never AGENTS.md, CLAUDE.md,
 # GEMINI.md, opencode.json, knowledge/, dev_documents/ or .claude/settings.json (the project's).
-# Files are read-only for agents. manifest.json lists version, suite path and sha256 per file.
+# Files are read-only for agents. manifest.json lists version, suite path and sha256 per file;
+# the sibling file <home>.history keeps every "path sha256" ever shipped, so an old copy that the
+# user never edited can be told from a real override (qs_shared_item_stale).
 # Sourced by install.sh; defines functions only and changes no shell option.
 #   QS_SHARED_HOME  overrides the folder (tests); QS_SHARED=0 disables it (callers check).
 
@@ -69,6 +71,19 @@ _qs_shared_manifest() {
 	} >"$stage/manifest.json"
 }
 
+# _qs_shared_history STAGE FILE: add the "path sha256" pairs of STAGE/manifest.json to FILE
+# (created when missing, sorted, no duplicates). Arguments: $1 stage folder; $2 history file.
+# Return value: 0.
+_qs_shared_history() {
+	local stage="$1" hist="$2" tmp
+	tmp="$hist.tmp.$$"
+	{
+		if [ -f "$hist" ]; then cat "$hist"; fi
+		sed -n 's/.*"path": "\([^"]*\)", "sha256": "\([0-9a-f]*\)".*/\1 \2/p' "$stage/manifest.json"
+	} | LC_ALL=C sort -u >"$tmp"
+	mv "$tmp" "$hist"
+}
+
 # qs_shared_build SUITE VERSION: create or refresh the shared home from SUITE (read-only files
 # plus manifest.json). It is built in a sibling folder and swapped in, so a reader never sees a
 # half-written home. Arguments: $1 suite folder (the pinned copy); $2 its version. Return value:
@@ -84,6 +99,7 @@ qs_shared_build() {
 	mkdir -p "$stage"
 	if _qs_shared_stage "$suite" "$stage" && _qs_shared_manifest "$stage" "$v" "$suite"; then
 		find "$stage" -type f -exec chmod a-w {} +
+		_qs_shared_history "$stage" "$home.history"
 		chmod -R u+w "$home" 2>/dev/null || true
 		rm -rf "$home"
 		mv "$stage" "$home"
@@ -139,5 +155,48 @@ qs_shared_link() {
 	local repo="$1" rel="$2"
 	qs_link "$(qs_shared_home)/$rel" "$repo/$rel" || return 1
 	if [ "$(qs_link_state "$repo/$rel")" = copy ]; then chmod -R u+w "$repo/$rel"; fi
+	return 0
+}
+
+# qs_shared_item_stale REPO REL: tell whether the copy of an item in a project is an OLD shared
+# version the user never edited: it differs from the shared item, yet every file of it matches a
+# "path sha256" of the history. Arguments: $1 repository root; $2 an item of qs_shared_items.
+# Return value: 0 when it is such an unchanged old copy; 1 otherwise (links, missing, real overrides).
+qs_shared_item_stale() {
+	local repo="$1" rel="$2" hist f sub sum n=0
+	hist="$(qs_shared_home).history"
+	[ -f "$hist" ] || return 1
+	[ "$(qs_shared_item_state "$repo" "$rel")" = override ] || return 1
+	while IFS= read -r -d '' f; do
+		sub="${f#"$repo"/}"
+		sum="$(_qs_sha256 "$f")" || return 1
+		grep -qxF "$sub $sum" "$hist" || return 1
+		n=$((n + 1))
+	done < <(find "$repo/$rel" -type f -print0)
+	[ "$n" -gt 0 ]
+}
+
+# qs_shared_refresh_repo REPO: turn every unchanged old copy of a shared item back into a link
+# (a fresh copy where links are not possible). Real overrides are never touched.
+# Arguments: $1 repository root. Return value: 0; prints the number of items refreshed.
+qs_shared_refresh_repo() {
+	local repo="$1" rel n=0
+	while IFS= read -r rel; do
+		if qs_shared_item_stale "$repo" "$rel" && qs_shared_link "$repo" "$rel"; then n=$((n + 1)); fi
+	done < <(qs_shared_items)
+	echo "$n"
+}
+
+# qs_shared_refresh_all: refresh every installed repository of this machine (QS_HOME/repos.list)
+# after a reinstall. Arguments: none. Return value: 0; prints "N repos refrescados" when N > 0.
+qs_shared_refresh_all() {
+	local list="${QS_HOME:-${HOME:-/tmp}/.config/code-quality-suite}/repos.list" r c repos=0
+	[ -f "$list" ] || return 0
+	while IFS= read -r r; do
+		{ [ -d "$r/.git" ] || [ -f "$r/.git" ]; } || continue
+		c="$(qs_shared_refresh_repo "$r")"
+		if [ "$c" -gt 0 ]; then repos=$((repos + 1)); fi
+	done <"$list"
+	if [ "$repos" -gt 0 ]; then echo "[install] $repos repos refrescados"; fi
 	return 0
 }
