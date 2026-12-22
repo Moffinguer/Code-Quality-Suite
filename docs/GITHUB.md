@@ -1,247 +1,279 @@
-# GitHub integration
+# Integración con GitHub
 
-This guide explains what the suite enforces on GitHub (version 8.0.0), what it only reports, how
-to reproduce a red check on your machine, and what the human must do by hand. It covers this
-repository; any project installed from `ai-template/` gets the same mechanism.
+Esta guía explica qué impone la suite en GitHub (versión 8.0.0), de qué solo informa, cómo
+reproducir en tu máquina una comprobación en rojo y qué debe hacer el humano a mano. Cubre este
+repositorio; cualquier proyecto instalado desde `ai-template/` obtiene el mismo mecanismo.
 
-The suite stays forge-agnostic. GitHub is the first forge provider; the local hooks work without
-it.
+La suite sigue siendo independiente de la forja. GitHub es el primer proveedor de forja; los hooks
+locales funcionan sin él.
 
-## What runs on GitHub
+## Qué se ejecuta en GitHub
 
-The workflow `.github/workflows/ci.yml` runs on every push, pull request, tag, deletion, weekly
-schedule and manual dispatch. It has these jobs:
+El workflow `.github/workflows/ci.yml` se ejecuta en cada push, pull request, etiqueta, borrado,
+programación semanal y lanzamiento manual. Tiene estos jobs:
 
-- `plan`: computes the commit ranges and decides which checks apply. A push with no new commits
-  ends here ("nothing new").
-- `flow`: runs the branch, message, history, tag, special-branch and develop checks.
-- `quality`: runs the quality gate in the Docker image, on the files changed in the range.
-- `selftest`: runs the full test suite on the pushed code.
-- `notify`: opens or comments an issue for a red run on `develop`, `main`, a release tag or the
-  weekly run.
+- `plan`: calcula los rangos de commits y decide qué comprobaciones se aplican. Un push sin
+  commits nuevos termina aquí ("nothing new").
+- `flow`: ejecuta las comprobaciones de ramas, mensajes, historial, etiquetas, ramas especiales y
+  develop.
+- `quality`: ejecuta la puerta de calidad en la imagen Docker, sobre los ficheros cambiados en el
+  rango.
+- `selftest`: ejecuta la batería completa de pruebas sobre el código subido.
+- `notify`: abre o comenta una incidencia cuando hay una ejecución en rojo en `develop`, `main`,
+  una etiqueta de entrega o la ejecución semanal.
 
-The required status checks are `ci / plan`, `ci / flow`, `ci / quality` and `ci / selftest`.
-Their values are listed in `.github/repo-settings.json` (key `required_checks`).
+Las comprobaciones de estado obligatorias son `ci / plan`, `ci / flow`, `ci / quality` y
+`ci / selftest`. Sus valores están en `.github/repo-settings.json` (clave `required_checks`).
 
-## Limits of what the suite enforces on GitHub
+## Límites de lo que la suite impone en GitHub
 
-- github.com has no pre-receive hooks. Actions run after a push is accepted. They mark the run
-  red; they never refuse the push. A bad commit on `ORIGINAL`, `develop` or `main` is fixed with a
-  new commit.
-- Only rulesets refuse a push on GitHub. Rulesets do not know `Files:` blocks, squash or TESTING
-  branches. Secret scanning push protection is a separate GitHub feature, not a suite check.
-- Rulesets cover branches and tags only. The hidden refs `refs/ot/<v>/<ot>` cannot be protected,
-  and a push of them starts no Actions event. Their guards are the local `pre-push` hook and the
-  weekly check.
-- A ruleset that requires pull requests refuses every direct push except from a bypass actor. The
-  bypass actor is the repository admin. Agents on this machine use the human's credentials, so
-  the bypass is also available to agents. Claude Code permissions are not a security boundary.
-- GitHub has no fast-forward merge button. Squash and rebase merges write a new commit with a new
-  SHA. A direct push of the PR head to the base branch (bypass actor only) keeps the SHA and marks
-  the PR as merged.
-- A PR author cannot approve the PR. Required approvals stay at 0. The human's approval is the
-  command `git publicar --version <v> --completar` (see the runbook).
-- A required status check that never reports stays pending forever. The required jobs have no
-  workflow-level `paths:` filter; they always run and decide inside.
-- `schedule` and `delete` events run the workflow file of the default branch (`main`). The weekly
-  check and the deletion checks start to work once `main` holds the workflows.
-- Pull requests from forks get a read-only token and no secrets. No workflow uses
-  `pull_request_target`.
-- Logs of this public repository are public. No job prints environment values or local paths.
-- A push event lists at most 2048 commits. The jobs use `git rev-list` on a full clone.
+- github.com no tiene hooks pre-receive. Actions se ejecuta después de aceptar el push. Marca la
+  ejecución en rojo; nunca rechaza el push. Un commit malo en `ORIGINAL`, `develop` o `main` se
+  corrige con un commit nuevo.
+- En GitHub solo los rulesets rechazan un push. Los rulesets no conocen los bloques `Files:`, el
+  squash ni las ramas TESTING. La protección de push de secret scanning es una función aparte de
+  GitHub, no una comprobación de la suite.
+- Los rulesets solo cubren ramas y etiquetas. Las referencias ocultas `refs/ot/<v>/<ot>` no se
+  pueden proteger, y un push de ellas no lanza ningún evento de Actions. Las protegen el hook
+  local `pre-push` y la comprobación semanal.
+- Un ruleset que exige pull requests rechaza todo push directo salvo el de un actor con bypass.
+  Ese actor es el administrador del repositorio. Los agentes de esta máquina usan las credenciales
+  del humano, así que el bypass también está a su alcance. Los permisos de Claude Code no son una
+  frontera de seguridad.
+- GitHub no tiene botón de fusión fast-forward. Las fusiones con squash y con rebase escriben un
+  commit nuevo con un SHA nuevo. Un push directo de la cabecera de la PR a la rama base (solo el
+  actor con bypass) conserva el SHA y marca la PR como fusionada.
+- El autor de una PR no puede aprobarla. Las aprobaciones obligatorias se quedan en 0. La
+  aprobación del humano es el comando `git publicar --version <v> --completar` (ver el
+  procedimiento).
+- Una comprobación de estado obligatoria que nunca informa queda pendiente para siempre. Los jobs
+  obligatorios no tienen filtro `paths:` a nivel de workflow; siempre se ejecutan y deciden
+  dentro.
+- Los eventos `schedule` y `delete` ejecutan el fichero de workflow de la rama por defecto
+  (`main`). La comprobación semanal y las de borrado empiezan a funcionar cuando `main` contiene
+  los workflows.
+- Las pull requests desde forks reciben un token de solo lectura y ningún secreto. Ningún workflow
+  usa `pull_request_target`.
+- Los logs de este repositorio público son públicos. Ningún job imprime valores de entorno ni
+  rutas locales.
+- Un evento de push lista como máximo 2048 commits. Los jobs usan `git rev-list` sobre un clon
+  completo.
 
-## Refuse or report, per check
+## Rechazar o informar, por comprobación
 
-Terms used below:
+Términos usados a continuación:
 
-- **Refuse**: a local hook (`pre-commit`, `commit-msg` or `pre-push`) stops the commit or the push
-  on your machine.
-- **Ruleset**: GitHub refuses the push. Only the rulesets listed in `.github/repo-settings.json`
-  do this.
-- **Report**: the Actions run goes red after the push. A notice is shown but does not count as a
-  finding.
+- **Rechazar**: un hook local (`pre-commit`, `commit-msg` o `pre-push`) detiene el commit o el
+  push en tu máquina.
+- **Ruleset**: GitHub rechaza el push. Solo lo hacen los rulesets listados en
+  `.github/repo-settings.json`.
+- **Informar**: la ejecución de Actions se pone en rojo después del push. Un aviso se muestra,
+  pero no cuenta como hallazgo.
 
-| Check | Refused locally | Reported by Actions |
+| Comprobación | Rechazado en local | Informado por Actions |
 | --- | --- | --- |
-| names | invalid or reserved branch name; a final branch behind its parent (bypass: `QUALITY_SKIP_PARENT_CHECK=1`); a `CHECKPOINT-*` branch on origin | the same; a `CHECKPOINT-*` creation is also refused by a ruleset |
-| messages | Conventional Commits rules, `Files:` block, AI co-author lines (G4), `Generated with` lines, `fixup!`, `squash!`, `amend!` subjects on `ORIGINAL`, `develop` or `main` (G5) | the same, except: fork and bot PR commits give notices (G4 stays an error); a commit made in the GitHub web editor gives a notice (G6) |
-| history | merges into an `ORIGINAL` branch, history rewrites, TESTING branch leaks | the same; a forced push to a shared ref; a squash whose `Squashed:` names a TESTING, SPIKE, REVIEW, QUARANTINE, CHECKPOINT or ATTEMPT branch |
-| tags | release tag not annotated, wrong name, `VERSION`, `CHANGELOG.md` or badge not updated (TC1); moving or deleting a tag on origin (TC4); a `refs/tags/ot/*` tag, or moving or deleting `refs/ot/<v>/<ot>` (TC3); deleting `develop` or `main` (TC6); a `main` update that is not a fast-forward to a release-tagged `develop` commit (TC5, G2) | the same; a combined version that drops an absorbed tag or `## <v>` section (TC2); deleting `<F>/ORIGINAL` that has child branches (G7, notice) |
-| develop | a `develop` commit that is not a release commit (`chore(release): <tag>`, optional `(#<n>)`, `Refs: <v>/RELEASE -> develop`) or a bug-row commit (G1) | the same; a missing tag is pending on a `develop` event and an error in the weekly run; with delivery `pr`, a commit without a merged PR |
-| specials | CHANGELOG or badge changed outside `DOCS` branches; special-branch path rules | the same; the FORMAT check runs in the image and is skipped with a notice when no image is available |
-| gate | the quality gate on the staged files (`pre-commit`) | the gate on the files changed in the range; a full scan is report-only while `full-scan-blocking` is false |
-| CI rules | nothing | a `.github/quality-rules.json` default weakened without a `why` key (G8, only when the file changed) |
-| selftest | the test stage of `pre-push` | the full suite on the pushed code |
+| names | nombre de rama no válido o reservado; una rama final por detrás de su padre (bypass: `QUALITY_SKIP_PARENT_CHECK=1`); una rama `CHECKPOINT-*` en origin | lo mismo; además, un ruleset rechaza la creación de un `CHECKPOINT-*` |
+| messages | reglas de Conventional Commits, bloque `Files:`, líneas de coautor de IA (G4), líneas `Generated with`, asuntos `fixup!`, `squash!`, `amend!` en `ORIGINAL`, `develop` o `main` (G5) | lo mismo, salvo: los commits de PR de forks y bots dan avisos (G4 sigue siendo error); un commit hecho en el editor web de GitHub da un aviso (G6) |
+| history | fusiones en una rama `ORIGINAL`, reescrituras de historial, fugas de ramas TESTING | lo mismo; un push forzado a una referencia compartida; un squash cuyo `Squashed:` nombra una rama TESTING, SPIKE, REVIEW, QUARANTINE, CHECKPOINT o ATTEMPT |
+| tags | etiqueta de entrega no anotada, con nombre erróneo, o `VERSION`, `CHANGELOG.md` o badge sin actualizar (TC1); mover o borrar una etiqueta en origin (TC4); una etiqueta `refs/tags/ot/*`, o mover o borrar `refs/ot/<v>/<ot>` (TC3); borrar `develop` o `main` (TC6); una actualización de `main` que no sea un fast-forward a un commit de `develop` con etiqueta de entrega (TC5, G2) | lo mismo; una versión combinada que pierde una etiqueta o una sección `## <v>` absorbida (TC2); borrar `<F>/ORIGINAL` cuando tiene ramas hijas (G7, aviso) |
+| develop | un commit de `develop` que no sea un commit de entrega (`chore(release): <tag>`, con `(#<n>)` opcional, `Refs: <v>/RELEASE -> develop`) ni un commit de fila de error (G1) | lo mismo; una etiqueta ausente queda pendiente en un evento de `develop` y es error en la ejecución semanal; con entrega `pr`, un commit sin PR fusionada |
+| specials | CHANGELOG o badge cambiados fuera de ramas `DOCS`; reglas de rutas de las ramas especiales | lo mismo; la comprobación FORMAT se ejecuta en la imagen y se omite con un aviso cuando no hay imagen disponible |
+| gate | la puerta de calidad sobre los ficheros preparados (`pre-commit`) | la puerta sobre los ficheros cambiados en el rango; un escaneo completo solo informa mientras `full-scan-blocking` sea false |
+| reglas de CI | nada | un valor por defecto de `.github/quality-rules.json` relajado sin clave `why` (G8, solo cuando el fichero ha cambiado) |
+| selftest | la etapa de pruebas de `pre-push` | la batería completa sobre el código subido |
 
-The weekly run (`flow.yml` with `weekly: true`, on the default branch) checks every first-parent
-commit of `develop` and `main`, every release tag and every `refs/ot/*` ref. Findings listed in
-`.github/history-baseline.json` (`{sha, check}` pairs) are notices; any other finding is an error.
+La ejecución semanal (`flow.yml` con `weekly: true`, sobre la rama por defecto) comprueba cada
+commit first-parent de `develop` y `main`, cada etiqueta de entrega y cada referencia
+`refs/ot/*`. Los hallazgos listados en `.github/history-baseline.json` (pares `{sha, check}`) son
+avisos; cualquier otro hallazgo es un error.
 
-## Check-to-hook table
+## Tabla de comprobaciones y hooks
 
-The flow checks are one shared function per rule. The CI command is
-`scripts/ci-flow-check.sh <check>`; the local hook calls the same function (`fc_<check>_local`)
-for every pushed ref.
+Cada regla de las comprobaciones de flujo es una función compartida. El comando de CI es
+`scripts/ci-flow-check.sh <check>`; el hook local llama a la misma función (`fc_<check>_local`)
+por cada referencia subida.
 
-| Check (CI name) | Part file | Local entry | Runs in CI |
+| Comprobación (nombre en CI) | Fichero | Entrada local | Se ejecuta en CI |
 | --- | --- | --- | --- |
-| `names` | `names.sh` | `pre-push`, `fc_names_local` | yes |
-| `messages` | `messages.sh` | `commit-msg` | yes |
-| `messages` | `messages-coauthor.sh` | `commit-msg`, `pre-push` (`fc_messages_coauthor_local`) | yes |
-| `messages` | `messages-fork.sh` | none | yes (fork and bot PRs) |
-| `history` | `history.sh` | `pre-push` (FG4 and TESTING guards in the hook itself; no `fc_history_local`) | yes |
-| `tags` | `tags.sh` | `pre-push` tag stage, `fc_tags_local` | yes |
-| `tags` | `tags-immutable.sh` | `pre-push`, `fc_tags_immutable_local` | yes |
-| `tags` | `tags-refs.sh` | `pre-push`, `fc_tags_refs_local` | yes |
-| `tags` | `tags-main.sh` | `pre-push`, `fc_tags_main_local` | yes |
-| `tags` | `tags-trace.sh` | none | yes (weekly, combined versions) |
-| `develop` | `develop.sh` | `pre-push`, `fc_develop_local` | yes |
-| `develop` | `develop-pr.sh` | none | yes (delivery `pr`) |
-| `specials` | `specials.sh` | `pre-commit` (special paths, `special_check_staged`) and `pre-push` (`fc_specials_local`) | yes |
+| `names` | `names.sh` | `pre-push`, `fc_names_local` | sí |
+| `messages` | `messages.sh` | `commit-msg` | sí |
+| `messages` | `messages-coauthor.sh` | `commit-msg`, `pre-push` (`fc_messages_coauthor_local`) | sí |
+| `messages` | `messages-fork.sh` | ninguna | sí (PR de forks y bots) |
+| `history` | `history.sh` | `pre-push` (protecciones FG4 y TESTING en el propio hook; no hay `fc_history_local`) | sí |
+| `tags` | `tags.sh` | etapa de etiquetas de `pre-push`, `fc_tags_local` | sí |
+| `tags` | `tags-immutable.sh` | `pre-push`, `fc_tags_immutable_local` | sí |
+| `tags` | `tags-refs.sh` | `pre-push`, `fc_tags_refs_local` | sí |
+| `tags` | `tags-main.sh` | `pre-push`, `fc_tags_main_local` | sí |
+| `tags` | `tags-trace.sh` | ninguna | sí (semanal, versiones combinadas) |
+| `develop` | `develop.sh` | `pre-push`, `fc_develop_local` | sí |
+| `develop` | `develop-pr.sh` | ninguna | sí (entrega `pr`) |
+| `specials` | `specials.sh` | `pre-commit` (rutas especiales, `special_check_staged`) y `pre-push` (`fc_specials_local`) | sí |
 
-## Delivery modes
+## Modos de entrega
 
-The policy key `branches.delivery` decides how `git publicar` lands a release on `develop` and how
-`main` moves. Values: `push`, `pr`, `auto`. The default is `auto`. This repository sets `pr` in
-`.github/quality-rules.json`.
+La clave de política `branches.delivery` decide cómo `git publicar` lleva una entrega a `develop`
+y cómo se mueve `main`. Valores: `push`, `pr`, `auto`. El valor por defecto es `auto`. Este
+repositorio fija `pr` en `.github/quality-rules.json`.
 
-| Mode | Release lands on `develop` | `main` moves |
+| Modo | La entrega llega a `develop` con | `main` se mueve con |
 | --- | --- | --- |
-| `push` | one atomic push of `develop`, the tag and the removal of `<v>/RELEASE` | fast-forward push |
-| `pr` | pull request `<v>/RELEASE -> develop`, completed by `--completar` | pull request `develop -> main`, fast-forward |
-| `auto` | `pr` when the provider says the target branch requires a pull request, else `push` | same as the resolved mode |
+| `push` | un push atómico de `develop`, la etiqueta y el borrado de `<v>/RELEASE` | push fast-forward |
+| `pr` | pull request `<v>/RELEASE -> develop`, completada con `--completar` | pull request `develop -> main`, fast-forward |
+| `auto` | `pr` cuando el proveedor dice que la rama destino exige pull request; si no, `push` | igual que el modo resuelto |
 
-How `auto` decides: the provider for origin's host must exist and `gh` must be logged in. A
-read-only call decides whether a `pull_request` rule applies. An unknown host, no `gh`, no login
-or an API error falls back to `push`, with one line that says so.
+Cómo decide `auto`: debe existir el proveedor para el host de origin y `gh` debe tener la sesión
+iniciada. Una llamada de solo lectura decide si se aplica una regla `pull_request`. Un host
+desconocido, sin `gh`, sin sesión o un error de la API hacen que se use `push`, con una línea que
+lo dice.
 
-If a direct push is refused because the remote requires a pull request (GitHub `GH013`), the
-resume state is kept and the message says to set `branches.delivery` to `pr` (`gh auth login`
-is needed).
+Si se rechaza un push directo porque el remoto exige una pull request (GitHub `GH013`), se
+conserva el estado para reanudar y el mensaje indica que pongas `branches.delivery` a `pr` (hace
+falta `gh auth login`).
 
-`git bug-conocido` with delivery `pr` delivers its `KNOWN_BUGS.md` row through a short-lived
-`<version>/bug/<slug>-<sha7>` branch and a pull request.
+Con entrega `pr`, `git bug-conocido` entrega su fila de `KNOWN_BUGS.md` mediante una rama efímera
+`<version>/bug/<slug>-<sha7>` y una pull request.
 
-## Release PR runbook
+## Procedimiento de entrega con PR
 
-Steps for a release when `branches.delivery` is `pr`. Every step is run by the human: `git
-publicar` is human only (GIT-COMMANDS, `Who:`), and `--completar` and `--main` are also denied to
-agents by the permission lists (PG1).
+Pasos de una entrega cuando `branches.delivery` es `pr`. Todos los ejecuta el humano: `git
+publicar` es solo humano (GIT-COMMANDS, `Who:`), y las listas de permisos además deniegan
+`--completar` y `--main` a los agentes (PG1).
 
-1. Build the release commit and open the PR:
+1. Construye el commit de entrega y abre la PR:
 
    ```bash
    git publicar --version <v>
    ```
 
-   This creates the single `chore(release): <tag>` commit on `<v>/RELEASE` (on top of `develop`),
-   creates the annotated tag locally (not pushed), pushes `<v>/RELEASE` with a lease from a fresh
-   fetch, opens the PR `<v>/RELEASE -> develop` and records it in
-   `git config qs.publish.<v>.pr`. `develop` does not move. The next command is printed.
+   Crea el único commit `chore(release): <tag>` en `<v>/RELEASE` (encima de `develop`), crea la
+   etiqueta anotada en local (sin subirla), sube `<v>/RELEASE` con un lease basado en un fetch
+   reciente, abre la PR `<v>/RELEASE -> develop` y la registra en
+   `git config qs.publish.<v>.pr`. `develop` no se mueve. Imprime el siguiente comando.
 
-2. Review the PR in the forge. Wait until the required checks (`ci / plan`, `ci / flow`,
-   `ci / quality`, `ci / selftest`) are green. A squash by the provider may add `(#<n>)` to the
-   subject; this is accepted (TODO(confirm) live with `COMMIT_OR_PR_TITLE`).
+2. Revisa la PR en la forja. Espera a que las comprobaciones obligatorias (`ci / plan`,
+   `ci / flow`, `ci / quality`, `ci / selftest`) estén en verde. Un squash del proveedor puede
+   añadir `(#<n>)` al asunto y se acepta: `.github/repo-settings.json` fija
+   `squash_merge_commit_title` a `COMMIT_OR_PR_TITLE`, la comprobación `develop` (G1) admite ese
+   sufijo y `--completar` compara el árbol, no el asunto.
 
-3. Land the release:
+3. Completa la entrega:
 
    ```bash
    git publicar --version <v> --completar
    ```
 
-   A plain re-run of `git publicar --version <v>` also resumes. The command refuses when the PR is
-   closed, when its head differs from the `<v>/RELEASE` tip, or when a required check is pending
-   or red; nothing changes in that case. Then one of these paths runs:
+   Repetir sin más `git publicar --version <v>` también reanuda. El comando se niega cuando la PR
+   está cerrada, cuando su cabecera difiere de la punta de `<v>/RELEASE` o cuando una
+   comprobación obligatoria está pendiente o en rojo; en ese caso no cambia nada. Después sigue
+   uno de estos caminos:
 
-   - (a) The PR head fast-forwards `develop`: one atomic push of `develop` and the tag. The
-     provider marks the PR merged. `<v>/RELEASE` is deleted after the provider reports the merge.
-   - (b) The push is refused because a pull request is required: the commit is merged with
-     squash through the provider. The new commit is verified (one parent, same tree as
-     `<v>/RELEASE`, same message apart from a `(#<n>)` suffix). The local tag is moved onto it
-     and pushed.
-   - (c) The PR was already merged with the button: the same verification as (b), then the tag.
+   - (a) La cabecera de la PR hace fast-forward de `develop`: un push atómico de `develop` y la
+     etiqueta. El proveedor marca la PR como fusionada. `<v>/RELEASE` se borra cuando el
+     proveedor informa de la fusión.
+   - (b) El push se rechaza porque se exige una pull request: el comando para y pide al humano que
+     fusione la PR en la web (squash) y repita `--completar`, que sigue por (c).
+   - (c) La PR ya está fusionada: se comprueba que el commit de fusión está en `develop` y tiene el
+     mismo árbol que `<v>/RELEASE`; la etiqueta local se pone en él y se sube. Que tenga un solo
+     padre y el asunto de release lo comprueba CI (G1).
 
-   A failed verification keeps `<v>/RELEASE`, the tag and the resume state, and prints the exact
-   recovery command.
+   Si la verificación falla, se conservan `<v>/RELEASE`, la etiqueta y el estado para reanudar, y
+   se imprime el comando exacto de recuperación.
 
-4. Move `main` (human only):
+4. Mueve `main` (solo el humano):
 
    ```bash
    git publicar --main [<tag>]
    git publicar --main [<tag>] --completar
    ```
 
-   The target is a release-tagged commit on the first-parent history of `develop` (default: the
-   newest). With delivery `pr`, `--main` opens the pull request `develop -> main` only when the
-   `develop` tip is the tagged commit; `--completar` then pushes the fast-forward only. A
-   non-fast-forward target is refused. `main` is never merged by squash or by merge commit; a
-   refused fast-forward push needs the bypass actor.
+   El destino es un commit con etiqueta de entrega del historial first-parent de `develop` (por
+   defecto, el más reciente). Con entrega `pr`, `--main` abre la pull request `develop -> main`
+   solo cuando la punta de `develop` es el commit etiquetado; después `--completar` solo hace el
+   push fast-forward. Un destino que no sea fast-forward se rechaza. `main` nunca se fusiona con
+   squash ni con commit de fusión; si se rechaza el push fast-forward, hace falta el actor con
+   bypass.
 
-To forget the publish state of a version, run `git publicar --reset --version <v>`.
+Para olvidar el estado de publicación de una versión, ejecuta
+`git publicar --reset --version <v>`.
 
-## Fork and bot pull requests
+## Pull requests de forks y bots
 
-- Pull requests from forks must target `develop`. Any other target is an error.
-- Commit message and `Files:` findings on fork PRs are notices. AI co-author lines (G4) stay an
-  error.
-- Never merge a fork PR with the button.
-- Adoption (human): run `git nr <task>` in the version tree, apply the PR as one commit with
-  `git cherry-pick -n <base>..<head>`, and write one commit with a `Reviewed-by:` trailer and a
-  `Co-authored-by:` trailer for the contributor. Close the PR with a link to the adopted commit.
-- Dependabot branches (`dependabot/**`) pass the branch-name check through the `branches.allow`
-  key (`^dependabot/`). They are handled like fork PRs. Dependabot updates GitHub Actions weekly
-  and targets `develop`.
+- Las pull requests desde forks deben apuntar a `develop`. Cualquier otro destino es un error.
+- En las PR de forks, los hallazgos de mensaje de commit y de `Files:` son avisos. Las líneas de
+  coautor de IA (G4) siguen siendo un error.
+- Nunca fusiones una PR de fork con el botón.
+- Adopción (humano): ejecuta `git nr <task>` en el árbol de la versión, aplica la PR como un solo
+  commit con `git cherry-pick -n <base>..<head>` y escribe un commit con un trailer
+  `Reviewed-by:` y un trailer `Co-authored-by:` para quien contribuyó. Cierra la PR con un enlace
+  al commit adoptado.
+- Las ramas de Dependabot (`dependabot/**`) pasan la comprobación de nombres gracias a la clave
+  `branches.allow` (`^dependabot/`). Se tratan como las PR de forks. Dependabot actualiza GitHub
+  Actions cada semana y apunta a `develop`.
 
-## Reproduce a red push locally
+## Reproducir en local un push en rojo
 
-1. Open the red step of the `ci / flow` job. Its name is the check: `names`, `messages`,
-   `history`, `tags`, `specials` or `develop`. The annotations give the file and the message.
-2. Take `before` and `after` from the push event in the job log. Omit `--before` for a new ref.
-3. Run the check on your branch:
+1. Abre el paso en rojo del job `ci / flow`. Su nombre es la comprobación: `names`, `messages`,
+   `history`, `tags`, `specials` o `develop`. Las anotaciones dan el fichero y el mensaje.
+2. Toma `before` y `after` del evento de push en el log del job. Omite `--before` si la
+   referencia es nueva.
+3. Ejecuta la comprobación en tu rama:
 
    ```bash
    bash scripts/ci-flow-check.sh <check> --ref refs/heads/<branch> --before <sha> --after <sha>
    ```
 
-   The default remote is `origin`; use `--remote <name>` for another one. The exit code is 0 when
-   there is no finding, 1 when there is at least one, and 2 for a usage error or an unknown check.
-   Each finding is one line: `<check>: <ref>: <message>; fix: <hint>`.
+   El remoto por defecto es `origin`; usa `--remote <name>` para otro. El código de salida es 0
+   si no hay hallazgos, 1 si hay al menos uno y 2 ante un error de uso o una comprobación
+   desconocida. Cada hallazgo es una línea: `<check>: <ref>: <message>; fix: <hint>`.
 
-4. Fix the commit (for example, rewrite the message on your own branch and push again). Do not use
-   `--no-verify` to get past a local refusal: the same rule runs on the server and turns the
-   check red.
+4. Corrige el commit (por ejemplo, reescribe el mensaje en tu propia rama y vuelve a subir). No
+   uses `--no-verify` para saltarte un rechazo local: la misma regla se ejecuta en el servidor y
+   pone la comprobación en rojo.
 
-To see the annotation format used by Actions, set `QS_CI_FORMAT=github` before the command.
+Para ver el formato de anotaciones que usa Actions, define `QS_CI_FORMAT=github` antes del
+comando.
 
-## Manual settings fallback (human only)
+## Ajustes manuales de respaldo (solo el humano)
 
-The GitHub settings are code: `.github/repo-settings.json`, applied by `scripts/gh-settings.sh`
-(command `git configurar-github`). Only the human runs it. Agents are denied by their permissions.
+Los ajustes de GitHub son código: `.github/repo-settings.json`, aplicado por
+`scripts/gh-settings.sh` (comando `git configurar-github`). Solo lo ejecuta el humano. Los
+agentes lo tienen denegado por sus permisos.
 
-- `git configurar-github --diff`: read-only; shows the differences between the JSON and GitHub.
-- `git configurar-github --apply`: changes only the differences; running it again changes nothing.
-- `git configurar-github --prune`: also deletes rulesets that are not in the JSON (for example an
-  old `ot-tags` ruleset). TODO(confirm) the full option list of the final command.
+- `git configurar-github --diff`: solo lectura; muestra las diferencias entre el JSON y GitHub.
+  Es el modo por defecto.
+- `git configurar-github --apply`: cambia solo las diferencias; volver a ejecutarlo no cambia
+  nada.
+- `git configurar-github --apply --prune`: además borra los rulesets que no estén en el JSON (por
+  ejemplo, un antiguo ruleset `ot-tags`). `--prune` solo se admite con `--apply`.
+- Opciones adicionales: `--repo owner/repo` (por defecto se deduce de la URL de `origin`),
+  `--config file` (por defecto, `.github/repo-settings.json` de la suite) y `-h` o `--help`.
 
-The command refuses when `gh` is not logged in, when a token comes from a tracked file, and when
-origin is not GitHub. It never stores a token. Run `--diff` first. Apply the settings only after
-8.1.0 is on `develop`, because the `pr` rules need the publish path of 8.1.0.
+El comando se niega cuando `gh` no tiene la sesión iniciada, cuando un token procede de un
+fichero versionado y cuando origin no es GitHub. Nunca guarda un token. Ejecuta antes `--diff`.
+Aplica los ajustes solo cuando 8.1.0 esté en `develop`, porque las reglas `pr` necesitan la vía
+de publicación de 8.1.0.
 
-If the command cannot run, apply the same values by hand in the repository settings on GitHub, with
-`.github/repo-settings.json` as the list of values and names (TODO(confirm) the exact menu paths).
-Every ruleset must give the repository admin role the bypass with `always`.
+Si el comando no puede ejecutarse, aplica a mano los mismos valores en los ajustes del
+repositorio en GitHub, usando `.github/repo-settings.json` como lista de valores y nombres. Cada
+ruleset debe conceder al rol de administrador del repositorio el bypass con `always`.
 
-## [live] checklist for the human
+## Lista de comprobaciones [live] para el humano
 
-These checks need the real repository and cannot run in the test suite. Tick each one after the
-first real run and record the date.
+Estas comprobaciones necesitan el repositorio real y no pueden ejecutarse en la batería de
+pruebas. Marca cada una tras la primera ejecución real y anota la fecha.
 
-- [ ] GJ8: a second Actions run restores the Buildx GHA cache; the fast path (nothing new) ends
-  in under 1 minute.
-- [ ] FJ8: a push made with `--no-verify` of a bad commit message to a scratch branch turns
-  `ci / flow` red. Delete events and weekly runs are checked once `main` holds the workflows.
-- [ ] RS10: after `git configurar-github --apply`, `--diff` reports no differences; a push of
-  `x/CHECKPOINT-y` is refused; a force-push to a scratch `*/ORIGINAL` branch is refused; an update
-  of a release tag is refused; with delivery `pr`, a direct push to `develop` by a non-bypass
-  account is refused.
-- [ ] ST5: the `selftest` job finishes in under 20 minutes with a warm tool cache.
+- [ ] GJ8: una segunda ejecución de Actions restaura la caché GHA de Buildx; la vía rápida (nada
+  nuevo) termina en menos de 1 minuto.
+- [ ] FJ8: un push hecho con `--no-verify` de un mensaje de commit malo a una rama de usar y
+  tirar pone `ci / flow` en rojo. Los eventos de borrado y las ejecuciones semanales se
+  comprueban cuando `main` contenga los workflows.
+- [ ] RS10: después de `git configurar-github --apply`, `--diff` no informa de diferencias; se
+  rechaza un push de `x/CHECKPOINT-y`; se rechaza un force-push a una rama `*/ORIGINAL` de usar
+  y tirar; se rechaza la actualización de una etiqueta de entrega; con entrega `pr`, se rechaza
+  un push directo a `develop` desde una cuenta sin bypass.
+- [ ] ST5: el job `selftest` termina en menos de 20 minutos con la caché de herramientas
+  caliente.
+- [ ] Squash: ver qué asunto escribe GitHub con `COMMIT_OR_PR_TITLE` al fusionar una PR de
+  entrega.
+- [ ] Ajustes manuales: confirmar las rutas de menú de GitHub para aplicar a mano
+  `.github/repo-settings.json`.

@@ -2,23 +2,24 @@
 
 <!-- qs:version --><a href="CHANGELOG.md"><img alt="version 7.2.0" src="https://img.shields.io/badge/version-7.2.0-blue"></a><!-- /qs:version -->
 
-Deterministic quality gate for your repositories: on every **commit** and **push** it checks
-the encoding, formats and analyses the code, and **blocks** the operation when it does not meet
-the rules. It does not matter who writes the code (you, your team or an AI agent): it does not
-enter the repository unless it passes. Everything runs in Docker, offline, on Linux, Windows
-(Git Bash + Docker Desktop) and macOS. On top of the gate: a branch model with versioned
-releases (git aliases), the standard repository files, and an AI-agent layer.
+Puerta de calidad determinista para tus repositorios: en cada **commit** y **push** comprueba la
+codificación, da formato y analiza el código, y **bloquea** la operación cuando no cumple las
+reglas. No importa quién escriba el código (tú, tu equipo o un agente de IA): no entra en el
+repositorio si no pasa. Todo se ejecuta en Docker, sin conexión, en Linux, Windows (Git Bash +
+Docker Desktop) y macOS. Encima de la puerta: un modelo de ramas con versiones liberadas (alias de
+git), los ficheros estándar del repositorio y una capa para agentes de IA.
 
-> Work in progress: AI-agent development is only tested and configured with Claude Code.
-> OpenCode and other models, the model gateway and the ai-stack database are not functional yet.
+> Trabajo en curso: el desarrollo con agentes de IA solo está probado y configurado con Claude Code.
+> OpenCode y otros modelos, la pasarela de modelos y la base de datos de ai-stack todavía no
+> funcionan.
 
-## Requirements
+## Requisitos
 
-- **Git** 2.38 or newer (Git Bash on Windows) and **Docker** running.
-- Nothing else in the target repository: every formatter and linter lives in the image.
-- Network only the first time a language is installed (image build).
+- **Git** 2.38 o posterior (Git Bash en Windows) y **Docker** en ejecución.
+- Nada más en el repositorio de destino: cada formateador y linter vive en la imagen.
+- Red solo la primera vez que se instala un lenguaje (construcción de la imagen).
 
-## Quick start
+## Inicio rápido
 
 ```bash
 # once per machine (the only script you run by hand): unzip the suite somewhere stable, then
@@ -32,10 +33,10 @@ git add -A && git commit -m "chore: initial project skeleton"   # installs the t
 git ayuda                                    # the manual of every git command
 ```
 
-Step by step, updates and removal: [INSTALL.md](INSTALL.md). Every command:
+Paso a paso, actualizaciones y desinstalación: [INSTALL.md](INSTALL.md). Todos los comandos:
 [docs/GIT-COMMANDS.md](docs/GIT-COMMANDS.md).
 
-## What happens
+## Qué ocurre
 
 ```text
 git commit
@@ -50,80 +51,83 @@ git commit
             └─ formatted files are re-staged into the same commit; log: .git/quality-suite/
 ```
 
-`git push` runs the same pipeline in **check** mode on the pushed commits, then the project
-tests and an optional heavy command (`QUALITY_HEAVY_CMD="mvn -B verify"`). CI runs
-`scripts/ci-check.sh`.
+`git push` ejecuta el mismo proceso en modo **comprobación** sobre los commits enviados, después
+los tests del proyecto y un comando pesado opcional (`QUALITY_HEAVY_CMD="mvn -B verify"`). La CI
+ejecuta `scripts/ci-check.sh`.
 
-## Day to day
+## Uso diario
 
-| Command | Does |
+| Comando | Hace |
 | --- | --- |
-| `git ayuda [command]` | the manual of every git command (also given to the AI agents as a skill) |
-| `git commit` / `git push` | the gate (above); bypass once with `--no-verify`, CI still checks |
-| `git encoding [--fix]` | encoding of the changed files; `--fix` repairs a wrong-encoding save |
-| `git np patch` | next version tree from develop (`6.22.7/ORIGINAL`, VERSION and pom.xml written) |
-| `git np <ot>` / `git nr <name>` | a parent / final branch under the current ORIGINAL |
-| `git subir` / `git integra` | bring the parent in / integrate into the parent |
-| `git arbol` / `git es` | show the branch tree / create one from stdin |
-| `git changelog` → `git release` → `git publicar` | preview, prepare `<version>/RELEASE` (CHANGELOG.md, badge), merge into develop |
-| `git nv <version> --from <branch>` / `git combinar` | a version tree from any branch / join several RELEASE |
-| `git repo-files` | create the missing standard repository files |
-| `git ia [--actualizar]` | AI agent files (AGENTS.md, skills, subagents), kept out of the repository |
-| `git actualizar-suite` | update the suite on this machine |
+| `git ayuda [comando]` | el manual de cada comando git (también se entrega a los agentes de IA como skill) |
+| `git commit` / `git push` | la puerta (arriba); saltarla una vez con `--no-verify`, la CI sigue comprobando |
+| `git encoding [--fix]` | codificación de los ficheros cambiados; `--fix` repara un guardado con codificación incorrecta |
+| `git np patch` | árbol de la siguiente versión desde develop (`6.22.7/ORIGINAL`, VERSION y pom.xml escritos) |
+| `git np <ot>` / `git nr <name>` | una rama padre / final bajo el ORIGINAL actual |
+| `git subir` / `git integra` | traer el padre / integrar en el padre |
+| `git arbol` / `git es` | mostrar el árbol de ramas / crearlo desde stdin |
+| `git changelog` → `git release` → `git publicar` | vista previa, preparar `<version>/RELEASE` (CHANGELOG.md, insignia), fusionar en develop |
+| `git nv <version> --from <branch>` / `git combinar` | árbol de versión desde cualquier rama / unir varios RELEASE |
+| `git repo-files` | crear los ficheros estándar del repositorio que falten |
+| `git ia [--actualizar]` | ficheros de agentes de IA (AGENTS.md, skills, subagentes), fuera del repositorio |
+| `git actualizar-suite` | actualizar la suite en esta máquina |
 
-Branch model and release: [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md). Rules file:
+Modelo de ramas y releases: [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md). Fichero de reglas:
 [docs/QUALITY-RULES.md](docs/QUALITY-RULES.md).
 
-## Main languages (excerpt of 184)
+## Lenguajes principales (extracto de 184)
 
-| Language | Syntax | Format | Lint (standard) | Deep (strict) |
+| Lenguaje | Sintaxis | Formato | Lint (estándar) | Profundo (estricto) |
 | --- | --- | --- | --- | --- |
 | Java | tree-sitter | google-java-format | Checkstyle, PMD (`--use-version`) | — |
-| JSP | built-in `<% %>` | built-in safe | PMD (JSP rules) | — |
-| PL/SQL | ZPA | built-in safe | ZPA | — |
-| Python | `ast` (target version) | Ruff format (+imports) | Ruff | mypy |
-| JS / TS | TypeScript parser | Prettier | ESLint | `tsc --noEmit` |
+| JSP | integrada `<% %>` | integrado seguro | PMD (reglas JSP) | — |
+| PL/SQL | ZPA | integrado seguro | ZPA | — |
+| Python | `ast` (versión objetivo) | Ruff format (+imports) | Ruff | mypy |
+| JS / TS | parser de TypeScript | Prettier | ESLint | `tsc --noEmit` |
 | HTML / CSS / SCSS | — | Prettier | html-validate, Stylelint | — |
-| SQL (dialect knob) | built-in | SQLFluff | SQLFluff | — |
+| SQL (dialecto) | integrada | SQLFluff | SQLFluff | — |
 | XML / JRXML | xmllint | xmllint `--format` | XSD (opt-in) | — |
-| Shell | `bash -n` and friends | shfmt | ShellCheck | — |
-| YAML | parse | yamlfmt | yamllint + subtype tools | — |
+| Shell | `bash -n` y similares | shfmt | ShellCheck | — |
+| YAML | análisis | yamlfmt | yamllint + herramientas del subtipo | — |
 | Markdown | — | markdownlint `--fix` | markdownlint | — |
 
-Full matrix and opt-in tools: [docs/LANGUAGES.md](docs/LANGUAGES.md). Pinned versions:
-[docs/VERSIONS.md](docs/VERSIONS.md).
+Matriz completa y herramientas opcionales: [docs/LANGUAGES.md](docs/LANGUAGES.md). Versiones
+fijadas: [docs/VERSIONS.md](docs/VERSIONS.md).
 
-## Documentation
+## Documentación
 
-| Read | For |
+| Leer | Para |
 | --- | --- |
-| [INSTALL.md](INSTALL.md) | install, update, remove; what lives where |
-| [docs/GIT-COMMANDS.md](docs/GIT-COMMANDS.md) | the manual of every git command: syntax, when, who (`git ayuda`) |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | working on the suite itself: tests, catalog, image |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | components, flows and decisions |
-| [API.md](API.md) | engine commands, hook variables, rules schema, gateway roles |
-| [FAQ.md](FAQ.md) · [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | questions and fixes |
-| [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) | branch model, versions, releases |
-| [docs/QUALITY-RULES.md](docs/QUALITY-RULES.md) | `.quality-rules.json`, encoding, commit messages |
-| [docs/REPO-FILES.md](docs/REPO-FILES.md) | standard repository files and their checks |
-| [docs/AI-SETUP.md](docs/AI-SETUP.md) · [docs/AI-DEMO.md](docs/AI-DEMO.md) | AI agents on top of the gate; free demo |
-| [docs/SKILLS.md](docs/SKILLS.md) · [docs/KNOWLEDGE-FLYWHEEL.md](docs/KNOWLEDGE-FLYWHEEL.md) | skills and norms map; design of the agent layer |
-| [docs/LOGGING.md](docs/LOGGING.md) · [docs/TESTING.md](docs/TESTING.md) · [docs/CODE_STYLE.md](docs/CODE_STYLE.md) | logs, project tests, code style |
-| [docs/GATEWAY-TOOLS.md](docs/GATEWAY-TOOLS.md) · [docs/PROVIDERS.md](docs/PROVIDERS.md) · [docs/MODELS.md](docs/MODELS.md) | related tools, model providers |
-| [CHANGELOG.md](CHANGELOG.md) · [ROADMAP.md](ROADMAP.md) | what changed, what comes next |
-| [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [SUPPORT.md](SUPPORT.md) | contributing, security, support |
+| [INSTALL.md](INSTALL.md) | instalar, actualizar, desinstalar; qué va dónde |
+| [docs/GIT-COMMANDS.md](docs/GIT-COMMANDS.md) | el manual de cada comando git: sintaxis, cuándo, quién (`git ayuda`) |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | trabajar en la propia suite: tests, catálogo, imagen |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | componentes, flujos y decisiones |
+| [API.md](API.md) | comandos del motor, variables de los hooks, esquema de reglas, roles de la pasarela |
+| [FAQ.md](FAQ.md) · [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | preguntas y soluciones |
+| [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) | modelo de ramas, versiones, releases |
+| [docs/QUALITY-RULES.md](docs/QUALITY-RULES.md) | `.quality-rules.json`, codificación, mensajes de commit |
+| [docs/REPO-FILES.md](docs/REPO-FILES.md) | ficheros estándar del repositorio y sus comprobaciones |
+| [docs/AI-SETUP.md](docs/AI-SETUP.md) · [docs/AI-DEMO.md](docs/AI-DEMO.md) | agentes de IA sobre la puerta; demo gratuita |
+| [docs/SKILLS.md](docs/SKILLS.md) · [docs/KNOWLEDGE-FLYWHEEL.md](docs/KNOWLEDGE-FLYWHEEL.md) | skills y mapa de normas; diseño de la capa de agentes |
+| [docs/LOGGING.md](docs/LOGGING.md) · [docs/TESTING.md](docs/TESTING.md) · [docs/CODE_STYLE.md](docs/CODE_STYLE.md) | logs, tests del proyecto, estilo de código |
+| [docs/GATEWAY-TOOLS.md](docs/GATEWAY-TOOLS.md) · [docs/PROVIDERS.md](docs/PROVIDERS.md) · [docs/MODELS.md](docs/MODELS.md) | herramientas relacionadas, proveedores de modelos |
+| [CHANGELOG.md](CHANGELOG.md) · [ROADMAP.md](ROADMAP.md) | qué ha cambiado, qué viene después |
+| [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [SUPPORT.md](SUPPORT.md) | contribuir, seguridad, soporte |
 
-## Limitations
+## Limitaciones
 
-- JSP gets PMD's JSP rules and PL/SQL gets ZPA, but no formatter exists for either (the built-in
-  safe formatter only fixes whitespace). 17 niche languages keep only the built-in checks.
-- Whole-project analysers (Clippy, golangci-lint, tsc, PHPStan, clang-tidy) need the project's
-  dependencies inside the container; offline they skip with a warning instead of failing.
-- Partial staging works: unstaged edits are set aside during the check and restored; if the
-  formatter touches lines right next to them, the commit stops and nothing changes.
-- Tool downloads are pinned by version; checksums can be pinned in `registry/src` (`sha256=`).
+- JSP recibe las reglas JSP de PMD y PL/SQL recibe ZPA, pero no existe formateador para ninguno de
+  los dos (el formateador integrado seguro solo corrige espacios). 17 lenguajes de nicho solo
+  mantienen las comprobaciones integradas.
+- Los analizadores de proyecto completo (Clippy, golangci-lint, tsc, PHPStan, clang-tidy) necesitan
+  las dependencias del proyecto dentro del contenedor; sin conexión se omiten con un aviso en lugar
+  de fallar.
+- La preparación parcial funciona: los cambios no preparados se apartan durante la comprobación y
+  se restauran; si el formateador toca líneas justo al lado, el commit se detiene y no cambia nada.
+- Las descargas de herramientas están fijadas por versión; los checksums se pueden fijar en
+  `registry/src` (`sha256=`).
 
-## License
+## Licencia
 
 <!-- qs:fill: the license of the suite (see LICENSE) -->
-See [LICENSE](LICENSE).
+Ver [LICENSE](LICENSE).

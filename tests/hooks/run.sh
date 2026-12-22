@@ -1157,7 +1157,7 @@ a1="$(cd "$T/nuevo" && git ayuda np)"
 a2="$(cd "$T/nuevo" && git ayuda nueva-version)"
 a3="$(cd "$T" && git ayuda)"
 grep -q '^### git np' <<<"$a1" && ! grep -q '^### git nr' <<<"$a1" && grep -q 'git nv' <<<"$a2" &&
-	grep -q '^## 2. Which command when' <<<"$a3" && ok "git ayuda: manual and one command (also outside a repository)" ||
+	grep -q '^## 2. Qué comando usar y cuándo' <<<"$a3" && ok "git ayuda: manual and one command (also outside a repository)" ||
 	{
 		echo "$a1" | head -5
 		fail "git ayuda"

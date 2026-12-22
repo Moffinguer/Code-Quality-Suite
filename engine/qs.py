@@ -552,7 +552,7 @@ class App:
                 "encoding, then 'Save with Encoding' -> UTF-8)",
                 flush=True,
             )
-            print("[quality-suite] Guide: docs/QUALITY-RULES.md, section 'Encoding'", flush=True)
+            print("[quality-suite] Guide: docs/QUALITY-RULES.md, section '`encoding`'", flush=True)
         for path in sorted(self.enc_warnings):
             for x in self.enc_warnings[path][:3]:
                 print(f"[quality-suite] WARN encoding {path}: {x}", flush=True)

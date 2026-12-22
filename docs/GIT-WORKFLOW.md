@@ -1,163 +1,165 @@
-# Git workflow - branch model and commands
+# Flujo de git: modelo de ramas y comandos
 
-Client-side workflow layered on the quality gate: hierarchical branches named after the
-version and the work order (OT), final branches rebased onto their parent, each level squashed
-into the level above, and two reviewed releases: one per OT (`<v>/<ot>/RELEASE`) and one per
-version (`<v>/RELEASE`), published to `develop` as ONE commit. The release writes `CHANGELOG.md`,
-the README version badge and the version in `VERSION` / `pom.xml`.
-Everything is a plain git alias. Enforcement is client-side (hooks) and, since 8.0.0, also on
-the server (CI flow checks, see [Server-side enforcement and delivery](#server-side-enforcement-and-delivery));
-`examples/ci/azure-pipelines-quality.yml` repeats the name check on the server.
+Flujo del lado del cliente, apoyado en la puerta de calidad: ramas jerárquicas con el nombre de la
+versión y de la orden de trabajo (OT), ramas finales rebasadas sobre su padre, cada nivel
+aplastado (squash) en el nivel superior, y dos publicaciones revisadas: una por OT
+(`<v>/<ot>/RELEASE`) y una por versión (`<v>/RELEASE`), que se publican en `develop` como UN
+solo commit. La publicación escribe `CHANGELOG.md`, la insignia de versión del README y la
+versión en `VERSION` / `pom.xml`.
+Todo son alias simples de git. La aplicación es del lado del cliente (hooks) y, desde la 8.0.0,
+también en el servidor (comprobaciones de flujo de CI, ver
+[Control en el servidor y entrega](#control-en-el-servidor-y-entrega));
+`examples/ci/azure-pipelines-quality.yml` repite la comprobación de nombres en el servidor.
 
-Version 5.0.0 changed the integration and release flow (`branches.flow = squash`). The 4.x flow
-(`merge`) still works for trees started with 4.x: see [Migrating from 4.x](#migrating-from-4x).
+La versión 5.0.0 cambió el flujo de integración y de publicación (`branches.flow = squash`). El flujo
+4.x (`merge`) sigue funcionando para los árboles iniciados con 4.x: ver [Migración desde 4.x](#migración-desde-4x).
 
-## Branch model
+## Modelo de ramas
 
 ```text
 develop
-├─ 6.22.6/ORIGINAL                         version (always a parent; Semantic Versioning)
+├─ 6.22.6/ORIGINAL                         versión (siempre es un padre; Semantic Versioning)
 │  └─ 6.22.6/188858/ORIGINAL               OT 188858
-│     └─ 6.22.6/188858/RF001/ORIGINAL      requirement RF001
-│        ├─ 6.22.6/188858/RF001/login      final branch
+│     └─ 6.22.6/188858/RF001/ORIGINAL      requisito RF001
+│        ├─ 6.22.6/188858/RF001/login      rama final
 │        └─ 6.22.6/188858/RF001/bank/ORIGINAL
 │           ├─ 6.22.6/188858/RF001/bank/bugfix
 │           └─ 6.22.6/188858/RF001/bank/payments
-└─ 6.22.6-SNAPSHOT/ORIGINAL                another version tree next to it (git nueva-version)
+└─ 6.22.6-SNAPSHOT/ORIGINAL                otro árbol de versión junto a él (git nueva-version)
    └─ 6.22.6-SNAPSHOT/188858/ORIGINAL ...
 ```
 
-- Segments: `<version>/<ot>/<detail>/...`, separated by `/`. A branch is never only
+- Segmentos: `<version>/<ot>/<detalle>/...`, separados por `/`. Una rama nunca es solo
   `<version>`.
-- **The version is a [Semantic Versioning](https://semver.org) version** without the `v`:
-  `6.22.6`, `7.0.0`, `6.22.6-SNAPSHOT`, `6.22.6-rc.1`. `6.22` or `6.22.6.1` are refused. A fix
-  after `6.22.6` is `6.22.7`; a pre-release of it is `6.22.7-rc.1` (it sorts before `6.22.7`).
-- **Parent branches end in `ORIGINAL`.** why: git stores refs as files and folders, so a
-  branch cannot have the same name as a folder of branches (`6.22.6/188858` and
-  `6.22.6/188858/login` cannot coexist: `cannot lock ref ... exists`). The parent lives
-  inside its own folder as `ORIGINAL`.
-- **Reserved leaves** (`ORIGINAL`, `RELEASE`, and `TESTING` under `flow = squash`) are refused as
-  ordinary segments, ignoring case. why: on Windows refs are case-insensitive files, so a folder
-  `release/` and a branch `RELEASE` cannot coexist.
-- Any other branch is **final** (no children). Turn it into a parent with
+- **La versión es una versión de [Semantic Versioning](https://semver.org)** sin la `v`:
+  `6.22.6`, `7.0.0`, `6.22.6-SNAPSHOT`, `6.22.6-rc.1`. `6.22` o `6.22.6.1` se rechazan. Una
+  corrección después de `6.22.6` es `6.22.7`; una preversión suya es `6.22.7-rc.1` (se ordena antes de `6.22.7`).
+- **Las ramas padre terminan en `ORIGINAL`.** por qué: git guarda las referencias como ficheros y
+  carpetas, así que una rama no puede tener el mismo nombre que una carpeta de ramas (`6.22.6/188858` y
+  `6.22.6/188858/login` no pueden coexistir: `cannot lock ref ... exists`). El padre vive
+  dentro de su propia carpeta como `ORIGINAL`.
+- **Hojas reservadas** (`ORIGINAL`, `RELEASE` y `TESTING` con `flow = squash`) se rechazan como
+  segmentos normales, sin distinguir mayúsculas. por qué: en Windows las referencias son ficheros
+  que no distinguen mayúsculas, así que una carpeta `release/` y una rama `RELEASE` no pueden coexistir.
+- Cualquier otra rama es **final** (sin hijos). Para convertirla en padre usa
   `git convertir-padre`.
-- **Siblings** share a folder (`bank/ORIGINAL`, `bank/bugfix`, `bank/payments`). The
-  **parent** of `<F>/<x>` is `<F>/ORIGINAL`; the parent of `<F>/ORIGINAL` is the
-  `ORIGINAL` one level up, and `develop` at the top. Derived from the name, so it is the
-  same for everyone and needs no stored metadata.
-- Several version trees can live side by side (`6.22.6`, `6.22.6-SNAPSHOT`, `6.22.7`). Each
-  one reaches `develop` through its own `RELEASE` branch, one at a time, or several are joined
-  first with `git combinar`.
+- Los **hermanos** comparten carpeta (`bank/ORIGINAL`, `bank/bugfix`, `bank/payments`). El
+  **padre** de `<F>/<x>` es `<F>/ORIGINAL`; el padre de `<F>/ORIGINAL` es el
+  `ORIGINAL` de un nivel superior, y `develop` en la cima. Se deduce del nombre, así que es el
+  mismo para todos y no necesita metadatos guardados.
+- Pueden convivir varios árboles de versión (`6.22.6`, `6.22.6-SNAPSHOT`, `6.22.7`). Cada
+  uno llega a `develop` por su propia rama `RELEASE`, uno a uno, o varios se unen antes
+  con `git combinar`.
 
-## Rules
+## Reglas
 
-| Branch | Gets parent changes by | Goes up by |
+| Rama | Recibe los cambios del padre por | Sube por |
 | --- | --- | --- |
-| final (`.../bugfix`) | **rebase** onto its `ORIGINAL` (`git subir`) | `git integra`: rebase, then **squash** into its `ORIGINAL` (one commit) |
-| parent (`.../ORIGINAL`) under an OT | **merge** of its parent (`git subir`); never rebased by hand: others build on it | `git integra`, once all its children are in: rebase onto the parent `ORIGINAL`, then squash into it |
-| OT `ORIGINAL` (`<v>/<ot>/ORIGINAL`) | merge of `<v>/ORIGINAL` | `git release` -> `<v>/<ot>/RELEASE` (OT release) |
-| `<v>/ORIGINAL` | merge of `develop` | `git release` -> `<v>/RELEASE` (version release, after every OT is released) |
-| `<v>/RELEASE` | `git subir` rebases it onto `develop` | `git publicar`: ONE commit on `develop` |
+| final (`.../bugfix`) | **rebase** sobre su `ORIGINAL` (`git subir`) | `git integra`: rebase y después **squash** en su `ORIGINAL` (un commit) |
+| padre (`.../ORIGINAL`) bajo una OT | **merge** de su padre (`git subir`); nunca se rebasa a mano: otros construyen sobre ella | `git integra`, cuando todos sus hijos están dentro: rebase sobre el `ORIGINAL` padre y después squash en él |
+| `ORIGINAL` de OT (`<v>/<ot>/ORIGINAL`) | merge de `<v>/ORIGINAL` | `git release` -> `<v>/<ot>/RELEASE` (publicación de OT) |
+| `<v>/ORIGINAL` | merge de `develop` | `git release` -> `<v>/RELEASE` (publicación de versión, cuando cada OT está publicada) |
+| `<v>/RELEASE` | `git subir` la rebasa sobre `develop` | `git publicar`: UN commit en `develop` |
 
-`git integra` refuses an OT `ORIGINAL` and a `<v>/ORIGINAL`: those go up only through
+`git integra` rechaza un `ORIGINAL` de OT y un `<v>/ORIGINAL`: esos suben solo mediante
 `git release`.
 
-## Commands (git aliases)
+## Comandos (alias de git)
 
-The full manual, with syntax, when to use each command and who runs it:
-[GIT-COMMANDS.md](GIT-COMMANDS.md) (`git ayuda`, and the `git-commands` skill of the agents).
+El manual completo, con sintaxis, cuándo usar cada comando y quién lo ejecuta:
+[GIT-COMMANDS.md](GIT-COMMANDS.md) (`git ayuda`, y la skill `git-commands` de los agentes).
 
-| Command | Does |
+| Comando | Hace |
 | --- | --- |
-| `git np <name>` (`git nueva-padre`) | new parent branch: from `develop` -> `<version>/ORIGINAL` with its version commit (below); from `<F>/ORIGINAL` -> `<F>/<name>/ORIGINAL` |
-| `git np patch` / `minor` / `major` | from `develop`: the next version after the highest tag, version tree or `VERSION` (`6.22.6` -> `6.22.7` / `6.23.0` / `7.0.0`) |
-| `git nr <name>` (`git nueva-final`) | new final branch: from `<F>/ORIGINAL` -> `<F>/<name>`. `--from <F>/ORIGINAL` (also for `np`) works from any branch, e.g. an agent's worktree |
-| `git nueva-version <v> [--from <branch>]` (`git nv`) | a new version tree from any branch, next to the others (below) |
-| `git convertir-padre` | `<F>/<x>` -> `<F>/<x>/ORIGINAL` (local rename; a published branch is renamed on origin in one atomic push under a lease on its old tip) |
-| `git subir` | final: rebase onto its `ORIGINAL`, push `--force-with-lease`. Parent: merge its remote and its parent if behind, push. `<v>/RELEASE`: rebase onto `develop`, push `--force-with-lease` |
-| `git integra` | squash the current branch into its parent (rules above), with a generated Conventional Commits message; `-m "<subject>" [-m "<body>"]` skips the editor |
-| `git arbol [prefix] [--limpiar [--yes]]` | the tree with parents (`+`), finals (`-`), pending commits and the current branch; `--limpiar` (flow squash) deletes the integrated branches, locally and on origin, only when every copy is integrated into its parent on the same side (one atomic push with a lease; diverged or unpushed-squash branches are kept and reported) |
-| `git estructura [file]` (`git es`) | reads a whole tree from stdin (or files) and creates every missing branch from its parent; existing branches are only checked (below) |
-| `git changelog [tag]` | preview of the release that `git release` would run (OT or version): the entry, the plan; changes nothing |
-| `git release [tag]` | OT release (inside `<v>/<ot>/...`) or version release (on `<v>/ORIGINAL`, `develop`, or with `--version <v>`) |
-| `git publicar [tag]` | `<version>/RELEASE` rebased onto `develop`, ONE commit on `develop`, tagged, pushed, deleted |
-| `git combinar` | several `<v>/RELEASE` joined into one (below) |
-| `git testing crear / estado / repartir` | the TESTING sandbox: try several branches together, then move the commits back (below) |
-| `git limpiar-unmerged [-n] [--yes]` | delete the archived `unmerged/...` branches that are already in `develop` (below) |
-| `git amend` | `git commit --amend` that keeps the `Files:` block right (below) |
-| `git encoding [--fix] [file...]` | encoding check of the changed files (UTF-8, text damaged by a wrong-encoding save); `--fix` repairs them |
-| `git repo-files [NAME...]` | the standard repository files that are missing ([REPO-FILES.md](REPO-FILES.md)) |
+| `git np <name>` (`git nueva-padre`) | nueva rama padre: desde `develop` -> `<version>/ORIGINAL` con su commit de versión (abajo); desde `<F>/ORIGINAL` -> `<F>/<name>/ORIGINAL` |
+| `git np patch` / `minor` / `major` | desde `develop`: la versión siguiente a la etiqueta más alta, al árbol de versión o a `VERSION` (`6.22.6` -> `6.22.7` / `6.23.0` / `7.0.0`) |
+| `git nr <name>` (`git nueva-final`) | nueva rama final: desde `<F>/ORIGINAL` -> `<F>/<name>`. `--from <F>/ORIGINAL` (también para `np`) funciona desde cualquier rama, por ejemplo el worktree de un agente |
+| `git nueva-version <v> [--from <branch>]` (`git nv`) | un árbol de versión nuevo desde cualquier rama, junto a los demás (abajo) |
+| `git convertir-padre` | `<F>/<x>` -> `<F>/<x>/ORIGINAL` (renombrado local; una rama publicada se renombra en origin con un único push atómico bajo un lease sobre su punta anterior) |
+| `git subir` | final: rebase sobre su `ORIGINAL`, push `--force-with-lease`. Padre: merge de su remoto y de su padre si va por detrás, y push. `<v>/RELEASE`: rebase sobre `develop`, push `--force-with-lease` |
+| `git integra` | aplasta (squash) la rama actual en su padre (reglas de arriba), con un mensaje de Conventional Commits generado; `-m "<subject>" [-m "<body>"]` omite el editor |
+| `git arbol [prefix] [--limpiar [--yes]]` | el árbol con los padres (`+`), las finales (`-`), los commits pendientes y la rama actual; `--limpiar` (flujo squash) borra las ramas integradas, en local y en origin, solo cuando cada copia está integrada en su padre por el mismo lado (un push atómico con lease; las ramas divergentes o con squash sin subir se conservan e informan) |
+| `git estructura [file]` (`git es`) | lee un árbol completo de la entrada estándar (o de ficheros) y crea cada rama que falte desde su padre; las ramas existentes solo se comprueban (abajo) |
+| `git changelog [tag]` | vista previa de la publicación que ejecutaría `git release` (OT o versión): la entrada y el plan; no cambia nada |
+| `git release [tag]` | publicación de OT (dentro de `<v>/<ot>/...`) o de versión (en `<v>/ORIGINAL`, `develop` o con `--version <v>`) |
+| `git publicar [tag]` | `<version>/RELEASE` rebasada sobre `develop`, UN commit en `develop`, etiquetada, subida y borrada |
+| `git combinar` | varios `<v>/RELEASE` unidas en una (abajo) |
+| `git testing crear / estado / repartir` | el sandbox TESTING: probar varias ramas juntas, y después devolver los commits (abajo) |
+| `git limpiar-unmerged [-n] [--yes]` | borra las ramas archivadas `unmerged/...` que ya están en `develop` (abajo) |
+| `git amend` | `git commit --amend` que mantiene bien el bloque `Files:` (abajo) |
+| `git encoding [--fix] [file...]` | comprobación de codificación de los ficheros cambiados (UTF-8, texto dañado por un guardado con otra codificación); `--fix` lo repara |
+| `git repo-files [NAME...]` | los ficheros estándar del repositorio que faltan ([REPO-FILES.md](REPO-FILES.md)) |
 
-Options: `--yes` skips confirmations, `--force` integrates a parent with pending children.
+Opciones: `--yes` omite las confirmaciones, `--force` integra un padre con hijos pendientes.
 
-## Example
+## Ejemplo
 
 ```bash
 git checkout develop
-git np patch             # 6.22.6/ORIGINAL (6.22.5 was the last one); VERSION and pom.xml say 6.22.6
+git np patch             # 6.22.6/ORIGINAL (6.22.5 fue la última); VERSION y pom.xml dicen 6.22.6
 git np 188858            # 6.22.6/188858/ORIGINAL
 git np RF001             # 6.22.6/188858/RF001/ORIGINAL
 git nr login             # 6.22.6/188858/RF001/login         ... commits ...
-git subir                # rebase onto RF001/ORIGINAL + push
+git subir                # rebase sobre RF001/ORIGINAL + push
 git integra -m "feat(login): add certificate login"
-                         # login -> RF001/ORIGINAL: one squash commit; login is deleted
-# a final branch that needs children:
+                         # login -> RF001/ORIGINAL: un commit squash; login se borra
+# una rama final que necesita hijos:
 git checkout 6.22.6/188858/RF001/bank
 git convertir-padre      # -> 6.22.6/188858/RF001/bank/ORIGINAL
 git nr bugfix && git nr payments ...
-# up the tree, once the children are in (each one is one squash commit):
+# hacia arriba en el árbol, cuando están los hijos (cada uno es un commit squash):
 git integra              # bank/ORIGINAL -> RF001/ORIGINAL
 git integra              # RF001/ORIGINAL -> 188858/ORIGINAL
-# the OT is closed by its OT release, from any branch of the OT:
+# la OT se cierra con su publicación de OT, desde cualquier rama de la OT:
 git checkout 6.22.6/188858/ORIGINAL
-git changelog            # preview of the OT release
-git release              # 6.22.6/188858/RELEASE + tag ot/6.22.6/188858
-# when every OT of the version is released:
+git changelog            # vista previa de la publicación de la OT
+git release              # 6.22.6/188858/RELEASE + etiqueta ot/6.22.6/188858
+# cuando todas las OT de la versión están publicadas:
 git checkout 6.22.6/ORIGINAL
-git changelog            # preview of the version release
-git release              # 6.22.6/RELEASE + CHANGELOG.md + README badge + local tag 6.22.6
-git publicar             # RELEASE rebased onto develop, one commit, tag, push
+git changelog            # vista previa de la publicación de la versión
+git release              # 6.22.6/RELEASE + CHANGELOG.md + insignia del README + etiqueta local 6.22.6
+git publicar             # RELEASE rebasada sobre develop, un commit, etiqueta, push
 ```
 
-## The version: `VERSION`, `pom.xml`, `package.json`
+## La versión: `VERSION`, `pom.xml`, `package.json`
 
-When a version tree is created (`git np <version>` or `git np patch` from `develop`,
-`git estructura`, `git nueva-version`), its `ORIGINAL` gets a first commit,
-`chore(version): <version>`, that writes the version into:
+Cuando se crea un árbol de versión (`git np <version>` o `git np patch` desde `develop`,
+`git estructura`, `git nueva-version`), su `ORIGINAL` recibe un primer commit,
+`chore(version): <version>`, que escribe la versión en:
 
-- `VERSION` (one line; `branches.version_file`),
-- every `pom.xml` that shares the root project version: the root `<version>`, the module
-  `<version>` elements and the `<parent><version>` of the in-repository modules (a module with its
-  own version, an external parent like Spring Boot or a `${revision}` property are left alone;
-  `${revision}` in the root `<properties>` is updated),
-- the top-level `"version"` of `package.json`.
+- `VERSION` (una línea; `branches.version_file`),
+- cada `pom.xml` que comparte la versión del proyecto raíz: el `<version>` raíz, los elementos
+  `<version>` de los módulos y el `<parent><version>` de los módulos del repositorio (un módulo con su
+  propia versión, un padre externo como Spring Boot o una propiedad `${revision}` no se tocan;
+  `${revision}` en las `<properties>` raíz sí se actualiza),
+- el `"version"` de primer nivel de `package.json`.
 
-The commit is made without checking anything out, so every branch created below starts with the
-version written down. `branches.pom_version` decides what happens to `pom.xml`:
+El commit se hace sin extraer nada, así que cada rama creada después empieza con la versión
+escrita. `branches.pom_version` decide qué pasa con `pom.xml`:
 
-| Value | At tree creation | At `git release` |
+| Valor | Al crear el árbol | En `git release` |
 | --- | --- | --- |
-| `update` (default) | `<version>6.22.6</version>` | stays `6.22.6` |
-| `snapshot` | `<version>6.22.6-SNAPSHOT</version>` | becomes `6.22.6` |
-| `check` | untouched; the gate reports a mismatch with the command to fix it | untouched |
-| `off` | untouched, not checked | untouched |
+| `update` (por defecto) | `<version>6.22.6</version>` | sigue `6.22.6` |
+| `snapshot` | `<version>6.22.6-SNAPSHOT</version>` | pasa a `6.22.6` |
+| `check` | sin tocar; la puerta informa de la discrepancia con el comando para corregirla | sin tocar |
+| `off` | sin tocar, sin comprobar | sin tocar |
 
-Manual equivalent: `mvn versions:set -DnewVersion=6.22.6 -DgenerateBackupPoms=false`.
+Equivalente manual: `mvn versions:set -DnewVersion=6.22.6 -DgenerateBackupPoms=false`.
 
-**Merges.** Every tree writes its own version into the same lines, so bringing `develop` into a
-tree after another release would collide on them in every `git subir`. A merge driver installed
-by the suite (`.git/info/attributes`: `/VERSION`, `pom.xml`, `package.json` -> `qs-version`) keeps
-the branch's own version (on `develop`, the version being released into it) and merges every
-other change of the file normally (a new dependency in `pom.xml`).
+**Fusiones.** Cada árbol escribe su versión en las mismas líneas, así que traer `develop` a un
+árbol tras otra publicación chocaría en ellas en cada `git subir`. Un controlador de fusión instalado
+por la suite (`.git/info/attributes`: `/VERSION`, `pom.xml`, `package.json` -> `qs-version`) conserva
+la versión propia de la rama (en `develop`, la versión que se publica en él) y fusiona
+normalmente cualquier otro cambio del fichero (una dependencia nueva en `pom.xml`).
 
-**Checks.** The gate blocks a commit when `VERSION` is not semver, does not match the version of
-the branch (`6.22.6/...` must say `6.22.6`), is older than the last release in `CHANGELOG.md`,
-or `pom.xml` says something else (except `<version>-SNAPSHOT`).
+**Comprobaciones.** La puerta bloquea un commit cuando `VERSION` no es semver, no coincide con la
+versión de la rama (`6.22.6/...` debe decir `6.22.6`), es más antiguo que la última publicación de
+`CHANGELOG.md`, o `pom.xml` dice otra cosa (salvo `<version>-SNAPSHOT`).
 
-## A whole structure at once: `git estructura`
+## Una estructura completa de una vez: `git estructura`
 
-Describe the branches you want, one per line, and pipe them in. Indentation means "child of the
-line above", paths with `/` work too, and both can be mixed:
+Describe las ramas que quieres, una por línea, y envíalas por tubería. La sangría significa "hijo de la
+línea de arriba"; las rutas con `/` también funcionan, y ambas formas pueden mezclarse:
 
 ```bash
 git es <<'END'
@@ -169,59 +171,59 @@ git es <<'END'
         bugfix
         payments
 END
-# the same as paths:  printf '6.22.6/188858/RF001/login\n6.22.6/188858/RF001/bank/bugfix\n' | git es
+# lo mismo como rutas:  printf '6.22.6/188858/RF001/login\n6.22.6/188858/RF001/bank/bugfix\n' | git es
 ```
 
-- A node with children (or written with a trailing `/` or `/ORIGINAL`) becomes a parent
-  (`<node>/ORIGINAL`); a version is always a parent; every other node is a final branch. The
-  missing ancestors are created too. A new version gets its version commit.
-- Existing branches are never recreated: they are listed as `=`, with `N behind <parent>` when
-  they need `git subir`. New siblings are created from their parent's tip (`+`).
-- Everything is validated first; if one name is invalid or a final branch would need children,
-  nothing is created. `--convertir` turns such a final branch into a parent (like
-  `git convertir-padre`).
-- The current branch does not change. `-n` shows the plan only; `--push` publishes the branches
-  of the structure that are not on origin yet. Input can be a file (`git es plan.txt`), a drawn
-  tree (`├──`, `└──`), or the output of `git arbol` (to replicate a structure elsewhere).
+- Un nodo con hijos (o escrito con una `/` final o `/ORIGINAL`) se convierte en padre
+  (`<node>/ORIGINAL`); una versión es siempre un padre; cualquier otro nodo es una rama final. Los
+  ancestros que falten también se crean. Una versión nueva recibe su commit de versión.
+- Las ramas existentes nunca se recrean: se listan como `=`, con `N behind <parent>` cuando
+  necesitan `git subir`. Los hermanos nuevos se crean desde la punta de su padre (`+`).
+- Todo se valida primero; si un nombre no es válido o una rama final necesitaría hijos, no se crea
+  nada. `--convertir` convierte esa rama final en padre (como `git convertir-padre`).
+- La rama actual no cambia. `-n` muestra solo el plan; `--push` publica las ramas de la
+  estructura que aún no están en origin. La entrada puede ser un fichero (`git es plan.txt`), un árbol
+  dibujado (`├──`, `└──`), o la salida de `git arbol` (para replicar una estructura en otro sitio).
 
-## A version tree from any branch: `git nueva-version`
+## Un árbol de versión desde cualquier rama: `git nueva-version`
 
 ```bash
-git nv 6.22.6-SNAPSHOT --from 6.22.6/188858/ORIGINAL     # -n first to see the plan
+git nv 6.22.6-SNAPSHOT --from 6.22.6/188858/ORIGINAL     # -n primero para ver el plan
 ```
 
-- `6.22.6-SNAPSHOT/ORIGINAL` starts at the chosen branch, plus its version commit
-  (`VERSION` and `pom.xml`: `6.22.6-SNAPSHOT`).
-- The branches below the chosen one are copied under the new version **keeping their path
-  below the version**: `6.22.6/188858/login` -> `6.22.6-SNAPSHOT/188858/login`; the parents in
-  between are created. Each copy keeps its work and gets a merge of its new parent (made without
-  a work tree); one that conflicts is left as it was, with a warning (`git subir` on it).
-- `--arbol-completo` copies every branch of the source version tree instead.
-- The original tree is not touched; both live side by side and are released separately.
-- `git nv patch|minor|major` takes the next version like `git np`.
+- `6.22.6-SNAPSHOT/ORIGINAL` parte de la rama elegida, más su commit de versión
+  (`VERSION` y `pom.xml`: `6.22.6-SNAPSHOT`).
+- Las ramas por debajo de la elegida se copian bajo la versión nueva **manteniendo su ruta
+  por debajo de la versión**: `6.22.6/188858/login` -> `6.22.6-SNAPSHOT/188858/login`; los padres
+  intermedios se crean. Cada copia conserva su trabajo y recibe un merge de su padre nuevo (hecho sin
+  árbol de trabajo); una que entra en conflicto se deja como estaba, con un aviso (`git subir` sobre ella).
+- `--arbol-completo` copia en su lugar cada rama del árbol de versión de origen.
+- El árbol original no se toca; ambos conviven y se publican por separado.
+- `git nv patch|minor|major` toma la versión siguiente como `git np`.
 
-## Integration: `git integra` (flow = squash)
+## Integración: `git integra` (flow = squash)
 
-Each level goes up by **rebase onto its own ORIGINAL, then squash into the ORIGINAL above**.
-Every squash is one single-parent commit on the ORIGINAL, so the history of an OT reads as one
-line per change.
+Cada nivel sube por **rebase sobre su propio ORIGINAL, y después squash en el ORIGINAL de arriba**.
+Cada squash es un commit de un solo padre en el ORIGINAL, así que la historia de una OT se lee como
+una línea por cambio.
 
-1. **Final branch** `<F>/x`: rebased onto `<F>/ORIGINAL`, then `merge --squash` into it: one
-   commit. The branch is then deleted, locally and on origin (confirmation; `--yes` skips it).
-   A squashed branch cannot be deleted with `git branch -d`, so the command does it.
-2. **`<F>/ORIGINAL`** when every child is contained: rebased onto its parent `ORIGINAL` (its sync
-   merges are dropped: their content is in the new base), then squashed into it. Refused while a
-   child is pending (`--force` as before) or while the branch is checked out in another worktree.
-3. Repeat up to `<v>/<ot>/ORIGINAL`. That one goes up only through `git release` (OT release).
+1. **Rama final** `<F>/x`: rebasada sobre `<F>/ORIGINAL`, y después `merge --squash` en ella: un
+   commit. La rama se borra después, en local y en origin (confirmación; `--yes` la omite).
+   Una rama aplastada no puede borrarse con `git branch -d`, así que el comando lo hace.
+2. **`<F>/ORIGINAL`** cuando todos los hijos están contenidos: rebasado sobre su `ORIGINAL` padre (sus merges
+   de sincronización se descartan: su contenido está en la nueva base), y después aplastado en él.
+   Se rechaza mientras un hijo esté pendiente (`--force` como antes) o mientras la rama esté extraída
+   en otro worktree.
+3. Repite hasta `<v>/<ot>/ORIGINAL`. Ese sube solo mediante `git release` (publicación de OT).
 
-The squash commit message:
+El mensaje del commit squash:
 
 ```text
-feat(login): add certificate login               <- subject (Conventional Commits, <= 50, ASCII)
+feat(login): add certificate login               <- asunto (Conventional Commits, <= 50, ASCII)
 
-Body written with -m "<body>", if any.
+Cuerpo escrito con -m "<body>", si lo hay.
 
-Commits:                                          <- what was squashed, nested for squashes of squashes
+Commits:                                          <- lo que se aplastó, anidado para squashes de squashes
 - 1a2b3c4 feat(login): add certificate login
   - 9f8e7d6 fix(login): keep the link text
 Files:
@@ -229,422 +231,422 @@ M engine/changelog.py
 A tests/unit/test_changelog5.py
 R docs/old.md -> docs/new.md
 
-Norms: JDA-SEG-010                                <- trailers stay the last paragraph
+Norms: JDA-SEG-010                                <- los trailers siguen siendo el último párrafo
 Refs: 6.22.6/188858/RF001/login -> 6.22.6/188858/RF001/ORIGINAL
 Squashed: 6.22.6/188858/RF001/login 0123456789abcdef...
 ```
 
-- `Files:` lists **every** file the commit changes, as `<status> <path>` (`M` modified, `A` added,
-  `D` deleted, `R old -> new` renamed). Non-ASCII names are escaped. `(none)` for an empty commit.
-- `Squashed:` (full sha) lets the release check recognise squash-integrated branches.
-- `Refs:` is kept for the readers of 4.x history.
+- `Files:` lista **cada** fichero que cambia el commit, como `<status> <path>` (`M` modificado, `A`
+  añadido, `D` borrado, `R old -> new` renombrado). Los nombres no ASCII se escapan. `(none)` para un commit vacío.
+- `Squashed:` (sha completo) permite que la comprobación de publicación reconozca las ramas integradas por squash.
+- `Refs:` se mantiene para los lectores del historial 4.x.
 
-### Running integra from a worktree
+### Ejecutar integra desde un worktree
 
-`.quality-rules.json` may be git-ignored, so a worktree gets the generated default
-(`flow: merge`) and `git integra` there would make merge commits (two parents) in the ORIGINAL.
-Run it only from the main checkout, or copy the real file into the worktree first. Before
-pushing, check that `git log -1 --format=%P <ORIGINAL>` prints one parent. A wrong integration
-that is already pushed is never rewritten: report it.
+`.quality-rules.json` puede estar ignorado por git, así que un worktree recibe el valor generado por
+defecto (`flow: merge`) y `git integra` allí haría commits de merge (dos padres) en el ORIGINAL.
+Ejecútalo solo desde la copia principal, o copia antes el fichero real al worktree. Antes de
+hacer push, comprueba que `git log -1 --format=%P <ORIGINAL>` imprime un solo padre. Una integración
+incorrecta que ya está subida nunca se reescribe: se informa.
 
-### Commit-flow guards
+### Guardas del flujo de commits
 
-Three guards stop that mistake before it reaches origin. Each refusal prints the safe recovery:
-`git fetch origin`; if the local ORIGINAL holds a wrong commit that is not on origin, reset it
-from another branch (`git branch -f <ORIGINAL> origin/<ORIGINAL>`); integrate again from the
-main checkout. Never force-push an ORIGINAL.
+Tres guardas detienen ese error antes de que llegue a origin. Cada rechazo imprime la recuperación
+segura: `git fetch origin`; si el ORIGINAL local tiene un commit incorrecto que no está en origin, reinícialo
+desde otra rama (`git branch -f <ORIGINAL> origin/<ORIGINAL>`); integra de nuevo desde la
+copia principal. Nunca hagas force-push de un ORIGINAL.
 
-- **Generated rules file.** When the engine creates a default `.quality-rules.json` it records
-  the sha256 in `<git-dir>/quality-suite/rules.generated` (the git dir of that worktree). In a
-  linked worktree `git integra` refuses when the file is missing or still has that hash. The main
-  checkout may keep a generated file.
-- **Flow mismatch.** `git integra` compares `branches.flow` with the history of the target
-  ORIGINAL: the latest commit with a `Refs: <x> -> <target>` line is squash with one parent and
-  merge with two (without one, the parent ORIGINAL decides; commits without `Refs:` are no
-  evidence). A difference is refused before anything changes. There is no override: fix the
-  rules file.
-- **Merge into an ORIGINAL.** Under `flow: squash`, pre-push refuses an ORIGINAL whose new
-  commits (first parent) hold a merge that brings in a child. A merge of the parent ORIGINAL
-  (`git subir`) is fine, and commits already on origin are never checked again.
+- **Fichero de reglas generado.** Cuando el motor crea un `.quality-rules.json` por defecto registra el
+  sha256 en `<git-dir>/quality-suite/rules.generated` (el directorio git de ese worktree). En un
+  worktree enlazado `git integra` se rechaza si el fichero falta o aún tiene ese hash. La copia principal
+  puede conservar un fichero generado.
+- **Discrepancia de flujo.** `git integra` compara `branches.flow` con la historia del ORIGINAL de
+  destino: el último commit con una línea `Refs: <x> -> <target>` es squash con un padre y
+  merge con dos (sin ninguno, decide el ORIGINAL padre; los commits sin `Refs:` no son prueba). Una
+  diferencia se rechaza antes de cambiar nada. No hay forma de saltarlo: corrige el fichero de reglas.
+- **Merge en un ORIGINAL.** Con `flow: squash`, el pre-push rechaza un ORIGINAL cuyos commits nuevos
+  (primer padre) contienen un merge que trae un hijo. Un merge del ORIGINAL padre (`git subir`) está
+  bien, y los commits que ya están en origin nunca se vuelven a comprobar.
 
-## Closing an OT: `git release` (OT release)
+## Cerrar una OT: `git release` (publicación de OT)
 
-Run it inside `<v>/<ot>/...` (or with `--ot <v>/<ot>`) once every branch of the OT is integrated.
+Ejecútalo dentro de `<v>/<ot>/...` (o con `--ot <v>/<ot>`) cuando todas las ramas de la OT estén integradas.
 
-1. **Checks.** Every branch under `<v>/<ot>/` is integrated (squash-aware, through `Squashed:`);
-   a branch that never reached its ORIGINAL is set aside as `unmerged/<name>`, as before. The OT
-   ORIGINAL has at least one commit of its own, and it does not diverge from its remote.
-2. **`<v>/<ot>/RELEASE`** is created at the OT ORIGINAL tip, with one commit
-   `docs(changelog): <v> <ot>` that adds the OT lines to the `## <v>` section of `CHANGELOG.md`:
-   one line per first-parent commit of the OT ORIGINAL since `<v>/ORIGINAL`, all with the OT
+1. **Comprobaciones.** Cada rama bajo `<v>/<ot>/` está integrada (consciente del squash, mediante `Squashed:`);
+   una rama que nunca llegó a su ORIGINAL se aparta como `unmerged/<name>`, como antes. El ORIGINAL de la OT
+   tiene al menos un commit propio, y no diverge de su remoto.
+2. **`<v>/<ot>/RELEASE`** se crea en la punta del ORIGINAL de la OT, con un commit
+   `docs(changelog): <v> <ot>` que añade las líneas de la OT a la sección `## <v>` de `CHANGELOG.md`:
+   una línea por cada commit del primer padre del ORIGINAL de la OT desde `<v>/ORIGINAL`, todas con la OT
    `<ot>`.
-3. **Hidden ref `refs/ot/<v>/<ot>`** (`branches.ot_ref`, never a tag: tags are version numbers
-   only) on the OT ORIGINAL tip. RELEASE and the ref are pushed, and the OT subtree is deleted.
-   Hashes cited in `CHANGELOG.md` stay reachable through the ref; `git tag -l` never shows it
-   and a plain clone does not fetch it (`git fetch origin 'refs/ot/*:refs/ot/*'` does).
-4. No `VERSION` or README badge change. Resumable: run `git release` again after a failure.
+3. **Referencia oculta `refs/ot/<v>/<ot>`** (`branches.ot_ref`, nunca una etiqueta: las etiquetas son solo
+   números de versión) en la punta del ORIGINAL de la OT. RELEASE y la referencia se suben, y el subárbol
+   de la OT se borra. Los hashes citados en `CHANGELOG.md` siguen alcanzables mediante la referencia; `git tag -l` nunca
+   la muestra y un clon normal no la descarga (`git fetch origin 'refs/ot/*:refs/ot/*'` sí).
+4. Sin cambios en `VERSION` ni en la insignia del README. Se puede reanudar: ejecuta `git release` otra vez tras un fallo.
 
-An OT cannot be re-opened after its OT release: use a new OT.
+Una OT no se puede reabrir después de su publicación: usa una OT nueva.
 
-## Closing a version: `git release` (version release) and `git publicar`
+## Cerrar una versión: `git release` (publicación de versión) y `git publicar`
 
 ```bash
-git changelog                 # 1. preview: changes nothing
-git release                   # 2. <v>/RELEASE: the OT RELEASEs, version, CHANGELOG.md, README badge
-                              #    ... review CHANGELOG.md on <v>/RELEASE, edit, commit ...
-git publicar                  # 3. rebase onto develop, ONE commit, tag, push, delete RELEASE
+git changelog                 # 1. vista previa: no cambia nada
+git release                   # 2. <v>/RELEASE: las publicaciones de OT, la versión, CHANGELOG.md, insignia del README
+                              #    ... revisa CHANGELOG.md en <v>/RELEASE, edita, haz commit ...
+git publicar                  # 3. rebase sobre develop, UN commit, etiqueta, push, borra RELEASE
 ```
 
-`--version <v>` can be omitted from any branch of that version tree (or when there is only one).
-The tag defaults to `branches.tag` (`{version}`: `6.22.6`); give another as the first argument.
+`--version <v>` puede omitirse desde cualquier rama de ese árbol de versión (o cuando solo hay uno).
+La etiqueta por defecto es `branches.tag` (`{version}`: `6.22.6`); indica otra como primer argumento.
 
-**`git release` (version)** is refused, and changes nothing, while an OT of the version has no
-`<v>/<ot>/RELEASE` or still has other branches: the refusal lists them. Otherwise, in this order:
+**`git release` (versión)** se rechaza, sin cambiar nada, mientras una OT de la versión no tenga
+`<v>/<ot>/RELEASE` o aún tenga otras ramas: el rechazo las lista. Si no, en este orden:
 
-1. `<v>/RELEASE` at the tip of `<v>/ORIGINAL`.
-2. Each OT RELEASE, oldest first (author date of its oldest own commit, then name), is rebased
-   onto `<v>/RELEASE` and its `docs(changelog)` commit is dropped. **On a conflict** the command
-   stops with the steps: resolve, `git rebase --continue`, then `git release` again; it resumes
-   with the next OT (progress in `git config qs.release.<v>.ots`).
-3. `chore(version): <v>` when `VERSION` / `pom.xml` need it; `docs(changelog): <v>` = the union of
-   the OT sections as reviewed on each OT RELEASE (a manual edit made there is kept);
-   `docs(readme): version <v>` for the badge.
-4. An annotated tag `<tag>` on the RELEASE tip, message = the `CHANGELOG.md` entry. It stays
-   **local** until `git publicar`.
-5. `<v>/RELEASE` is pushed; the OT RELEASEs and `<v>/ORIGINAL` are deleted (local and origin). The
-   `ot/...` tags keep the history.
+1. `<v>/RELEASE` en la punta de `<v>/ORIGINAL`.
+2. Cada publicación de OT, la más antigua primero (fecha de autor de su commit propio más antiguo, y después
+   el nombre), se rebasa sobre `<v>/RELEASE` y se descarta su commit `docs(changelog)`. **Ante un conflicto**
+   el comando se detiene con los pasos: resuelve, `git rebase --continue` y después `git release` otra vez; continúa
+   con la siguiente OT (progreso en `git config qs.release.<v>.ots`).
+3. `chore(version): <v>` cuando `VERSION` / `pom.xml` lo necesitan; `docs(changelog): <v>` = la unión de
+   las secciones de las OT tal como se revisaron en cada publicación de OT (se conserva una edición manual
+   hecha allí); `docs(readme): version <v>` para la insignia.
+4. Una etiqueta anotada `<tag>` en la punta de RELEASE, con el mensaje = la entrada de `CHANGELOG.md`. Se queda
+   **en local** hasta `git publicar`.
+5. Se sube `<v>/RELEASE`; se borran las publicaciones de OT y `<v>/ORIGINAL` (en local y en origin). Las
+   etiquetas `ot/...` conservan la historia.
 
-`git release --reset --version <v> [--yes]` forgets the resume state of a version release that
-was given up. It is refused while `<v>/RELEASE` exists.
+`git release --reset --version <v> [--yes]` olvida el estado de reanudación de una publicación de versión
+que se abandonó. Se rechaza mientras exista `<v>/RELEASE`.
 
-**`git publicar`** (`--version <v>` when there are several RELEASE branches):
+**`git publicar`** (`--version <v>` cuando hay varias ramas RELEASE):
 
-1. If `develop` is not inside `<v>/RELEASE`, it is rebased onto `develop`. A conflict is solved
-   automatically only when the commit being replayed is a release commit (`chore(version)`,
-   `chore(release)`, `docs(changelog)`, `docs(readme)`) and every conflicted file is a release
-   file, and only on release-owned lines:
-   - the `CHANGELOG.md` entry of the version (both sides kept, in semver order);
-   - `VERSION` (the RELEASE side);
-   - the README badge between the `<!-- qs:version -->` markers;
-   - the project's own `<version>` in `pom.xml` and the top-level `"version"` of `package.json`;
-   - `version:` and `date-released:` in `CITATION.cff`.
+1. Si `develop` no está dentro de `<v>/RELEASE`, se rebasa sobre `develop`. Un conflicto se resuelve
+   automáticamente solo cuando el commit que se repite es un commit de publicación (`chore(version)`,
+   `chore(release)`, `docs(changelog)`, `docs(readme)`) y cada fichero en conflicto es un fichero de publicación,
+   y solo en las líneas que son de la publicación:
+   - la entrada de `CHANGELOG.md` de la versión (se conservan ambos lados, en orden semver);
+   - `VERSION` (el lado de RELEASE);
+   - la insignia del README entre los marcadores `<!-- qs:version -->`;
+   - el `<version>` propio del proyecto en `pom.xml` y el `"version"` de primer nivel de `package.json`;
+   - `version:` y `date-released:` en `CITATION.cff`.
 
-   Edits of `develop` next to those lines are kept. **Any other conflicting line stops** (also a
-   side that deleted the file): the command lists the files and the steps. Resolve it,
-   `git rebase --continue`, run `git publicar` again (it resumes). Nothing is written until every
-   file of the step is solved. RELEASE is pushed with `--force-with-lease`.
-2. If RELEASE moved and the tag is not on origin, the tag is re-created on the new tip.
-3. `develop` gets **one** commit `chore(release): <tag>`, with the tree of the RELEASE tip, and
-   the body: `Commits:` (the RELEASE commits, nested), `Files:`, `Refs:`, `Squashed:` and
-   `Squashes:` when several versions were combined.
-4. An atomic push of `develop` and the tag; `<v>/RELEASE` is deleted (local and origin).
+   Las ediciones de `develop` junto a esas líneas se conservan. **Cualquier otra línea en conflicto se detiene**
+   (también un lado que borró el fichero): el comando lista los ficheros y los pasos. Resuélvelo,
+   `git rebase --continue`, ejecuta `git publicar` otra vez (se reanuda). Nada se escribe hasta que cada
+   fichero del paso esté resuelto. RELEASE se sube con `--force-with-lease`.
+2. Si RELEASE se movió y la etiqueta no está en origin, la etiqueta se vuelve a crear en la nueva punta.
+3. `develop` recibe **un** commit `chore(release): <tag>`, con el árbol de la punta de RELEASE, y
+   el cuerpo: `Commits:` (los commits de RELEASE, anidados), `Files:`, `Refs:`, `Squashed:` y
+   `Squashes:` cuando se combinaron varias versiones.
+4. Un push atómico de `develop` y la etiqueta; `<v>/RELEASE` se borra (en local y en origin).
 
-`git publicar --reset --version <v> [--yes]` forgets the publish state kept while RELEASE is
-rebased. It is refused while a rebase is stopped; a state left by `git rebase --abort` is also
-forgotten by the next `git publicar`.
+`git publicar --reset --version <v> [--yes]` olvida el estado de publicación guardado mientras RELEASE
+se rebasa. Se rechaza mientras una rebase está detenida; un estado que dejó `git rebase --abort` también lo
+olvida el siguiente `git publicar`.
 
-### The `CHANGELOG.md` line
+### La línea de `CHANGELOG.md`
 
-Each change is one line:
+Cada cambio es una línea:
 
 ```md
 - Tighten generated-file matching (421994d; git)
 ```
 
-`- <Subject> (<commit>; <OT>)`. The commit is the short hash of the OT ORIGINAL commit (a link
-when the origin is GitHub, GitLab, Azure DevOps or Bitbucket, or `branches.commit_url` is set).
-Authors are not written and norm ids are not in the line; they stay in the commit trailers.
-A change without OT (a direct commit on `<v>/ORIGINAL`, legacy history) is written as
-`- <Subject> (<commit>)` with a console warning `change without OT: <hash> <subject>`; it never
-blocks the release.
+`- <Subject> (<commit>; <OT>)`. El commit es el hash corto del commit del ORIGINAL de la OT (un enlace
+cuando el origen es GitHub, GitLab, Azure DevOps o Bitbucket, o cuando se define `branches.commit_url`).
+Los autores no se escriben y los ids de norma no aparecen en la línea; se quedan en los trailers del commit.
+Un cambio sin OT (un commit directo en `<v>/ORIGINAL`, historia heredada) se escribe como
+`- <Subject> (<commit>)` con un aviso en consola `change without OT: <hash> <subject>`; nunca bloquea la publicación.
 
-The entry is in [Common Changelog](https://common-changelog.org) format, grouped by
-Conventional Commits type: `feat` -> Added, `fix` -> Fixed, `perf` / `refactor` / `build` /
-`revert` -> Changed, a description starting with remove / drop / delete -> Removed; `docs`,
-`test`, `ci`, `chore`, `style` are left out (the console lists them). `!` or a `BREAKING CHANGE:`
-footer -> `**Breaking:**`, first in its group. Heading `## [6.22.6] - YYYY-MM-DD`, releases sorted
-by semver, newest first.
+La entrada sigue el formato de [Common Changelog](https://common-changelog.org), agrupada por
+tipo de Conventional Commits: `feat` -> Added, `fix` -> Fixed, `perf` / `refactor` / `build` /
+`revert` -> Changed, una descripción que empieza por remove / drop / delete -> Removed; `docs`,
+`test`, `ci`, `chore`, `style` se omiten (la consola los lista). `!` o un pie `BREAKING CHANGE:`
+-> `**Breaking:**`, el primero de su grupo. Encabezado `## [6.22.6] - YYYY-MM-DD`, publicaciones ordenadas
+por semver, la más reciente primero.
 
-The gate validates `CHANGELOG.md` on every commit that touches it. The 4.x lines with an author
-(`; Ana Perez`) stay valid.
+La puerta valida `CHANGELOG.md` en cada commit que lo toca. Las líneas 4.x con autor
+(`; Ana Perez`) siguen siendo válidas.
 
-### The README badge
+### La insignia del README
 
-`git release` keeps a badge with the last released version under the title of `README.md`:
+`git release` mantiene una insignia con la última versión publicada debajo del título de `README.md`:
 
 ```md
 <!-- qs:version -->[![version 6.22.6](https://img.shields.io/badge/version-6.22.6-blue)](CHANGELOG.md)<!-- /qs:version -->
 ```
 
-The text between the markers is replaced. The gate checks that it matches the last release in
+El texto entre los marcadores se reemplaza. La puerta comprueba que coincida con la última publicación de
 `CHANGELOG.md`.
 
-## Several version trees: `git combinar`
+## Varios árboles de versión: `git combinar`
 
-**Rule:** every created version (combined or never released) keeps its annotated tag and its
-CHANGELOG section. `git release --version` refuses when `## <v>` is missing; `git combinar` keeps
-the tags of the absorbed versions and recreates a missing one from `refs/archive/<v>/RELEASE` or
-the RELEASE tip (it refuses when neither exists).
+**Regla:** toda versión creada (combinada o nunca publicada) conserva su etiqueta anotada y su
+sección en CHANGELOG. `git release --version` se niega si falta `## <v>`; `git combinar` conserva las
+etiquetas de las versiones absorbidas y recrea la que falte desde `refs/archive/<v>/RELEASE` o la
+punta de la RELEASE (se niega si no existe ninguna de las dos).
 
-With several trees at the root (`6.22.6`, `6.22.6-SNAPSHOT`, `6.22.7`...), each one first becomes
-its own `RELEASE`. Then `git combinar` asks yes/no for each `<v>/RELEASE` and the version of the
-result, and joins the chosen ones **in creation order**:
+Con varios árboles en la raíz (`6.22.6`, `6.22.6-SNAPSHOT`, `6.22.7`...), cada uno primero se convierte
+en su propia `RELEASE`. Después `git combinar` pregunta sí/no por cada `<v>/RELEASE` y por la versión del
+resultado, y une los elegidos **en orden de creación**:
 
 ```bash
-git combinar                                              # questions
+git combinar                                              # preguntas
 git combinar --incluir 6.22.6,6.22.6-SNAPSHOT --version 6.22.7 --yes
 ```
 
-- `develop` is merged into a RELEASE that does not contain it as a **temporary commit** (no branch
-  moves). Conflicts in the release files are solved for `develop`; any other conflict stops with
-  "nothing was changed" and the steps.
-- The result starts at `develop` and gets one `chore(combine): <v> changes` squash per RELEASE,
-  with only its own changes, in the body the squashed subjects and `Squashes: <v>/RELEASE <sha>`.
-- The `CHANGELOG.md` entry is the **union** of the reviewed sections of the combined RELEASE
-  branches. Then the version, changelog and badge commits of the new version.
-- The joined branches are kept as `unmerged/<v>/RELEASE` (local and origin); remove them by hand.
-- All or nothing: commits are made in a temporary worktree first, then the local branches move in
-  one transaction, then one atomic push to origin. Any failure changes nothing.
+- `develop` se fusiona en una RELEASE que no lo contiene como **commit temporal** (no se mueve ninguna
+  rama). Los conflictos en los ficheros de publicación se resuelven a favor de `develop`; cualquier otro
+  conflicto se detiene con "nothing was changed" y los pasos.
+- El resultado parte de `develop` y recibe un squash `chore(combine): <v> changes` por cada RELEASE,
+  con solo sus cambios propios; en el cuerpo, los asuntos aplastados y `Squashes: <v>/RELEASE <sha>`.
+- La entrada de `CHANGELOG.md` es la **unión** de las secciones revisadas de las ramas RELEASE combinadas.
+  Después, los commits de versión, changelog e insignia de la nueva versión.
+- Las ramas unidas se conservan como `unmerged/<v>/RELEASE` (en local y en origin); bórralas a mano.
+- Todo o nada: primero los commits se hacen en un worktree temporal, después las ramas locales se mueven
+  en una transacción, y después un único push atómico a origin. Cualquier fallo no cambia nada.
 
-Then `git publicar --version <version>` lands the combined version on `develop` as **one** commit,
-listing the combined versions in `Squashes:`.
+Después, `git publicar --version <version>` lleva la versión combinada a `develop` como **un** commit,
+listando las versiones combinadas en `Squashes:`.
 
-## Testing several branches together: `git testing`
+## Probar varias ramas juntas: `git testing`
 
-`<F>/TESTING` is a throw-away branch, one per level, next to `<F>/ORIGINAL`
-(e.g. `5.0.0-RC1/git/TESTING`). It starts at `<F>/ORIGINAL` and gets a merge of each source branch
-you name, so you can build and try them together.
+`<F>/TESTING` es una rama desechable, una por nivel, junto a `<F>/ORIGINAL`
+(p. ej. `5.0.0-RC1/git/TESTING`). Parte de `<F>/ORIGINAL` y recibe un merge de cada rama fuente
+que nombres, para poder construirlas y probarlas juntas.
 
 ```bash
-git testing crear 5.0.0-RC1/git/a 5.0.0-RC1/git/b      # level = the one of the current branch
-git testing estado                                     # sources, and the commits made on TESTING
-git testing crear --recrear                            # re-create from the sources' new tips
-git testing repartir --map <commit>=<F>/a              # move TESTING commits back to their branches
+git testing crear 5.0.0-RC1/git/a 5.0.0-RC1/git/b      # nivel = el de la rama actual
+git testing estado                                     # fuentes, y los commits hechos en TESTING
+git testing crear --recrear                            # recrear desde las nuevas puntas de las fuentes
+git testing repartir --map <commit>=<F>/a              # devolver los commits de TESTING a sus ramas
 ```
 
-- Creation merges each source (`--no-ff`) in the given order, then makes an empty marker commit
-  `chore(testing): create` whose body lists `Sources:` with the full sha of each source, and the
-  trailer `Testing-Create:`. The marker is the source of truth for the sources; a git config
-  cache (`qs.testing.<F>.sources`) is rebuilt from it when missing. A conflict aborts and removes
-  the half-made branch.
-- Sources are **any** branch, not only children or siblings.
-- New changes in a source are picked up by **re-creating** TESTING (`--recrear`), never by updating
-  it. `--recrear` is refused while TESTING has commits not yet distributed, unless `--force`.
-- `repartir` moves each commit made on TESTING to a branch you choose (the sources first, or any
-  other branch), with `cherry-pick -x` in a temporary worktree. A commit whose change is already in
-  the target is skipped by default (`--on-applied apply` tries it anyway). A conflicting
-  cherry-pick is aborted and the next commit goes on. Nothing is pushed.
+- La creación fusiona cada fuente (`--no-ff`) en el orden dado, y después hace un commit marcador vacío
+  `chore(testing): create` cuyo cuerpo lista `Sources:` con el sha completo de cada fuente, y el
+  trailer `Testing-Create:`. El marcador es la fuente de verdad de las fuentes; una caché de configuración
+  de git (`qs.testing.<F>.sources`) se reconstruye desde él cuando falta. Un conflicto aborta y borra
+  la rama a medio hacer.
+- Las fuentes pueden ser **cualquier** rama, no solo hijos o hermanos.
+- Los cambios nuevos de una fuente se recogen **recreando** TESTING (`--recrear`), nunca actualizándolo.
+  `--recrear` se rechaza mientras TESTING tenga commits aún no repartidos, salvo con `--force`.
+- `repartir` mueve cada commit hecho en TESTING a una rama que elijas (primero las fuentes, o cualquier
+  otra rama), con `cherry-pick -x` en un worktree temporal. Un commit cuyo cambio ya está en el destino
+  se omite por defecto (`--on-applied apply` lo intenta igualmente). Un cherry-pick con conflicto se
+  aborta y sigue el siguiente commit. Nada se sube.
 
-**Why TESTING can never be merged or rebased.** It holds copies of commits that are also on their
-source branches; merging or rebasing it with anything would duplicate or rewrite them. Refused,
-with "TESTING is a sandbox: it cannot be merged, rebased or integrated. Move its new commits to
+**Por qué TESTING nunca puede fusionarse ni rebasarse.** Contiene copias de commits que también están en
+sus ramas fuente; fusionarlo o rebasarlo con cualquier cosa duplicaría o reescribiría esos commits. Se rechaza,
+con "TESTING is a sandbox: it cannot be merged, rebased or integrated. Move its new commits to
 their source branches with `git testing repartir`.":
 
-- `git merge` into or from TESTING, and `git merge` of any branch while on TESTING;
-- `git rebase` of TESTING, or onto it;
-- `git integra` and `git subir` on TESTING;
-- pushing its commits to an `ORIGINAL` or a `RELEASE` ref.
+- `git merge` hacia o desde TESTING, y `git merge` de cualquier rama estando en TESTING;
+- `git rebase` de TESTING, o sobre él;
+- `git integra` y `git subir` en TESTING;
+- subir sus commits a una referencia `ORIGINAL` o `RELEASE`.
 
-Pushing TESTING to its own name is allowed (`--force-with-lease` after a re-creation).
+Subir TESTING a su propio nombre está permitido (`--force-with-lease` tras una recreación).
 
-## Cleaning archived branches: `git limpiar-unmerged`
+## Limpiar ramas archivadas: `git limpiar-unmerged`
 
-`git release` and `git combinar` set branches aside as `unmerged/<name>`, and nothing removed them.
-`git limpiar-unmerged -n` lists every `unmerged/...` branch (local and on origin) as
-**integrated**, **superseded by <ref>**, or **pending**, and `git limpiar-unmerged` deletes only
-the first two, after confirmation (`--yes` answers it).
+`git release` y `git combinar` apartan ramas como `unmerged/<name>`, y nada las borraba.
+`git limpiar-unmerged -n` lista cada rama `unmerged/...` (en local y en origin) como
+**integrada**, **sustituida por <ref>** o **pendiente**, y `git limpiar-unmerged` borra solo las dos
+primeras, tras confirmación (`--yes` la responde).
 
-- **Integrated** means the changes are in `develop`, checked by a simulated merge: the only
-  differences are release files (`VERSION`, `CHANGELOG.md`, `CITATION.cff`, the README badge,
-  the version lines of `pom.xml` and `package.json`). Ancestry is not enough: releases squash.
-- **Superseded**: the branch is an ancestor of, or has the same content as, an integrated archived
-  branch or release tag (e.g. `4.0.2` inside `4.0.3`).
-- **Pending**: anything else, including a branch with a conflict or without a merge base. Pending
-  branches are never deleted; the output lists the files they would still add.
-- Deleted refs are printed as `deleted <branch> (was <sha>)`: `git branch <branch> <sha>` restores
-  one. A push rejected by a moved branch (`--force-with-lease`) changes nothing on origin and
-  exits 1.
-- Run it locally with `-n` first. Deleting on origin is a human decision.
+- **Integrada** significa que los cambios están en `develop`, comprobado con una fusión simulada: las únicas
+  diferencias son ficheros de publicación (`VERSION`, `CHANGELOG.md`, `CITATION.cff`, la insignia del README,
+  las líneas de versión de `pom.xml` y `package.json`). Ser ancestro no basta: las publicaciones se aplastan.
+- **Sustituida**: la rama es un ancestro de, o tiene el mismo contenido que, una rama archivada integrada
+  o una etiqueta de publicación (p. ej. `4.0.2` dentro de `4.0.3`).
+- **Pendiente**: cualquier otra cosa, incluida una rama con conflicto o sin base de fusión. Las ramas
+  pendientes nunca se borran; la salida lista los ficheros que todavía añadirían.
+- Las referencias borradas se imprimen como `deleted <branch> (was <sha>)`: `git branch <branch> <sha>` restaura
+  una. Un push rechazado por una rama movida (`--force-with-lease`) no cambia nada en origin y
+  sale con 1.
+- Ejecútalo en local con `-n` primero. Borrar en origin es una decisión humana.
 
-## Amending: `git amend`
+## Enmendar: `git amend`
 
-`git amend` is `git commit --amend` with `QS_AMEND=1`, so the hooks know it is an amend. The
-`Files:` block of the amended commit is recomputed against `HEAD^`. A `post-commit` hook warns
-when the block of the new commit does not match its files (it never rewrites anything, and
-`commit.files = off` disables it). Fix it with `git amend --no-edit`.
+`git amend` es `git commit --amend` con `QS_AMEND=1`, así que los hooks saben que es un amend. El
+bloque `Files:` del commit enmendado se recalcula frente a `HEAD^`. Un hook `post-commit` avisa
+cuando el bloque del nuevo commit no coincide con sus ficheros (nunca reescribe nada, y
+`commit.files = off` lo desactiva). Corrígelo con `git amend --no-edit`.
 
 ## Hooks
 
-| Hook | Role |
+| Hook | Función |
 | --- | --- |
-| prepare-commit-msg | writes the `Files:` block of every commit (editor, `-m`, merge, squash, amend) |
-| commit-msg | the block is in the final message; restores it if removed in the editor |
-| post-commit | warns when the block does not match the commit's files |
-| pre-push | branch names follow the model and the reserved leaves; a final branch contains its `ORIGINAL` (else `git subir`); `<v>/<ot>/RELEASE` and `<v>/RELEASE` may be force-pushed with a lease; shared branches (`ORIGINAL`, `develop`, `main`) are never force-pushed; then the quality gate; TESTING rules |
-| pre-rebase | final branches rebase onto their parent; `<F>/ORIGINAL` onto its parent when all children are in; `<v>/RELEASE` only onto `develop` (`git subir`, `git publicar`; the rebase of each OT RELEASE onto `<v>/RELEASE` is done by `git release` itself); shared branches only onto their own remote; TESTING refused |
-| pre-merge-commit | refuses child -> ORIGINAL merges (use `git integra`) and RELEASE/ORIGINAL -> `develop` merges (use `git publicar`); parent -> child sync merges are allowed; TESTING refused |
-| reference-transaction | after a ref update: a non-`TESTING` branch that now contains `TESTING` commits (e.g. `git merge --ff-only <F>/TESTING`) is reported with the command to undo it; `pre-push` refuses to push it |
-| post-checkout | refreshes the repo config and aliases; warns about off-model names |
+| prepare-commit-msg | escribe el bloque `Files:` de cada commit (editor, `-m`, merge, squash, amend) |
+| commit-msg | el bloque está en el mensaje final; lo restaura si se borró en el editor |
+| post-commit | avisa cuando el bloque no coincide con los ficheros del commit |
+| pre-push | los nombres de rama siguen el modelo y las hojas reservadas; una rama final contiene su `ORIGINAL` (si no, `git subir`); `<v>/<ot>/RELEASE` y `<v>/RELEASE` pueden hacer force-push con lease; las ramas compartidas (`ORIGINAL`, `develop`, `main`) nunca reciben force-push; después la puerta de calidad; reglas de TESTING |
+| pre-rebase | las ramas finales se rebasan sobre su padre; `<F>/ORIGINAL` sobre su padre cuando todos los hijos están dentro; `<v>/RELEASE` solo sobre `develop` (`git subir`, `git publicar`; el rebase de cada publicación de OT sobre `<v>/RELEASE` lo hace `git release` por sí mismo); las ramas compartidas solo sobre su propio remoto; TESTING se rechaza |
+| pre-merge-commit | rechaza merges hijo -> ORIGINAL (usa `git integra`) y merges RELEASE/ORIGINAL -> `develop` (usa `git publicar`); los merges de sincronización padre -> hijo están permitidos; TESTING se rechaza |
+| reference-transaction | tras actualizar una referencia: una rama que no es `TESTING` y que ahora contiene commits de `TESTING` (p. ej. `git merge --ff-only <F>/TESTING`) se informa con el comando para deshacerlo; `pre-push` se niega a subirla |
+| post-checkout | refresca la configuración del repositorio y los alias; avisa de nombres fuera del modelo |
 
-## Server-side enforcement and delivery
+## Control en el servidor y entrega
 
-Since 8.0.0 the flow rules are checked twice. The pre-push hook runs the local variant of each
-check (`fc_<check>_local`) for every pushed ref, and a finding refuses the push
-(`QS_BR_ENFORCE=block`). The CI flow checks run the same checks on the server: the reusable
-workflow `.github/workflows/flow.yml`, called by `.github/workflows/ci.yml`, runs
+Desde la 8.0.0 las reglas del flujo se comprueban dos veces. El hook pre-push ejecuta la variante
+local de cada comprobación (`fc_<check>_local`) para cada referencia que se sube, y un hallazgo
+rechaza el push (`QS_BR_ENFORCE=block`). En el servidor las repite CI: el workflow reutilizable
+`.github/workflows/flow.yml`, llamado desde `.github/workflows/ci.yml`, ejecuta
 `scripts/ci-flow-check.sh <check> --ref REF [--before SHA] [--after SHA] [--remote NAME]`.
-Exit codes: `0` no finding, `1` finding, `2` usage error. With `QS_CI_FORMAT=github` the findings
-are printed as `::error` and `::notice` annotations.
+Códigos de salida: `0` sin hallazgos, `1` con hallazgos, `2` error de uso. Con
+`QS_CI_FORMAT=github` los hallazgos salen como anotaciones `::error` y `::notice`.
 
-Other workflows: `quality.yml` (quality gate), `selftest.yml` (suite self-tests), `image.yml`
-(container image on GHCR, release tags only), `notify.yml` (one issue per red run). The
-server rules are tracked in `.github/quality-rules.json`; `tools/ci-rules-drift.py` (G8) refuses
-a weaker default unless its key has a `why` (or `<key>_why`) entry.
+Otros workflows: `quality.yml` (puerta de calidad), `selftest.yml` (pruebas de la propia suite),
+`image.yml` (imagen de contenedor en GHCR, solo con etiquetas de release) y `notify.yml` (una
+incidencia por ejecución en rojo). Las reglas del servidor se versionan en
+`.github/quality-rules.json`; `tools/ci-rules-drift.py` (G8) rechaza un valor más débil que el de
+por defecto si su clave no lleva una entrada `why` (o `<clave>_why`).
 
-### Checks
+### Comprobaciones
 
-| Check | Refused | Reported only (notice) |
+| Comprobación | Se rechaza | Solo se avisa |
 | --- | --- | --- |
-| `names` | invalid branch name; a final branch behind its parent (local bypass: `QUALITY_SKIP_PARENT_CHECK=1`); a CHECKPOINT branch on origin | - |
-| `messages` | commit-message rules and the `Files:` block; an AI co-author or a "Generated with" line (G4); `fixup!`, `squash!` or `amend!` commits on ORIGINAL, develop or main (G5) | commits of fork and bot pull requests (except G4); a GitHub web committer (G6) |
-| `history` | a merge into an ORIGINAL; a rewrite of shared history; TESTING commits that leak into an ORIGINAL or a RELEASE | - |
-| `tags` (parts `immutable`, `trace`, `refs`, `main`) | see [Tags and hidden refs](#tags-and-hidden-refs) and [Traceability](#traceability-of-combined-versions) | G7: deleting an ORIGINAL that still has children |
-| `develop` (part `pr`) | G1: a develop commit that is neither a `chore(release)` with `Refs: <v>/RELEASE` nor a bug-row commit; with `delivery pr`, a develop commit without a merged PR (bug rows included) | a `chore(release)` whose tag is still pending (reported as an error by the weekly run) |
-| `specials` | HC5 path rules of the special branches (TODO(confirm) the exact paths); CHANGELOG.md or the README badge changed outside DOCS | FORMAT branches (TODO(confirm) whether through the image or a notice) |
+| `names` | nombre de rama no válido; rama final por detrás de su padre (para saltarlo en local: `QUALITY_SKIP_PARENT_CHECK=1`); una rama CHECKPOINT en origin | - |
+| `messages` | reglas del mensaje de commit y bloque `Files:`; coautor de IA o línea "Generated with" (G4); commits `fixup!`, `squash!` o `amend!` en ORIGINAL, develop o main (G5) | commits de PR de forks y bots (salvo G4); commits hechos desde la web de GitHub (G6) |
+| `history` | un merge dentro de un ORIGINAL; reescribir historial compartido; commits de TESTING que llegan a un ORIGINAL o una RELEASE | - |
+| `tags` (partes `immutable`, `trace`, `refs`, `main`) | ver [Etiquetas y referencias ocultas](#etiquetas-y-referencias-ocultas) y [Trazabilidad](#trazabilidad-de-las-versiones-combinadas) | G7: borrar un ORIGINAL que aún tiene hijos |
+| `develop` (parte `pr`) | G1: un commit de develop que no es ni `chore(release)` con `Refs: <v>/RELEASE` ni una fila de errores conocidos; con entrega `pr`, un commit de develop sin PR fusionada (también las filas de errores) | un `chore(release)` cuya etiqueta aún no ha llegado (la ejecución semanal lo da como error) |
+| `specials` | HC5: un fichero fuera de las rutas (`paths`) de su tipo especial en `branches.special`; CHANGELOG.md o la insignia del README cambiados fuera de DOCS; una rama FORMAT que no pasa el formateador de la imagen | - |
 
-Notices do not count as findings. A `develop` creation is the baseline: its history is not checked.
-On the server, `QS_FC_WEEKLY=1` marks the weekly run. `ci.yml` runs `flow.yml` on a schedule with
-`weekly: true` for `branches.mainline` and `branches.main`; that run also fetches the tags and
-`refs/ot/*`. Findings listed in `.github/history-baseline.json` (`generated_from` and `findings`
-with `sha` and `check`) are turned into notices by `tools/flow-baseline.py`.
+Los avisos no cuentan como hallazgos. La creación de `develop` es el punto de partida: su historial
+no se comprueba. En el servidor, `QS_FC_WEEKLY=1` marca la ejecución semanal: `ci.yml` lanza
+`flow.yml` de forma programada con `weekly: true` para `branches.mainline` y `branches.main`, y
+descarga también las etiquetas y `refs/ot/*`. `tools/flow-baseline.py` convierte en avisos los
+hallazgos anotados en `.github/history-baseline.json` (`generated_from` y `findings` con `sha` y
+`check`).
 
-Fork and bot pull requests must target `develop`.
+Las pull requests de forks y bots deben apuntar a `develop`.
 
-### Delivery modes
+### Modos de entrega
 
-`branches.delivery` decides how a version reaches `develop`: `auto` (default), `pr` or `push`.
-The environment variable `QS_BR_DELIVERY` is the same switch. This repository uses
-`push` until 8.1.0 is published, then `pr`.
+`branches.delivery` decide cómo llega una versión a `develop`: `auto` (por defecto), `pr` o `push`.
+La variable de entorno `QS_BR_DELIVERY` hace lo mismo. Este repositorio usa `push` hasta publicar la
+8.1.0, y después `pr`.
 
-- `auto`: `pr` when the remote has a forge provider and `gh` is logged in, otherwise `push`.
-  The mode in use is printed once.
-- `push`: `git publicar --version <v>` makes one atomic push of `develop` and the tag.
-- `pr`: step 1 of `git publicar --version <v>` writes the release commit on `<v>/RELEASE`,
-  creates the local annotated tag, pushes `<v>/RELEASE` with a lease, opens the pull request
-  `<v>/RELEASE` -> `develop`, and stores it in `git config qs.publish.<v>.pr "<number> <url>"`.
-  The next command is printed.
-- `git publicar --version <v> --completar` (human only) refuses a closed pull request, a head that
-  does not match, and pending or red checks. Then it either fast-forwards `develop` to the tip and
-  pushes the tag, or verifies that the provider squash has the same tree and moves the tag to the
-  merge commit, or, when the pull request is already merged, cleans up. A failure keeps
-  `<v>/RELEASE`, the tag and the state. TODO(confirm): how the move of a tag already on origin is
-  handled (see TC4 below).
-- `git publicar --main [<tag>] [--completar]` (human only) fast-forwards `main` to the commit of the
-  tag on `develop`, under a lease. In `pr` mode it opens the pull request `develop` -> `main` only
-  when the tip of `develop` is the tagged commit; `--completar` only fast-forwards.
-- A server that refuses a direct push (GH013) prints a hint to use `delivery pr`.
-- With `delivery pr`, `git bug-conocido` delivers its develop row through a short-lived branch
-  `<version>/bug/<slug>-<sha7>` and a pull request.
-- `git configurar-github` (human only) applies the repository settings; the manual fallback is in
-  [GITHUB.md](GITHUB.md).
+- `auto`: `pr` cuando el remoto tiene proveedor de forja y `gh` tiene la sesión iniciada; si no,
+  `push`. El modo usado se imprime una vez.
+- `push`: `git publicar --version <v>` sube `develop` y la etiqueta en un solo push atómico.
+- `pr`: el paso 1 de `git publicar --version <v>` escribe el commit de release en `<v>/RELEASE`, crea
+  la etiqueta anotada en local, sube `<v>/RELEASE` con lease, abre la pull request `<v>/RELEASE` ->
+  `develop` y la guarda en `git config qs.publish.<v>.pr "<number> <url>"`. Imprime el siguiente
+  comando.
+- `git publicar --version <v> --completar` (solo el humano) se niega con una pull request cerrada, una
+  punta que no coincide o comprobaciones pendientes o en rojo. Después avanza `develop` hasta la
+  punta y sube la etiqueta; o verifica que el squash del proveedor tiene el mismo árbol y pone la
+  etiqueta en el commit de fusión; o, si la pull request ya estaba fusionada, limpia. Un fallo
+  conserva `<v>/RELEASE`, la etiqueta y el estado. La etiqueta se sube por primera vez en este paso,
+  así que nunca se mueve una que ya esté en origin (TC4).
+- `git publicar --main [<tag>] [--completar]` (solo el humano) avanza `main` hasta el commit de la
+  etiqueta en `develop`, con lease. En modo `pr` abre la pull request `develop` -> `main` solo cuando
+  la punta de `develop` es el commit etiquetado; `--completar` solo avanza.
+- Si el servidor rechaza un push directo (GH013), se sugiere usar la entrega `pr`.
+- Con entrega `pr`, `git bug-conocido` lleva su fila a develop con una rama corta
+  `<version>/bug/<slug>-<sha7>` y una pull request.
+- `git configurar-github` (solo el humano) aplica los ajustes del repositorio; la alternativa manual
+  está en [GITHUB.md](GITHUB.md).
 
-### Tags and hidden refs
+### Etiquetas y referencias ocultas
 
-- Tags are annotated, named after `branches.tag` (default `{version}`), and the release files
-  (`VERSION`, `CHANGELOG.md`, README badge) must agree with them (TC1).
-- A tag on origin is immutable: it is never moved or deleted (TC4).
-- Tags are version numbers only. An OT release is not a tag: it writes the hidden ref
-  `refs/ot/<v>/<ot>` (`branches.ot_ref`) on the OT ORIGINAL tip. No tag may be under
-  `refs/tags/ot/*` (TC3, TC6). A `refs/ot/*` ref is never moved or deleted (TC6). Fetch them with
-  `git fetch origin 'refs/ot/*:refs/ot/*'`; `git tag -l` does not show them.
-- `develop` and `main` are never deleted (TC6).
-- `main` only moves to a release-tagged, first-parent commit of `develop` (TC5, G2). A repository
-  without `develop` is skipped.
+- Las etiquetas son anotadas, se llaman según `branches.tag` (por defecto `{version}`), y los
+  ficheros de release (`VERSION`, `CHANGELOG.md`, insignia del README) deben coincidir (TC1).
+- Una etiqueta en origin es inmutable: no se mueve ni se borra (TC4).
+- Las etiquetas son solo números de versión. Una release de OT no es una etiqueta: escribe la
+  referencia oculta `refs/ot/<v>/<ot>` (`branches.ot_ref`) en la punta del ORIGINAL de la OT. No puede
+  haber etiquetas bajo `refs/tags/ot/*` (TC3, TC6), y una `refs/ot/*` nunca se mueve ni se borra
+  (TC6). Se descargan con `git fetch origin 'refs/ot/*:refs/ot/*'`; `git tag -l` no las muestra.
+- `develop` y `main` no se borran nunca (TC6).
+- `main` solo avanza a un commit de `develop` con etiqueta de release y de la línea del primer padre
+  (TC5, G2). Un repositorio sin `develop` se omite.
 
-### Traceability of combined versions
+### Trazabilidad de las versiones combinadas
 
-Combining versions with `git combinar` keeps the tags of every combined version and their
-`## <version>` sections in `CHANGELOG.md` (TC2). The CHANGELOG entry of the combined release is the
-union of those sections, and the `Squashes:` trailer of the `develop` commit lists the combined
-versions. Joined branches stay as `unmerged/<v>/RELEASE` until removed by hand.
+Al combinar versiones con `git combinar` se conservan las etiquetas de todas ellas y sus secciones
+`## <version>` en `CHANGELOG.md` (TC2). La entrada de la release combinada es la unión de esas
+secciones, y el trailer `Squashes:` del commit de `develop` enumera las versiones combinadas. Las
+ramas unidas quedan como `unmerged/<v>/RELEASE` hasta que se borren a mano.
 
-## The nightly line: experiments parallel to develop
+## La línea nightly: experimentos en paralelo a develop
 
-`nightly/ORIGINAL` is a long-lived base branch (created by hand from `develop`, pushed once),
-parallel to `main` and `develop`. Experiments to try later live in trees WITHOUT a version:
-`nightly/<ot>/ORIGINAL`, `nightly/<ot>/<final>`, sub-ORIGINALs. The rules are those of a version
-tree: `git np <ot>` / `git nr` from `nightly/ORIGINAL`, `git es` (a root line `nightly`),
-`git subir`, `git integra` of a final into its ORIGINAL (flow squash, one commit), the same
-checks. Differences:
+`nightly/ORIGINAL` es una rama base de larga vida (creada a mano desde `develop` y subida una vez),
+paralela a `main` y `develop`. Los experimentos para más adelante viven en árboles SIN versión:
+`nightly/<ot>/ORIGINAL`, `nightly/<ot>/<final>` y sub-ORIGINAL. Las reglas son las de un árbol de
+versión: `git np <ot>` / `git nr` desde `nightly/ORIGINAL`, `git es` (una línea raíz `nightly`),
+`git subir`, `git integra` de una final en su ORIGINAL (flujo squash, un commit) y las mismas
+comprobaciones. Diferencias:
 
-- `nightly/ORIGINAL` is protected like `develop`: never deleted, no force push, no commits.
-- An OT ORIGINAL is NOT integrated into `nightly/ORIGINAL` (`git integra` points to
-  `git promover`), and `git release` / `git publicar` refuse on the nightly line.
-- To reach `develop`, `git promover <ot> --version <v>` moves the tree to `<v>/<ot>/...`,
-  rebased onto `<v>/ORIGINAL` (see GIT-COMMANDS). The name `nightly` is the policy key
-  `branches.nightly` and replaces the version only as first segment.
+- `nightly/ORIGINAL` está protegida como `develop`: no se borra, ni push forzado, ni commits.
+- El ORIGINAL de una OT NO se integra en `nightly/ORIGINAL` (`git integra` remite a
+  `git promover`), y `git release` / `git publicar` se niegan en la línea nightly.
+- Para llegar a `develop`, `git promover <ot> --version <v>` mueve el árbol a `<v>/<ot>/...`,
+  rebasado sobre `<v>/ORIGINAL` (ver GIT-COMMANDS). El nombre `nightly` es la clave de política
+  `branches.nightly` y sustituye a la versión solo como primer segmento.
 
-## Configuration (`.quality-rules.json` -> `branches`)
+## Configuración (`.quality-rules.json` -> `branches`)
 
-| Key | Default | Meaning |
+| Clave | Por defecto | Significado |
 | --- | --- | --- |
-| `flow` | `squash` | `squash` (5.x) or `merge` (4.x behaviour, for trees started with 4.x; deprecated, removed in 6.0) |
-| `model` | `5` | marker of the one-time migration of the rules file; do not change it |
-| `enforce` | `block` | `block`, `warn` or `off` |
-| `parent_leaf` | `ORIGINAL` | last segment of parent branches |
-| `mainline` | `develop` | where versions are merged |
-| `main` | `main` | production branch for `git publicar --main` (`QS_BR_MAIN`) |
-| `delivery` | `auto` | `auto`, `pr` or `push`: how a version reaches `develop` ([Delivery modes](#delivery-modes); `QS_BR_DELIVERY`) |
-| `protected` | `main`, `master`, `develop` | branches outside the model |
-| `nightly` | `nightly` | first segment of the experiment line `nightly/ORIGINAL`, `nightly/<ot>/...` (no version; protected base) |
-| `levels` | semver (no build metadata), `^[A-Za-z0-9]+$` | regex per segment: version, OT (ASCII letters and digits), ... |
-| `segment` | `^[A-Za-z0-9][A-Za-z0-9_-]*$` | regex for deeper segments (ASCII only) |
-| `allow` | `[]` | extra branch-name regexes (e.g. `^release/`) |
-| `leaf_merge` | `merge` | only with `flow = merge`: final -> ORIGINAL with `merge` (`--no-ff`) or `squash` |
-| `require_children_merged` | `true` | a parent goes up only when all its children are in |
-| `publish_on_create` | `true` | every branch a suite command creates is pushed to origin with `-u`; `false` (or `QS_PUBLISH=0` for one command) leaves it to `git subir` |
-| `tag` / `tag_level` | `{version}` / `1` | release tag (`{version}`, `{ot}`, `{date}`); `tag_level` only with `flow = merge` (`0` = never) |
-| `ot_ref` | `refs/ot/{version}/{ot}` | hidden ref on the OT ORIGINAL tip at the OT release (`''` = none); never a tag, so `ot/` names do not clash with the version tags |
-| `release_leaf` | `RELEASE` | `<version>/ORIGINAL` becomes `<version>/RELEASE` at `git release` |
-| `testing_leaf` | `TESTING` | reserved leaf of the TESTING sandbox; must differ from `parent_leaf` and `release_leaf` |
-| `archive_prefix` | `unmerged` | branches never integrated are set aside as `unmerged/<name>` |
-| `version_file` | `VERSION` | the version file (`''` = none) |
-| `changelog_file` | `CHANGELOG.md` | release notes (`''` = none) |
-| `readme_file` | `README.md` | version badge (`''` = none) |
-| `pom_version` | `update` | `update`, `snapshot`, `check`, `off` (table above) |
-| `tag_url` / `commit_url` | `''` | changelog links: `''` = from origin, `-` = none, or a URL with `{tag}` / `{commit}` |
+| `flow` | `squash` | `squash` (5.x) o `merge` (comportamiento 4.x, para árboles iniciados con 4.x; obsoleto, eliminado en 6.0) |
+| `model` | `5` | marcador de la migración única del fichero de reglas; no lo cambies |
+| `enforce` | `block` | `block`, `warn` u `off` |
+| `parent_leaf` | `ORIGINAL` | último segmento de las ramas padre |
+| `mainline` | `develop` | donde se fusionan las versiones |
+| `main` | `main` | rama de producción de `git publicar --main` (`QS_BR_MAIN`) |
+| `delivery` | `auto` | `auto`, `pr` o `push`: cómo llega una versión a `develop` ([Modos de entrega](#modos-de-entrega); `QS_BR_DELIVERY`) |
+| `nightly` | `nightly` | primer segmento de la línea de experimentos `nightly/ORIGINAL`, `nightly/<ot>/...` (sin versión; base protegida) |
+| `protected` | `main`, `master`, `develop` | ramas fuera del modelo |
+| `levels` | semver (sin metadatos de compilación), `^[A-Za-z0-9]+$` | regex por segmento: versión, OT (letras y dígitos ASCII), ... |
+| `segment` | `^[A-Za-z0-9][A-Za-z0-9_-]*$` | regex para los segmentos más profundos (solo ASCII) |
+| `allow` | `[]` | regex adicionales de nombres de rama (p. ej. `^release/`) |
+| `leaf_merge` | `merge` | solo con `flow = merge`: final -> ORIGINAL con `merge` (`--no-ff`) o `squash` |
+| `require_children_merged` | `true` | un padre sube solo cuando todos sus hijos están dentro |
+| `publish_on_create` | `true` | cada rama que crea un comando de la suite se sube a origin con `-u`; `false` (o `QS_PUBLISH=0` para un comando) lo deja a `git subir` |
+| `tag` / `tag_level` | `{version}` / `1` | etiqueta de publicación (`{version}`, `{ot}`, `{date}`); `tag_level` solo con `flow = merge` (`0` = nunca) |
+| `ot_ref` | `refs/ot/{version}/{ot}` | referencia oculta en la punta del ORIGINAL de la OT en la publicación de la OT (`''` = ninguna); nunca una etiqueta, así que los nombres `ot/` no chocan con las etiquetas de versión |
+| `release_leaf` | `RELEASE` | `<version>/ORIGINAL` pasa a `<version>/RELEASE` en `git release` |
+| `testing_leaf` | `TESTING` | hoja reservada del sandbox TESTING; debe ser distinta de `parent_leaf` y `release_leaf` |
+| `archive_prefix` | `unmerged` | las ramas nunca integradas se apartan como `unmerged/<name>` |
+| `version_file` | `VERSION` | el fichero de versión (`''` = ninguno) |
+| `changelog_file` | `CHANGELOG.md` | notas de publicación (`''` = ninguna) |
+| `readme_file` | `README.md` | insignia de versión (`''` = ninguna) |
+| `pom_version` | `update` | `update`, `snapshot`, `check`, `off` (tabla de arriba) |
+| `tag_url` / `commit_url` | `''` | enlaces del changelog: `''` = desde origin, `-` = ninguno, o una URL con `{tag}` / `{commit}` |
 
-Top-level key `commit.files`: `block` (default), `warn` or `off`: the `Files:` block in every commit.
+Clave de primer nivel `commit.files`: `block` (por defecto), `warn` u `off`: el bloque `Files:` de cada commit.
 
-The hooks read these values from `.git/quality-suite/policy.env`, written by the engine on
-each commit (and regenerated when the rules file is newer).
+Los hooks leen estos valores de `.git/quality-suite/policy.env`, que escribe el motor en
+cada commit (y se regenera cuando el fichero de reglas es más nuevo).
 
-Repo-local git config applied on install and on checkout: `pull.rebase=true`,
+Configuración de git local al repositorio aplicada al instalar y al cambiar de rama: `pull.rebase=true`,
 `rebase.autoStash=true`, `branch.autoSetupRebase=always`, `push.default=current`,
-`merge.ff=false`, `rerere.enabled=true` (+autoupdate), `fetch.prune=true`, the `qs-version`
-merge driver.
+`merge.ff=false`, `rerere.enabled=true` (+autoupdate), `fetch.prune=true`, el controlador de fusión
+`qs-version`.
 
-## Migrating from 4.x
+## Migración desde 4.x
 
-Rules files are migrated by the engine on the next commit, `git instalar` or
-`git actualizar-suite` (see [UPDATING.md](UPDATING.md)):
+El motor migra los ficheros de reglas en el siguiente commit, `git instalar` o
+`git actualizar-suite` (ver [UPDATING.md](UPDATING.md)):
 
-- a 4.x rules file keeps `branches.flow = merge`: the 4.x behaviour (`git integra` merges, one-level
-  release, `git publicar` merges) stays until you switch it by hand;
-- a new repository (`git iniciar`, first commit) starts with `flow = squash`.
+- un fichero de reglas 4.x conserva `branches.flow = merge`: el comportamiento 4.x (`git integra` fusiona, publicación
+  de un nivel, `git publicar` fusiona) se mantiene hasta que lo cambies a mano;
+- un repositorio nuevo (`git iniciar`, primer commit) empieza con `flow = squash`.
 
-To switch a repository to the squash flow, first finish or publish the version trees started with
-4.x (mixing both flows in one tree is not supported). Then set, in `.quality-rules.json`:
+Para cambiar un repositorio al flujo squash, primero termina o publica los árboles de versión iniciados con
+4.x (mezclar los dos flujos en un árbol no está soportado). Después define, en `.quality-rules.json`:
 
 ```json
 "branches": { "flow": "squash" }
 ```
 
-Older CHANGELOG lines (with authors, or with `(hash, OT 100, NORM; Author)`) stay valid. The
-`merge` flow is deprecated and removed in 6.0.
+Las líneas antiguas de CHANGELOG (con autores, o con `(hash, OT 100, NORM; Author)`) siguen siendo válidas. El
+flujo `merge` está obsoleto y se elimina en la 6.0.
 
-## Migrating from the 2.0 model (`feature/<HU>.<TR>`)
+## Migración desde el modelo 2.0 (`feature/<HU>.<TR>`)
 
-Old branches are off-model: integrate or rename them (`git branch -m`), or allow them for a
-while with `"branches": {"allow": ["^feature/"]}`. Version trees whose name is not semver
-(`6.22`) keep working only with the old rule: `"levels": ["^[0-9]+(\\.[0-9]+)*$", "^[0-9]+$"]` (numeric OTs only).
+Las ramas antiguas están fuera del modelo: intégralas o renómbralas (`git branch -m`), o permítelas durante
+un tiempo con `"branches": {"allow": ["^feature/"]}`. Los árboles de versión cuyo nombre no es semver
+(`6.22`) siguen funcionando solo con la regla antigua: `"levels": ["^[0-9]+(\\.[0-9]+)*$", "^[0-9]+$"]` (solo OT numéricas).

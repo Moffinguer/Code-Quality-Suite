@@ -179,6 +179,32 @@ class DefaultsTest(unittest.TestCase):
             errors[0].startswith("data_class: must be one of public, internal, regulated")
         )
 
+    def test_docs_language_default_and_export(self):
+        """docs.language defaults to es and reaches the shell as QS_DOCS_LANGUAGE."""
+        self.assertEqual(policy.get({}, "docs"), {"language": "es"})
+        self.assertIn("QS_DOCS_LANGUAGE='es'\n", policy.shell_env({}))
+        self.assertIn("QS_DOCS_LANGUAGE='en'\n", policy.shell_env({"docs": {"language": "en"}}))
+
+    def test_docs_language_validation(self):
+        """Only es and en are valid for docs.language."""
+        self.assertEqual(policy.validate({"docs": {"language": "en"}}), [])
+        errors = policy.validate({"docs": {"language": "fr"}})
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith("docs.language: must be one of es, en"))
+
+    def test_docs_language_new_and_existing(self):
+        """A new file gets es; an existing file (with branches) is migrated to en once."""
+        new = {}
+        policy.upgrade(new)
+        self.assertEqual(new["docs"], {"language": "es"})
+        old = {"branches": {"model": policy.MODEL}}
+        self.assertTrue(any("docs.language: en" in m for m in policy.upgrade(old)))
+        self.assertEqual(old["docs"], {"language": "en"})
+        self.assertEqual(policy.upgrade(old), [])
+        kept = {"branches": {"model": policy.MODEL}, "docs": {"language": "es"}}
+        policy.upgrade(kept)
+        self.assertEqual(kept["docs"]["language"], "es")
+
     def test_data_class_populate(self):
         """populate adds the top-level key without overwriting a value already set."""
         data = {}

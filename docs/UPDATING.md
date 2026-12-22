@@ -1,110 +1,111 @@
-# Shared image and updates
+# Imagen compartida y actualizaciones
 
-## Upgrading to 8.0.0: server checks, delivery and the rules file
+## Actualizar a 8.0.0: comprobaciones en el servidor, entrega y fichero de reglas
 
-8.0.0 adds refusals to the pre-push hook, a tracked CI rules file and the delivery modes of
-`git publicar`. The working trees do not change. The new refusals apply to what you push.
+La 8.0.0 añade rechazos al hook pre-push, un fichero de reglas de CI versionado y los modos de
+entrega de `git publicar`. Los árboles de trabajo no cambian: los rechazos nuevos se aplican a lo
+que subes.
 
-### New refusals on push
+### Rechazos nuevos al hacer push
 
-The pre-push hook runs the flow checks of `scripts/flow-check/` in block mode (the default,
-`QS_BR_ENFORCE=block`). A finding stops the push and prints the fix. CI runs the same checks on
-every push in its `flow` job, but cannot refuse a push: it turns the run red.
+El hook pre-push ejecuta las comprobaciones de `scripts/flow-check/` en modo bloqueo (el valor por
+defecto, `QS_BR_ENFORCE=block`). Un hallazgo detiene el push e imprime cómo arreglarlo. CI repite las
+mismas en cada push, en su job `flow`, pero no puede rechazarlo: deja la ejecución en rojo.
 
-| Code | Refused |
+| Código | Se rechaza |
 | --- | --- |
-| G1 | a `develop` commit that is not a single-parent release commit (`chore(release): <tag>` with `Refs: <v>/RELEASE -> develop`) nor a bug-row commit (only `KNOWN_BUGS.md`, trailer `Known-bug:`) |
-| G2 | a move of `main` that is not a fast-forward to a release-tagged commit of the first-parent history of `develop` |
-| G3 | a tag that is not annotated or not well formed, a tag that is moved or deleted, a `refs/tags/ot/*` tag; an existing `refs/ot/*` that is moved or deleted |
-| G4 | a commit message with a forbidden AI co-author (`commit.forbidden_coauthors`) or a `Generated with` line |
-| G5 | a `fixup!`, `squash!` or `amend!` subject on an ORIGINAL, `develop` or `main` |
-| G7 | a deletion of `develop` or `main` |
+| G1 | un commit de `develop` que no es ni un commit de release de un solo padre (`chore(release): <tag>` con `Refs: <v>/RELEASE -> develop`) ni una fila de errores conocidos (solo `KNOWN_BUGS.md`, trailer `Known-bug:`) |
+| G2 | mover `main` a algo que no sea un avance hasta un commit con etiqueta de release de la línea del primer padre de `develop` |
+| G3 | una etiqueta no anotada o mal formada, una etiqueta que se mueve o se borra, una etiqueta `refs/tags/ot/*`; una `refs/ot/*` existente que se mueve o se borra |
+| G4 | un mensaje de commit con un coautor de IA prohibido (`commit.forbidden_coauthors`) o una línea `Generated with` |
+| G5 | un asunto `fixup!`, `squash!` o `amend!` en un ORIGINAL, `develop` o `main` |
+| G7 | borrar `develop` o `main` |
 
-Deleting an `<F>/ORIGINAL` that still has children on origin is only reported, as a notice.
-Only the commits a push adds are checked. The weekly CI run checks the whole history; a finding
-that must stay can be listed in `.github/history-baseline.json`, where it becomes a notice.
+Borrar un `<F>/ORIGINAL` que aún tiene hijos en origin solo da un aviso. Se comprueban únicamente
+los commits que añade el push; la ejecución semanal de CI revisa todo el historial. Un hallazgo que
+deba quedarse se anota en `.github/history-baseline.json` y pasa a ser un aviso.
 
-To read a refusal, run the check it names (see [API.md section 6](../API.md)):
+Para entender un rechazo, ejecuta la comprobación que nombra (ver [API.md, sección 6](../API.md)):
 
 ```bash
 bash scripts/ci-flow-check.sh <check> --ref refs/heads/<branch> --before <sha> --after <sha>
 ```
 
-### The tracked CI rules file and the drift check
+### El fichero de reglas de CI y su comprobación
 
-`.github/quality-rules.json` is committed by the repository and read by CI instead of the
-git-ignored `.quality-rules.json`, so CI applies the team's policy. It may hold only some keys;
-the others take the defaults of `engine/policy.py`. The CI job runs `tools/ci-rules-drift.py`
-(rule G8) when the file changes: a value that weakens a default needs a `why` key in the same
-object, or a `<key>_why` key, with the reason. Without it the job is red.
+El repositorio versiona `.github/quality-rules.json`, y CI lo lee en lugar del `.quality-rules.json`
+que git ignora: así CI aplica la política del equipo. Puede tener solo algunas claves; las demás
+toman los valores por defecto de `engine/policy.py`. El job de CI ejecuta `tools/ci-rules-drift.py`
+(regla G8) cuando el fichero cambia: un valor que debilita uno por defecto necesita una clave `why`
+en el mismo objeto, o `<clave>_why`, con el motivo. Sin ella el job queda en rojo.
 
-### Delivery modes (`branches.delivery`)
+### Modos de entrega (`branches.delivery`)
 
-`git publicar` lands a release on `develop` in one of three ways, chosen by `branches.delivery`
-(env `QS_BR_DELIVERY`):
+`git publicar` lleva una release a `develop` de una de estas formas, según `branches.delivery`
+(entorno: `QS_BR_DELIVERY`):
 
-| Value | Behaviour |
+| Valor | Comportamiento |
 | --- | --- |
-| `auto` (default) | a PR when the provider of `origin` says the branch requires one and `gh` is logged in; otherwise a direct push. The decision is printed once |
-| `pr` | a pull request `<v>/RELEASE -> develop` (and `develop -> main` for `main`); needs `gh auth login` |
-| `push` | a direct push of `develop` and the tag, in one atomic push |
+| `auto` (por defecto) | una PR cuando el proveedor de `origin` dice que la rama la exige y `gh` tiene la sesión iniciada; si no, un push directo. La decisión se imprime una vez |
+| `pr` | una pull request `<v>/RELEASE -> develop` (y `develop -> main` para `main`); necesita `gh auth login` |
+| `push` | un push directo de `develop` y la etiqueta, en un solo push atómico |
 
-The PR steps (`git publicar --version <v> --completar`, `git publicar --main`) are for the human.
-With `pr`, `develop` does not move until the PR is merged. A server that refuses a direct push
-(GitHub `GH013`) prints the hint to set `branches.delivery` to `pr`.
+Los pasos de la PR (`git publicar --version <v> --completar`, `git publicar --main`) son del humano.
+Con `pr`, `develop` no se mueve hasta que la PR se fusiona. Si el servidor rechaza un push directo
+(`GH013` en GitHub), se sugiere poner `branches.delivery` a `pr`.
 
-### What an existing repository must do
+### Qué debe hacer un repositorio existente
 
-1. Update the suite (`git actualizar-suite`, or `bash <suite>/install.sh <repo>`). The new keys
-   take their defaults until you set them; no key of yours is overwritten.
-2. Choose the delivery. Nothing to do with `auto`. To require pull requests for `develop` and
-   `main`, set `"branches": { "delivery": "pr" }` in `.quality-rules.json`, and run
-   `gh auth login` once.
-3. Decide whether CI uses the team's policy. If it does, commit `.github/quality-rules.json`
-   with the keys you want; a value weaker than the default needs its `why` key.
-4. Check the commits you are about to push. A commit with a forbidden co-author trailer
-   (G4) or a `fixup!`/`squash!` subject on a shared branch (G5) is refused: amend your own
-   unpushed commits (`git amend`). A pushed commit is never rewritten.
-5. Keep `develop` in the release shape of G1: a `chore(release)` commit that carries the
-   `Refs:` line of the release, or a bug row. Other direct commits to `develop` are refused.
-6. Tags: a tag already on origin is never moved or deleted. A release that breaks the tag rules
-   is fixed by a new version, not by moving the tag.
+1. Actualizar la suite (`git actualizar-suite`, o `bash <suite>/install.sh <repo>`). Las claves nuevas
+   toman su valor por defecto hasta que las pongas; ninguna tuya se sobrescribe.
+2. Elegir la entrega. Con `auto` no hay que hacer nada. Para exigir pull requests en `develop` y
+   `main`, pon `"branches": { "delivery": "pr" }` en `.quality-rules.json` y ejecuta
+   `gh auth login` una vez.
+3. Decidir si CI usa la política del equipo. Si es así, haz commit de `.github/quality-rules.json`
+   con las claves que quieras; un valor más débil que el de por defecto necesita su clave `why`.
+4. Revisar los commits que vas a subir. Se rechaza un commit con un coautor prohibido (G4) o un
+   asunto `fixup!`/`squash!` en una rama compartida (G5): enmienda tus commits aún sin subir
+   (`git amend`). Un commit ya subido nunca se reescribe.
+5. Mantener `develop` con la forma de G1: un commit `chore(release)` con la línea `Refs:` de la
+   release, o una fila de errores conocidos. Se rechaza cualquier otro commit directo.
+6. Etiquetas: una que ya está en origin nunca se mueve ni se borra. Una release que incumple las
+   reglas de etiquetas se arregla con una versión nueva, no moviendo la etiqueta.
 
-## Migrating to 5.0.0: the git flow
+## Migración a 5.0.0: el flujo de git
 
-5.0.0 changes the integration and release flow (see [GIT-WORKFLOW.md](GIT-WORKFLOW.md)). The
-rules file is migrated once, by the engine, on the next run (commit, `git instalar`,
-`git actualizar-suite`). Nothing else is needed to keep working.
+5.0.0 cambia el flujo de integración y de publicación (ver [GIT-WORKFLOW.md](GIT-WORKFLOW.md)). El
+fichero de reglas se migra una vez, por el motor, en la siguiente ejecución (commit, `git instalar`,
+`git actualizar-suite`). No hace falta nada más para seguir trabajando.
 
-- **Existing repositories stay on the 4.x flow.** The migration writes `branches.flow = merge`
-  (the 4.x behaviour: `git integra` merges, one-level release, `git publicar` merges) and
-  `branches.model = 5`. A notice is logged once: "existing rules file: `branches.flow` set to `merge`
-  to keep the 4.x behaviour ...". In-flight 4.x version trees are safe.
-- **Existing `levels[1]` is updated.** The OT rule `^[0-9]+$` (the 4.0.0 default) becomes
-  `^[A-Za-z0-9]+$`, so text OTs work. A custom value is kept. Logged as
-  `migrated branches.levels[1]: ...`. Repeating the run changes nothing.
-- **New repositories start on the 5.x flow.** A rules file created by `git iniciar`, `git instalar`
-  or the first commit gets `flow = squash` and `model = 5`, with no notice.
-- **Old CHANGELOG lines stay.** Entries with authors or with the 4.x reference format are not
-  rewritten.
-- The `merge` flow is deprecated and removed in 6.0.
+- **Los repositorios existentes se quedan en el flujo 4.x.** La migración escribe `branches.flow = merge`
+  (el comportamiento 4.x: `git integra` fusiona, publicación de un nivel, `git publicar` fusiona) y
+  `branches.model = 5`. Se registra un aviso una vez: "existing rules file: `branches.flow` set to `merge`
+  to keep the 4.x behaviour ...". Los árboles de versión 4.x en curso están a salvo.
+- **Se actualiza `levels[1]` existente.** La regla de OT `^[0-9]+$` (el valor por defecto de 4.0.0) pasa a
+  `^[A-Za-z0-9]+$`, para que funcionen las OT con texto. Un valor propio se conserva. Se registra como
+  `migrated branches.levels[1]: ...`. Repetir la ejecución no cambia nada.
+- **Los repositorios nuevos empiezan en el flujo 5.x.** Un fichero de reglas creado por `git iniciar`, `git instalar`
+  o el primer commit recibe `flow = squash` y `model = 5`, sin aviso.
+- **Las líneas antiguas de CHANGELOG se conservan.** Las entradas con autores o con el formato de referencia 4.x
+  no se reescriben.
+- El flujo `merge` está obsoleto y se elimina en la 6.0.
 
-### How to switch a repository to the squash flow
+### Cómo cambiar un repositorio al flujo squash
 
-1. Finish or publish the version trees started with 4.x: the two flows must not be mixed inside
-   one tree.
-2. Edit `.quality-rules.json` (git-ignored, personal) and set the key under `branches`:
+1. Termina o publica los árboles de versión iniciados con 4.x: los dos flujos no deben mezclarse dentro
+   de un mismo árbol.
+2. Edita `.quality-rules.json` (ignorado por git, personal) y define la clave bajo `branches`:
 
    ```json
    "branches": { "flow": "squash" }
    ```
 
-3. Run any commit or `git instalar`; check with `git arbol` and `git es -n` on a test branch.
+3. Ejecuta cualquier commit o `git instalar`; comprueba con `git arbol` y `git es -n` en una rama de prueba.
 
-With `flow = squash`, `git integra` squashes and then asks to delete the integrated branch (`--yes`
-answers yes); `git release` and `git publicar` follow the two-release process of 5.x.
+Con `flow = squash`, `git integra` aplasta y después pregunta si borrar la rama integrada (`--yes`
+responde que sí); `git release` y `git publicar` siguen el proceso de publicación en dos pasos de 5.x.
 
-## How the pieces are shared
+## Cómo se comparten las piezas
 
 ```text
                       ~/.config/code-quality-suite/hooks/*   (one copy per machine)
@@ -122,63 +123,63 @@ answers yes); `git release` and `git publicar` follow the two-release process of
    docker run --rm --network none --read-only ...   (a throw-away container per check)
 ```
 
-- The image name follows the `VERSION` of the suite folder at run time; repositories do not store
-  it. Updating the suite folder moves every repository to the new image.
-- Labels on the image record what it has: `qs.langs` (installed languages and tools) and
-  `qs.layers` (after 40 layers it is rebuilt in one).
-- A machine-wide lock (`~/.config/code-quality-suite/image.lock`) serialises image changes. A
-  waiting repository re-reads the labels after the wait and installs only what is still missing. A lock left by a killed process is taken over.
+- El nombre de la imagen sigue el `VERSION` de la carpeta de la suite en el momento de ejecutar; los repositorios no lo guardan.
+  Actualizar la carpeta de la suite lleva cada repositorio a la imagen nueva.
+- Las etiquetas de la imagen registran lo que contiene: `qs.langs` (lenguajes y herramientas instalados) y
+  `qs.layers` (tras 40 capas se reconstruye en una sola).
+- Un cerrojo de toda la máquina (`~/.config/code-quality-suite/image.lock`) serializa los cambios de la imagen. Un
+  repositorio que espera vuelve a leer las etiquetas tras la espera e instala solo lo que aún falta. Un cerrojo
+  dejado por un proceso terminado se toma por otro proceso.
 
-## Update procedure
+## Procedimiento de actualización
 
-From the new suite folder:
+Desde la carpeta nueva de la suite:
 
 ```bash
 git actualizar-suite                 # = bash <suite>/scripts/qs-update.sh
 ```
 
-It asks once, then:
+Pregunta una vez y después:
 
-1. removes the stopped suite containers (normally none: checks use `--rm`). A container that is
-   still running is never stopped or removed, and the image it uses stays;
-2. removes the images of **every other** suite version, with their tools and old layers (the
-   current pair is removed too and rebuilt from scratch). Tags that are not versions, such as
-   `code-quality-suite:wt-textot`, are kept and the output tells you the command to remove them;
-3. builds the base image of this version without cache (needs network; `--lazy` leaves it to the
-   first commit);
-4. re-points every repository in `repos.list` and the global git setup (`git clonar`, the clone
-   template, `git actualizar-suite`) to this folder;
-5. applies the rules-file migration of [5.0.0](#migrating-to-500-the-git-flow) to each registered
-   repository.
+1. elimina los contenedores parados de la suite (normalmente ninguno: las comprobaciones usan `--rm`). Un contenedor
+   que sigue en marcha nunca se para ni se elimina, y su imagen se conserva;
+2. elimina las imágenes de **todas las demás** versiones de la suite, con sus herramientas y capas antiguas (el
+   par actual también se elimina y se reconstruye desde cero). Las etiquetas que no son versiones, como
+   `code-quality-suite:wt-textot`, se conservan y la salida indica el comando para eliminarlas;
+3. construye la imagen base de esta versión sin caché (necesita red; `--lazy` lo deja para el primer
+   commit);
+4. reapunta cada repositorio de `repos.list` y la configuración global de git (`git clonar`, la plantilla de
+   clon, `git actualizar-suite`) a esta carpeta;
+5. aplica la migración del fichero de reglas de [5.0.0](#migración-a-500-el-flujo-de-git) a cada repositorio registrado.
 
-Then the first commit in each repository installs the tools of its languages again, exactly like a
-first install. To have them ready before committing: `qs-update.sh --langs "java css python c"`.
+Después, el primer commit de cada repositorio vuelve a instalar las herramientas de sus lenguajes, exactamente como
+una primera instalación. Para tenerlas listas antes de hacer commit: `qs-update.sh --langs "java css python c"`.
 
-Options: `--yes` (no question), `--lazy`, `--langs "..."`, `--keep-old` (remove no image and no
-container; the current image is not rebuilt either), `--status` (what is installed, which
-repositories point where, and what a cleanup would remove or keep, without removing anything).
+Opciones: `--yes` (sin preguntar), `--lazy`, `--langs "..."`, `--keep-old` (no elimina ninguna imagen ni
+contenedor; la imagen actual tampoco se reconstruye), `--status` (qué está instalado, qué repositorios apuntan a
+dónde, y qué eliminaría o conservaría una limpieza, sin eliminar nada).
 
-## Old images on install
+## Imágenes antiguas al instalar
 
-`install.sh`, `git instalar`, `git clonar` and the bootstrap scripts also clean up, after the image
-of this version has built successfully (never before, so you are not left without one):
+`install.sh`, `git instalar`, `git clonar` y los scripts de bootstrap también limpian, después de que la imagen
+de esta versión se haya construido correctamente (nunca antes, para no quedarte sin ninguna):
 
-- they remove the images and stopped containers of **older** versions only. A newer version, and
-  an older one that another registered repository still uses (the output names the repository),
-  are kept with a note; `git actualizar-suite` removes both;
-- a version whose container is running is kept with `WARN: kept ...: container <id> is running`.
-  Run the cleanup again once it ends (`git actualizar-suite`);
-- the hooks never clean: a commit that builds a new version lazily only prints the note about the
-  other versions on disk.
+- eliminan las imágenes y los contenedores parados de versiones **anteriores** solamente. Una versión más nueva, y
+  una más antigua que otro repositorio registrado todavía usa (la salida indica el repositorio), se conservan con
+  una nota; `git actualizar-suite` elimina ambas;
+- una versión cuyo contenedor está en marcha se conserva con `WARN: kept ...: container <id> is running`.
+  Vuelve a ejecutar la limpieza cuando termine (`git actualizar-suite`);
+- los hooks nunca limpian: un commit que construye una versión nueva de forma diferida solo imprime la nota sobre
+  las otras versiones en disco.
 
-To keep everything (for example suite developers who switch between branches of different
-versions), set `QS_KEEP_OLD_IMAGES=1` in the environment of the command.
+Para conservarlo todo (por ejemplo, los desarrolladores de la suite que cambian entre ramas de versiones distintas),
+define `QS_KEEP_OLD_IMAGES=1` en el entorno del comando.
 
-If you only replaced the folder and committed without running the update, nothing breaks: the
-new version builds its own image and installs tools on demand, and the hooks print a reminder that
-images of old versions are still taking disk space.
+Si solo reemplazaste la carpeta y hiciste commit sin ejecutar la actualización, nada se rompe: la nueva
+versión construye su propia imagen e instala herramientas bajo demanda, y los hooks muestran un recordatorio de que
+las imágenes de versiones antiguas siguen ocupando disco.
 
-## The same, by hand
+## Lo mismo, a mano
 
 ```bash
 # 1. stopped containers and images of the suite (no -f: Docker refuses what is still in use)
@@ -190,95 +191,95 @@ bash /c/dev/code-quality-suite/install.sh /path/to/repo
 # 3. commit: the base image and the tools are rebuilt on demand
 ```
 
-## Alphanumeric OT (4.0.1)
+## OT alfanumérica (4.0.1)
 
-The default of `branches.levels[1]` (the OT, segment 2 of `<version>/<ot>/...`) changed from
-`^[0-9]+$` to `^[A-Za-z0-9]+$`, so `ABC123` is an OT as well as `188858`. The suite never rewrites
-an existing `.quality-rules.json` beyond the 5.0.0 migration above, and a file created before 4.0.1
-stores the old value. To accept text OTs in a repository, set the second item of `branches.levels`
-by hand:
+El valor por defecto de `branches.levels[1]` (la OT, segundo segmento de `<version>/<ot>/...`) pasó de
+`^[0-9]+$` a `^[A-Za-z0-9]+$`, así que `ABC123` es una OT igual que `188858`. La suite nunca reescribe
+un `.quality-rules.json` existente más allá de la migración 5.0.0 de arriba, y un fichero creado antes de 4.0.1
+guarda el valor antiguo. Para aceptar OT con texto en un repositorio, define a mano el segundo elemento de
+`branches.levels`:
 
 ```json
 "branches": { "levels": ["<keep the first item, the semver regex>", "^[A-Za-z0-9]+$"] }
 ```
 
-Numeric OTs keep working. `ABC1` and `abc1` are different branches (case is not checked).
-`RELEASE`, `ORIGINAL` and (under the squash flow) `TESTING` cannot be used as an OT name.
+Las OT numéricas siguen funcionando. `ABC1` y `abc1` son ramas distintas (no se comprueban las mayúsculas).
+`RELEASE`, `ORIGINAL` y (con el flujo squash) `TESTING` no pueden usarse como nombre de OT.
 
-## Pinned suite copy (7.2.0)
+## Copia fijada de la suite (7.2.0)
 
-Since 7.2.0 `install.sh` points each repository at a per-version copy of the suite
-(`$QS_HOME/suite/<version>`), not at the suite checkout. Repositories installed before keep
-pointing at the checkout, and so follow its branch switches, until you reinstall them with
-`install.sh <repo>`, `git instalar` or `git actualizar-suite`. To check one, read
-`QUALITY_SUITE_DIR` in `.git/hooks/quality-suite.env`: a path under `suite/<version>` is pinned.
-For the suite's own repository use `install.sh --dev` (or `QS_DEV_SUITE=1`): it points at the
-working checkout.
+Desde la 7.2.0 `install.sh` apunta cada repositorio a una copia de la suite por versión
+(`$QS_HOME/suite/<version>`), no al checkout de la suite. Los repositorios instalados antes siguen
+apuntando al checkout, y por tanto siguen sus cambios de rama, hasta que los reinstales con
+`install.sh <repo>`, `git instalar` o `git actualizar-suite`. Para comprobar uno, mira
+`QUALITY_SUITE_DIR` en `.git/hooks/quality-suite.env`: una ruta bajo `suite/<version>` está fijada.
+En el repositorio de la propia suite usa `install.sh --dev` (o `QS_DEV_SUITE=1`): apunta al checkout.
 
-## Shared AI home (7.2.0)
+## Carpeta compartida de IA (7.2.0)
 
-- **Where:** `~/.code-quality-suite/shared` (`QS_SHARED_HOME` moves it; for tests). It holds
-  `.agents/skills/` (with `git-commands`), `.claude/agents/`, `.opencode/agents/`, `manifest.json`
-  (version, suite path and sha256 of each file) and `<home>.history` (every path and sha256 shipped
-  so far). The files are read-only.
-- **Built by** `install.sh` from the pinned copy of the version: built in a sibling folder, then
-  swapped in, so a failed build keeps the old home and only warns.
-- **One home for all versions:** the latest install wins. Installing a version rewrites the home,
-  and every repository linked to it sees the new files at once. Repositories are not pinned to
-  the version of their links.
-- **Refresh:** a reinstall also turns the unchanged old copies in the repositories listed in
-  `repos.list` into links, and prints `[install] N repos refrescados`. Overrides are not touched.
-- **Check and repair:** `git ia --estado` (states in [GIT-COMMANDS.md, git ia](GIT-COMMANDS.md#git-ia));
-  `git ia --actualizar --reenlazar` links the missing and broken items, re-links copies, and turns
-  old unedited copies back into links.
-- **Home deleted or moved:** its links show `broken`. `git ia --actualizar` with no home in use
-  turns each broken link into a plain copy; a reinstall rebuilds the home, and `git ia --actualizar`
-  links the items again.
-- **Off:** `QS_SHARED=0` (for one command, or for the install): repositories keep plain copies.
-  There is no config key.
+- **Dónde:** `~/.code-quality-suite/shared` (`QS_SHARED_HOME` la mueve; para pruebas). Contiene
+  `.agents/skills/` (con `git-commands`), `.claude/agents/`, `.opencode/agents/`, `manifest.json`
+  (versión, ruta de la suite y sha256 de cada fichero) y `<home>.history` (cada ruta y sha256
+  distribuidos hasta ahora). Los ficheros son de solo lectura.
+- **La crea** `install.sh` desde la copia fijada de la versión: la construye en una carpeta hermana y
+  luego la intercambia, así que una construcción fallida conserva la anterior y solo avisa.
+- **Una sola para todas las versiones:** gana la última instalación. Instalar una versión reescribe
+  la carpeta, y todos los repositorios enlazados ven los ficheros nuevos al momento. Los
+  repositorios no quedan fijados a la versión de sus enlaces.
+- **Refresco:** una reinstalación convierte además en enlaces las copias antiguas sin cambios de los
+  repositorios de `repos.list`, e imprime `[install] N repos refrescados`. Tus ficheros propios no se
+  tocan.
+- **Comprobar y reparar:** `git ia --estado` (estados en
+  [GIT-COMMANDS.md, git ia](GIT-COMMANDS.md#git-ia)); `git ia --actualizar --reenlazar` enlaza lo que
+  falta o está roto, vuelve a enlazar las copias y convierte en enlaces las copias antiguas sin editar.
+- **Carpeta borrada o movida:** sus enlaces aparecen como `broken`. `git ia --actualizar` sin carpeta
+  en uso convierte cada enlace roto en una copia normal; una reinstalación la reconstruye, y
+  `git ia --actualizar` vuelve a enlazar los elementos.
+- **Desactivarla:** `QS_SHARED=0` (para un comando o para la instalación): los repositorios guardan
+  copias normales. No hay clave de configuración.
 
-## Special branches table (6.0.0)
+## Tabla de ramas especiales (6.0.0)
 
-`branches.special` (see `docs/QUALITY-RULES.md`) holds the rules of the reserved branch types.
-A rules file written by 5.x is migrated once (`branches.model` becomes 6) and gets
-`branches.special.DOCS.on_release: "optional"`: the 5.x changelog writer (OT RELEASE) keeps
-working. New files get `required`: DOCS writes the changelog. To switch an existing repository,
-finish its open version trees, then set `on_release` to `"required"` in `.quality-rules.json`.
-`"FORMAT": false` (or any type) disables a type; any property can be overridden on its own.
+`branches.special` (ver `docs/QUALITY-RULES.md`) guarda las reglas de los tipos de rama reservados.
+Un fichero de reglas escrito por 5.x se migra una vez (`branches.model` pasa a 6) y recibe
+`branches.special.DOCS.on_release: "optional"`: el escritor de changelog de 5.x (publicación de OT) sigue
+funcionando. Los ficheros nuevos reciben `required`: DOCS escribe el changelog. Para cambiar un repositorio
+existente, termina sus árboles de versión abiertos y después define `on_release` como `"required"` en `.quality-rules.json`.
+`"FORMAT": false` (o cualquier tipo) desactiva un tipo; cualquier propiedad puede sobrescribirse por separado.
 
-`branches.ot_tag` is now `branches.ot_ref` (default `refs/ot/{version}/{ot}`): tags are version
-numbers only, so the OT release writes a hidden ref instead of the tag `ot/<v>/<ot>`. The
-migration renames the key and maps `ot/...` to `refs/ot/...`. Tags `ot/...` already pushed stay
-as they are; move one with `git update-ref refs/ot/<v>/<ot> ot/<v>/<ot>`, push the ref, then
-delete the tag (`git push origin --delete ot/<v>/<ot>`).
+`branches.ot_tag` ahora es `branches.ot_ref` (por defecto `refs/ot/{version}/{ot}`): las etiquetas son solo
+números de versión, así que la publicación de OT escribe una referencia oculta en lugar de la etiqueta `ot/<v>/<ot>`. La
+migración renombra la clave y asocia `ot/...` con `refs/ot/...`. Las etiquetas `ot/...` ya subidas se quedan
+como están; para mover una: `git update-ref refs/ot/<v>/<ot> ot/<v>/<ot>`, sube la referencia y después
+borra la etiqueta (`git push origin --delete ot/<v>/<ot>`).
 
-## What an update keeps
+## Lo que conserva una actualización
 
-| Kept | Where |
+| Se conserva | Dónde |
 | --- | --- |
-| each repository's rules and pinned versions | `<repo>/.quality-rules.json` (new rule keys of the new version are added, yours are never overwritten; 5.0.0 also migrates `branches.flow`/`model` and `levels[1]`, see above) |
-| answers to version questions, `QUALITY_HEAVY_CMD` | `<repo>/.git/hooks/quality-suite.env` |
-| branch aliases and branches | repository config (refreshed) |
-| list of repositories | `~/.config/code-quality-suite/repos.list` |
+| las reglas de cada repositorio y sus versiones fijadas | `<repo>/.quality-rules.json` (las claves nuevas de la nueva versión se añaden; las tuyas nunca se sobrescriben; 5.0.0 también migra `branches.flow`/`model` y `levels[1]`, ver arriba) |
+| las respuestas a las preguntas de versión, `QUALITY_HEAVY_CMD` | `<repo>/.git/hooks/quality-suite.env` |
+| los alias de rama y las ramas | configuración del repositorio (se refresca) |
+| la lista de repositorios | `~/.config/code-quality-suite/repos.list` |
 
-Removed: the images of the other versions and the tools inside them, and stopped suite containers.
-Kept: running containers and their image, tags that are not versions (`wt-textot`), images that
-are not the suite's. Nothing in the working trees changes.
+Se elimina: las imágenes de las otras versiones y las herramientas que contienen, y los contenedores parados de la suite.
+Se conserva: los contenedores en marcha y su imagen, las etiquetas que no son versiones (`wt-textot`), las imágenes que no
+son de la suite. Nada cambia en los árboles de trabajo.
 
-## New skill in 4.0.0
+## Skill nueva en 4.0.0
 
-The `dev-documents` skill (format and IDs of the `dev_documents/` files) reaches a repository with
-`git ia --actualizar` (it adds the new skill folder), then `bash <suite>/scripts/ai-sync.sh`
-(copies it into `.claude/skills/` for Claude Code).
+La skill `dev-documents` (formato e ids de los ficheros de `dev_documents/`) llega a un repositorio con
+`git ia --actualizar` (añade la carpeta de la skill nueva), y después `bash <suite>/scripts/ai-sync.sh`
+(la copia en `.claude/skills/` para Claude Code).
 
-## Updating the AI files to 3.0.0
+## Actualizar los ficheros de IA a 3.0.0
 
-`git ia --actualizar` rewrites the suite's own AI files (skills, `.claude/agents/*`,
-`.claude/settings.json`) and adds the new ones (the `team-flow` skill). It never deletes a file
-and never rewrites `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `opencode.json` or `knowledge/`.
+`git ia --actualizar` reescribe los ficheros de IA propios de la suite (skills, `.claude/agents/*`,
+`.claude/settings.json`) y añade los nuevos (la skill `team-flow`). Nunca borra un fichero
+y nunca reescribe `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `opencode.json` ni `knowledge/`.
 
-- **`analyst` is now `systems-analyst`.** Delete the stale copy, then regenerate the OpenCode
-  agents (it removes `.opencode/agents/analyst.md`):
+- **`analyst` ahora es `systems-analyst`.** Borra la copia antigua y después regenera los agentes de OpenCode
+  (elimina `.opencode/agents/analyst.md`):
 
   ```bash
   git ia --actualizar
@@ -286,31 +287,31 @@ and never rewrites `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `opencode.json` or `kn
   bash <suite>/scripts/ai-sync.sh
   ```
 
-  Replace `analyst` with `systems-analyst` in your own prompts and notes.
-- **`AGENTS.md` is yours.** Update its roles table by hand: `analyst` -> `systems-analyst`, the
-  main session is also the business analyst, and the flow is the `team-flow` skill (compare with
-  `<suite>/ai-template/AGENTS.md`). The same for the delegation lines of `CLAUDE.md`. For 5.0.0,
-  rule 5 of `AGENTS.md` gains the exception for `git integra` on a `<F>/ORIGINAL` (squash flow).
+  Sustituye `analyst` por `systems-analyst` en tus propios prompts y notas.
+- **`AGENTS.md` es tuyo.** Actualiza a mano su tabla de roles: `analyst` -> `systems-analyst`, la
+  sesión principal es también el analista de negocio, y el flujo es la skill `team-flow` (compara con
+  `<suite>/ai-template/AGENTS.md`). Lo mismo para las líneas de delegación de `CLAUDE.md`. Para 5.0.0,
+  la regla 5 de `AGENTS.md` gana la excepción de `git integra` sobre un `<F>/ORIGINAL` (flujo squash).
 
-## Behind a proxy
+## Detrás de un proxy
 
-Tool downloads happen in `docker build`. Set the proxy once in Docker Desktop (Settings >
-Resources > Proxies) or in `~/.docker/config.json` (`"proxies"`), and Docker passes it to the
-builds. Checks never use the network.
+Las descargas de herramientas se hacen en `docker build`. Define el proxy una vez en Docker Desktop (Settings >
+Resources > Proxies) o en `~/.docker/config.json` (`"proxies"`), y Docker lo pasa a las
+construcciones. Las comprobaciones nunca usan la red.
 
-## Troubleshooting
+## Solución de problemas
 
-| Message | Fix |
+| Mensaje | Solución |
 | --- | --- |
-| `the suite is not at '...' (moved or deleted)` | `git actualizar-suite` from the new folder, or `bash <suite>/install.sh <repo>` |
-| `Another repository is changing the image; waiting...` | another commit is installing tools; it continues by itself |
-| `Images of other suite versions are still on disk` | `git actualizar-suite` frees them (or `bash <suite>/install.sh <repo>` for the older ones) |
-| `WARN: kept code-quality-suite:<v>: container <id> is running` | a check is still running; run `git actualizar-suite` again when it ends |
-| `kept code-quality-suite:<tag> (not a version tag ...)` | not removed on purpose; `docker image rm code-quality-suite:<tag>` if you no longer need it |
-| `used by <repo>` | that repository still points to an older suite folder; `git actualizar-suite` re-points it and frees the image |
-| a tool failed to install | `QS_RETRY_FAILED=1 git commit ...` (built-in checks run meanwhile; the other tools of the batch are kept) |
-| `could not be added to the image` | the whole build failed (network, proxy); log in `~/.config/code-quality-suite/install.log`; the next commit retries |
-| `existing rules file: branches.flow set to merge` | informational: see [Migrating to 5.0.0](#migrating-to-500-the-git-flow) |
-| `git ia --estado` shows `broken` | the shared home moved or was deleted; reinstall, then `git ia --actualizar` |
-| `git ia --estado` shows `override` | your own file where a shared link is expected; it is kept (delete it to take the shared item back) |
-| `TESTING is a sandbox: it cannot be merged, rebased or integrated` | move the commits with `git testing repartir`; see [GIT-WORKFLOW.md](GIT-WORKFLOW.md) |
+| `the suite is not at '...' (moved or deleted)` | `git actualizar-suite` desde la carpeta nueva, o `bash <suite>/install.sh <repo>` |
+| `Another repository is changing the image; waiting...` | otro commit está instalando herramientas; continúa solo |
+| `Images of other suite versions are still on disk` | `git actualizar-suite` las libera (o `bash <suite>/install.sh <repo>` para las más antiguas) |
+| `WARN: kept code-quality-suite:<v>: container <id> is running` | una comprobación sigue en marcha; vuelve a ejecutar `git actualizar-suite` cuando termine |
+| `kept code-quality-suite:<tag> (not a version tag ...)` | no se elimina a propósito; `docker image rm code-quality-suite:<tag>` si ya no la necesitas |
+| `used by <repo>` | ese repositorio sigue apuntando a una carpeta de suite antigua; `git actualizar-suite` lo reapunta y libera la imagen |
+| una herramienta no se pudo instalar | `QS_RETRY_FAILED=1 git commit ...` (las comprobaciones integradas se ejecutan mientras tanto; las demás herramientas del lote se conservan) |
+| `could not be added to the image` | falló toda la construcción (red, proxy); registro en `~/.config/code-quality-suite/install.log`; el siguiente commit lo reintenta |
+| `existing rules file: branches.flow set to merge` | informativo: ver [Migración a 5.0.0](#migración-a-500-el-flujo-de-git) |
+| `TESTING is a sandbox: it cannot be merged, rebased or integrated` | mueve los commits con `git testing repartir`; ver [GIT-WORKFLOW.md](GIT-WORKFLOW.md) |
+| `git ia --estado` muestra `broken` | la carpeta compartida se movió o se borró; reinstala y ejecuta `git ia --actualizar` |
+| `git ia --estado` muestra `override` | un fichero tuyo donde se espera un enlace compartido; se conserva (bórralo para recuperar el compartido) |

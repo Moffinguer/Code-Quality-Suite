@@ -182,11 +182,14 @@ DELIVERIES = ("auto", "pr", "push")  # values of branches.delivery
 # no trailing '/' or '.lock'
 MAIN_NAME_RX = re.compile(r"^(?![-/])(?!.*(\.\.|//|@\{|\.lock$|/$))[^\s~^:?*\[\\]+$")
 LEAF_MERGES = ("merge", "squash")  # values of branches.leaf_merge
+DOC_LANGUAGES = ("es", "en")  # values of docs.language
 DATA_CLASSES = ("public", "internal", "regulated")  # values of the top-level data_class key
 # why: typed Any, the entries are sections (dict) and one top-level scalar (data_class)
 DEFAULTS: dict[str, Any] = {
     # top-level scalar, not a section: the data class of the repository (see DATA_CLASSES)
     "data_class": "internal",
+    # language of the documents the suite generates (docs.language): new projects get Spanish
+    "docs": {"language": "es"},
     "encoding": {
         "enabled": True,
         "charset": "utf-8",
@@ -305,12 +308,12 @@ def migrate(data):
     br = data.get("branches") if isinstance(data, dict) else None
     if not isinstance(br, dict):
         return []
+    msgs = _migrate_docs(data)
     model = br.get("model")
     if not isinstance(model, int) or isinstance(model, bool):
         model = 0
     if model >= MODEL:
-        return []
-    msgs = []
+        return msgs
     if model < 5:
         levels = br.get("levels")
         if isinstance(levels, list) and len(levels) > 1 and levels[1] == OLD_OT_RX:
@@ -325,6 +328,24 @@ def migrate(data):
     br["model"] = MODEL
     msgs.append(f"migrated branches.model: {MODEL}")
     return msgs
+
+
+def _migrate_docs(data):
+    """Keep the documents of an existing project in English: add `docs.language` as `en`.
+
+    A rules file that already has `branches` is an existing project; new files get `es` from
+    populate. An existing `docs` key is never touched.
+
+    Args:
+        data: the parsed rules file (dict), changed in place.
+
+    Returns:
+        list[str]: one message when the key was added, else an empty list.
+    """
+    if "docs" in data:
+        return []
+    data["docs"] = {"language": "en"}
+    return ["migrated docs.language: en (existing project keeps its documents in English)"]
 
 
 def _migrate_ot_ref(br):
@@ -521,6 +542,7 @@ def validate(data):
         if isinstance(DEFAULTS[sec], dict) and cur is not None and not isinstance(cur, dict):
             errors.append(f"{sec}: must be an object")
     errors += _validate_data_class(get(data, "data_class"))
+    errors += _validate_docs(get(data, "docs"))
     errors += _validate_encoding(get(data, "encoding"))
     errors += _validate_commit(get(data, "commit"))
     errors += _validate_branches(get(data, "branches"))
@@ -667,6 +689,21 @@ def _validate_data_class(val):
     if val in DATA_CLASSES:
         return []
     return [f"data_class: must be one of {', '.join(DATA_CLASSES)} (got {val!r})"]
+
+
+def _validate_docs(docs):
+    """Check the `docs` section.
+
+    Args:
+        docs: the effective docs section (dict).
+
+    Returns:
+        list[str]: one message when docs.language is not one of DOC_LANGUAGES, else empty.
+    """
+    val = docs.get("language")
+    if val in DOC_LANGUAGES:
+        return []
+    return [f"docs.language: must be one of {', '.join(DOC_LANGUAGES)} (got {val!r})"]
 
 
 def _validate_encoding(enc):
@@ -847,6 +884,7 @@ def shell_env(data):
     com, br = get(data, "commit"), get(data, "branches")
     lines = {
         "QS_DATA_CLASS": get(data, "data_class"),
+        "QS_DOCS_LANGUAGE": get(data, "docs")["language"],
         "QS_COMMIT_CHARSET": com["charset"],
         "QS_COMMIT_TYPES": "|".join(com["types"]),
         "QS_COMMIT_SUBJECT_MAX": com["subject_max"],

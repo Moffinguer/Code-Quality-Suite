@@ -1,40 +1,37 @@
-# AI development system — design (knowledge flywheel)
+# Sistema de desarrollo con IA: diseño (volante de conocimiento)
 
-Design only, except layer 0 (the code-quality-suite), which is built. Last revised
-2026-10-06. Facts about third-party tools and terms are dated: re-check them before building.
+Solo diseño, salvo la capa 0 (code-quality-suite), que está construida. Última revisión
+2026-10-06. Los datos sobre herramientas y condiciones de terceros tienen fecha: vuelve a comprobarlos antes de construir.
 
-## Vision
+## Visión
 
-- **Fence the field.** AI output will not always be right, but it can be bounded. The
-  suite's hooks are the fence: branch model, code rules, quality levels. Nothing an agent
-  produces enters the repository without passing them.
-- **Agents do the volume, the human decides the essentials.** A team of agents is faster
-  than a human team; what experience gives a human is replaced by saved context,
-  information and lessons learned.
-- **Hierarchical team, decomposed work.** Work is delegated only after the human has
-  analysed and approved it. The project-manager orchestrator, and the leads at certain
-  levels, can raise problems to the human.
-- **Tunable orchestrator.** It stores information, spawns subagents, uses role-specific
-  plugins and spends as little as possible.
-- **Butler as a daily extra.** A personal agent (Hermes, OpenClaw…) is the front door: the
-  human handles only the important details, and the heavy work is delegated.
+- **Cercar el campo.** La salida de la IA no siempre será correcta, pero puede acotarse. Los
+  hooks de la suite son la cerca: modelo de ramas, reglas de código, niveles de calidad. Nada de lo que produce
+  un agente entra en el repositorio sin pasarlas.
+- **Los agentes hacen el volumen, la persona decide lo esencial.** Un equipo de agentes es más rápido
+  que un equipo humano; lo que da la experiencia a una persona se sustituye por contexto guardado,
+  información y lecciones aprendidas.
+- **Equipo jerárquico, trabajo descompuesto.** El trabajo se delega solo después de que la persona lo haya
+  analizado y aprobado. El orquestador jefe de proyecto, y los leads en ciertos niveles, pueden plantear
+  problemas a la persona.
+- **Orquestador ajustable.** Guarda información, lanza subagentes, usa plugins específicos por rol y gasta lo mínimo.
+- **Mayordomo como extra diario.** Un agente personal (Hermes, OpenClaw…) es la puerta de entrada: la persona
+  solo atiende los detalles importantes, y el trabajo pesado se delega.
 
-## Principles
+## Principios
 
-- **One orchestration brain: LangGraph.** It provides explicit shared state, checkpointing
-  and bounded delegation (depth cap of about 2–3 hops). Never run a second full
-  orchestrator alongside it. Worker agents may have their own subagents inside their
-  sandbox.
-- **Agents ask for roles, not models.** Every call names a role alias (`role-pm`,
-  `role-dev`, …). A database decides which models serve it, in which order. Models change
-  every month; agents and recipes do not.
-- **One context for every agent.** The vault and `AGENTS.md` are shared, recipes use one
-  format, and memory is reached through one protocol (MCP). Whether a worker is Claude,
-  Codex, Gemini or a local model makes no difference to the context it gets.
-- **Each layer is useful on its own.** If the loop never fully closes, every piece still
-  pays off.
+- **Un solo cerebro de orquestación: LangGraph.** Ofrece estado compartido explícito, checkpoints
+  y delegación acotada (límite de profundidad de unos 2–3 saltos). Nunca ejecutes un segundo orquestador completo
+  junto a él. Los agentes trabajadores pueden tener sus propios subagentes dentro de su sandbox.
+- **Los agentes piden roles, no modelos.** Cada llamada nombra un alias de rol (`role-pm`,
+  `role-dev`, …). Una base de datos decide qué modelos lo sirven, y en qué orden. Los modelos cambian
+  cada mes; los agentes y las recetas no.
+- **Un solo contexto para todos los agentes.** El vault y `AGENTS.md` son compartidos, las recetas usan un
+  formato, y la memoria se alcanza mediante un único protocolo (MCP). Que un trabajador sea Claude,
+  Codex, Gemini o un modelo local no cambia el contexto que recibe.
+- **Cada capa es útil por sí misma.** Si el bucle nunca se cierra del todo, cada pieza sigue dando frutos.
 
-## Architecture
+## Arquitectura
 
 ```text
             human ── approves: spec · plan · merge ── receives: escalations, reports
@@ -57,217 +54,215 @@ Design only, except layer 0 (the code-quality-suite), which is built. Last revis
    git flow (feature/<HU>.<TR>, squash, develop) ── L5 knowledge: vault + lessons learned
 ```
 
-## L0 — The fence (built)
+## L0 — La cerca (construida)
 
-The code-quality-suite has five pieces:
+La code-quality-suite tiene cinco piezas:
 
-- one rules file;
-- quality levels;
-- the branch model;
-- on-demand tools;
-- logs with a SUCCESS or ERROR result per file and tool.
+- un fichero de reglas;
+- niveles de calidad;
+- el modelo de ramas;
+- herramientas bajo demanda;
+- registros con un resultado SUCCESS o ERROR por fichero y herramienta.
 
-Two bridges to agents are still to be built:
+Quedan por construir dos puentes hacia los agentes:
 
-1. **Immediate feedback.** A Claude Code `PostToolUse` hook, and the Codex equivalent, run
-   the engine in `check` mode on the files the agent just edited. The agent then fixes
-   lint and format issues before it asks for review, instead of discovering them at
-   commit time.
-2. **Failure log as learning input.** Errors that keep recurring in
-   `.git/quality-suite/quality-suite.log`, for the same tool, rule or language, are
-   promoted to a skill, an `AGENTS.md` rule or a change in `.quality-rules.json` (see L5).
+1. **Retroalimentación inmediata.** Un hook `PostToolUse` de Claude Code, y su equivalente en Codex, ejecutan
+   el motor en modo `check` sobre los ficheros que el agente acaba de editar. Así el agente corrige
+   los problemas de lint y formato antes de pedir revisión, en lugar de descubrirlos en el momento del commit.
+2. **Registro de fallos como entrada de aprendizaje.** Los errores que se repiten en
+   `.git/quality-suite/quality-suite.log`, para la misma herramienta, regla o lenguaje, se promueven a una skill, una
+   regla de `AGENTS.md` o un cambio en `.quality-rules.json` (ver L5).
 
-## L1 — Human checkpoints
+## L1 — Puntos de control humanos
 
-| Gate | Human decides | Delegated |
+| Puerta | Decide la persona | Delegado |
 | --- | --- | --- |
-| Spec | scope, acceptance criteria, risk and data label | drafting the spec from requirement docs |
-| Plan | decomposition into tasks (HU/TR branches), roles, budget | analysis, estimates, dependency map |
-| Merge to develop | final review of the squashed increment | implementation, tests, fixes, review rounds |
+| Especificación | alcance, criterios de aceptación, riesgo y etiqueta de datos | redactar la especificación a partir de los documentos de requisitos |
+| Plan | descomposición en tareas (ramas HU/TR), roles, presupuesto | análisis, estimaciones, mapa de dependencias |
+| Fusión en develop | revisión final del incremento aplastado | implementación, tests, correcciones, rondas de revisión |
 
-Escalation goes the other way. The PM orchestrator, and the leads at certain levels, file
-"problems to consider" in a vault inbox, and the butler forwards them to the human's
-channel. Agents never escalate by changing scope themselves.
+La escalada va en sentido contrario. El orquestador PM, y los leads en ciertos niveles, registran
+"problemas a considerar" en una bandeja de entrada del vault, y el mayordomo los reenvía al canal de la
+persona. Los agentes nunca escalan cambiando ellos mismos el alcance.
 
-## L2 — Orchestrator (LangGraph)
+## L2 — Orquestador (LangGraph)
 
 - **Roles:**
-  - PM: owns the plan and escalates;
-  - Analyst/Architect;
-  - Lead dev: integrator;
-  - Developers;
-  - QA/Test;
-  - Reviewer;
-  - Docs;
-  - Interns: bulk, low risk.
-- **Two labels per task**, set at triage and approved at the Plan gate:
-  - risk (very-low … very-high) picks the role tier;
-  - data class (`public`, `internal`, `regulated`) restricts which pools may see the code.
-- **Subagents:** a node may spawn workers up to the depth cap. A worker that is itself a
-  CLI agent can use its own subagents inside its sandbox, where they do not count against
-  the orchestrator's cap.
-- **Budgets:** one gateway virtual key per role, with a spend limit (see L4). The PM sees
-  spend per task.
+  - PM: es dueño del plan y escala;
+  - Analista/Arquitecto;
+  - Lead dev: integrador;
+  - Desarrolladores;
+  - QA/Pruebas;
+  - Revisor;
+  - Documentación;
+  - Becarios: volumen, bajo riesgo.
+- **Dos etiquetas por tarea**, fijadas en el triaje y aprobadas en la puerta del Plan:
+  - riesgo (muy bajo … muy alto) elige el nivel del rol;
+  - clase de datos (`public`, `internal`, `regulated`) restringe qué grupos pueden ver el código.
+- **Subagentes:** un nodo puede lanzar trabajadores hasta el límite de profundidad. Un trabajador que es en sí
+  un agente CLI puede usar sus propios subagentes dentro de su sandbox, donde no cuentan para el límite del orquestador.
+- **Presupuestos:** una clave virtual del gateway por rol, con un límite de gasto (ver L4). El PM ve el gasto
+  por tarea.
 
-## L3 — Workforce pools
+## L3 — Grupos de trabajadores
 
-**Subscription CLI agents.** Flat fee, the strongest models. They are driven headless:
-`claude -p`, `codex exec`, `gemini -p`, or through the Agent Client Protocol (ACP) with
-`acpx`, which keeps persistent sessions and emits NDJSON for automation. Each task runs in
-its own git worktree. Vibe Kanban is a ready-made UI for this pattern (Claude Code, Codex,
+**Agentes CLI por suscripción.** Cuota fija, los modelos más potentes. Se ejecutan sin interfaz:
+`claude -p`, `codex exec`, `gemini -p`, o mediante Agent Client Protocol (ACP) con
+`acpx`, que mantiene sesiones persistentes y emite NDJSON para la automatización. Cada tarea se ejecuta en
+su propio worktree de git. Vibe Kanban es una interfaz ya hecha para este patrón (Claude Code, Codex,
 Gemini CLI, Amp).
 
-| Agent | Extensibility | Terms to respect (checked 2026-10) |
+| Agente | Extensibilidad | Condiciones que respetar (revisadas 2026-10) |
 | --- | --- | --- |
-| Claude Code | CLAUDE.md, skills, subagents (per-agent `model`), agent teams, hooks, MCP, plugins and marketplaces | Subscription OAuth only inside the unmodified Claude Code / Anthropic apps. Third-party harnesses (OpenClaw, OpenCode…) must use an API key. Pro/Max limits assume ordinary individual use. Anthropic does not support routing Claude Code to non-Claude models through gateways. |
-| Codex CLI | AGENTS.md, skills, subagents (`.codex/agents/*.toml`), MCP, plugins (Agent Plugins 1.0) | ChatGPT sign-in is publicly endorsed in third-party harnesses (Pi, OpenCode), but informally: no contractual guarantee. |
-| Gemini CLI | GEMINI.md, extensions (e.g. Conductor), MCP | Google-account login: 1,000 requests/day; free API key: 250/day, Flash only. Free AI Studio prompts may be used for training. |
-| Qwen Code, OpenCode, Goose, Crush… | various | Qwen's free OAuth tier ended on 2026-04-15. |
+| Claude Code | CLAUDE.md, skills, subagentes (`model` por agente), equipos de agentes, hooks, MCP, plugins y marketplaces | OAuth de suscripción solo dentro de las aplicaciones de Claude Code / Anthropic sin modificar. Los arneses de terceros (OpenClaw, OpenCode…) deben usar una clave de API. Los límites de Pro/Max suponen un uso individual habitual. Anthropic no admite enrutar Claude Code a modelos que no son de Claude mediante gateways. |
+| Codex CLI | AGENTS.md, skills, subagentes (`.codex/agents/*.toml`), MCP, plugins (Agent Plugins 1.0) | El inicio de sesión de ChatGPT está respaldado públicamente en arneses de terceros (Pi, OpenCode), pero de forma informal: sin garantía contractual. |
+| Gemini CLI | GEMINI.md, extensiones (p. ej. Conductor), MCP | Inicio de sesión con cuenta de Google: 1.000 peticiones/día; clave de API gratuita: 250/día, solo Flash. Los prompts gratuitos de AI Studio pueden usarse para entrenar. |
+| Qwen Code, OpenCode, Goose, Crush… | varios | El nivel gratuito OAuth de Qwen terminó el 2026-04-15. |
 
-**API models through the gateway.** Paid models for the top tiers, and free tiers for
-bulk work on `public` code:
+**Modelos de API a través del gateway.** Modelos de pago para los niveles altos, y niveles gratuitos para
+el trabajo de volumen sobre código `public`:
 
-| Free tier | Limit | Training on prompts |
+| Nivel gratuito | Límite | Entrenamiento con los prompts |
 | --- | --- | --- |
-| OpenRouter free models | 50/day (1,000/day after a $10 top-up) | depends on the upstream provider |
-| Groq | free tier | no training by default |
-| Cloudflare Workers AI | free tier | no training |
-| Google AI Studio | free tier | trains on free prompts |
-| GitHub Models, NVIDIA NIM, Mistral, Cerebras | free tiers | varies |
+| modelos gratuitos de OpenRouter | 50/día (1.000/día tras una recarga de 10 $) | depende del proveedor de origen |
+| Groq | nivel gratuito | sin entrenamiento por defecto |
+| Cloudflare Workers AI | nivel gratuito | sin entrenamiento |
+| Google AI Studio | nivel gratuito | entrena con los prompts gratuitos |
+| GitHub Models, NVIDIA NIM, Mistral, Cerebras | niveles gratuitos | varía |
 
-**Local models.** Ollama, LM Studio, llama.cpp or vLLM on the homelab: interns,
-embeddings, and anything `regulated`.
+**Modelos locales.** Ollama, LM Studio, llama.cpp o vLLM en el homelab: becarios,
+embeddings y todo lo que sea `regulated`.
 
-**Rule:** `regulated` code (for example public-sector work) never goes to free tiers or to
-providers that train on prompts. It goes only to local models or to paid endpoints with
-no-training terms.
+**Regla:** el código `regulated` (por ejemplo, trabajo para la administración pública) nunca va a niveles gratuitos ni a
+proveedores que entrenan con los prompts. Va solo a modelos locales o a endpoints de pago con
+condiciones de no entrenamiento.
 
-## L4 — Model catalog in a database
+## L4 — Catálogo de modelos en una base de datos
 
-Requirements: models are defined once and persist, can be deleted, and can be reordered;
-agents do not change when models do.
+Requisitos: los modelos se definen una vez y persisten, pueden eliminarse y reordenarse;
+los agentes no cambian cuando cambian los modelos.
 
-- **LiteLLM proxy + Postgres** with `STORE_MODEL_IN_DB=True`:
-  - models are added, edited and deleted from the Admin UI or the API (`/model/new`,
-    `/model/delete`) without a restart, and persist;
-  - provider credentials are stored once and reused;
-  - fallbacks are an ordered list per model, changed at runtime (`POST/GET/DELETE
-    /fallback`), and persisted. **Reordering = editing that list.**
-  - virtual keys carry a budget per role or agent, and spend is tracked;
-  - it exposes OpenAI- and Anthropic-format endpoints.
-- **Role aliases:** a model group per role (`role-pm`, `role-dev`, `role-review`,
-  `role-intern`, `role-local`). Its fallback list is the ordered preference: strongest
-  first for PM and review, cheapest or free first for interns, local only for
+- **Proxy LiteLLM + Postgres** con `STORE_MODEL_IN_DB=True`:
+  - los modelos se añaden, editan y eliminan desde la interfaz de administración o la API (`/model/new`,
+    `/model/delete`) sin reiniciar, y persisten;
+  - las credenciales de los proveedores se guardan una vez y se reutilizan;
+  - los respaldos son una lista ordenada por modelo, que se cambia en tiempo de ejecución (`POST/GET/DELETE
+    /fallback`), y persiste. **Reordenar = editar esa lista.**
+  - las claves virtuales llevan un presupuesto por rol o agente, y el gasto se registra;
+  - expone endpoints en formato OpenAI y Anthropic.
+- **Alias de rol:** un grupo de modelos por rol (`role-pm`, `role-dev`, `role-review`,
+  `role-intern`, `role-local`). Su lista de respaldo es la preferencia ordenada: lo más potente
+  primero para PM y revisión, lo más barato o gratuito primero para becarios, y local solo para
   `role-local`.
-- **Free-model scout:** `free-coding-models` (MIT) probes about 220 free models across 20
-  providers and ranks them by latency and stability. It is used only to *propose* new
-  entries for the catalog. Its own router on `:19280` is not used: there must be one
-  gateway, not two.
-- **Security:**
-  - LiteLLM on PyPI was compromised on 2026-03-24 (1.82.7 and 1.82.8 stole credentials).
-    Use the official Docker image pinned by digest, and version 1.82.9 or later.
-  - Keep provider keys only in the gateway.
-  - Do not expose the gateway outside the homelab network.
-- **Alternatives:**
+- **Explorador de modelos gratuitos:** `free-coding-models` (MIT) sondea unos 220 modelos gratuitos de 20
+  proveedores y los ordena por latencia y estabilidad. Solo se usa para *proponer* nuevas
+  entradas del catálogo. Su propio router en `:19280` no se usa: debe haber un solo
+  gateway, no dos.
+- **Seguridad:**
+  - LiteLLM en PyPI quedó comprometido el 2026-03-24 (1.82.7 y 1.82.8 robaron credenciales).
+    Usa la imagen oficial de Docker fijada por digest, y la versión 1.82.9 o posterior.
+  - Guarda las claves de los proveedores solo en el gateway.
+  - No expongas el gateway fuera de la red del homelab.
+- **Alternativas:**
   - Portkey (MIT);
-  - new-api: priority and weight per channel, SQLite/MySQL/Postgres. It is declared "for
-    personal learning use" and states no licence, so it is not fit for work use.
+  - new-api: prioridad y peso por canal, SQLite/MySQL/Postgres. Se declara "para aprendizaje personal" y no
+    indica licencia, así que no sirve para uso profesional.
 
-## L5 — Shared context and lessons learned
+## L5 — Contexto compartido y lecciones aprendidas
 
-- **Vault (Obsidian, Markdown)** is the source of truth for project knowledge, decisions and
-  lessons. **Basic Memory** exposes it over MCP to Claude Code, Codex, Gemini CLI, Cursor,
-  Hermes and OpenClaw (local Markdown, Obsidian-compatible, several projects).
-- **Project constitution:** `AGENTS.md` per repository, generated from the vault. It holds
-  build and test commands, conventions, and the suite's rules summary. `CLAUDE.md` and
-  `GEMINI.md` just point to it.
-- **Recipes:** Agent Skills (`SKILL.md`, an open format read by 30+ tools: Claude Code,
-  Codex, Gemini CLI, Copilot, Cursor…) are the single recipe format. Recipes that need a
-  different model per step use Goose subrecipes or LangGraph nodes.
-- **Specs and plans in the repository:** Conductor (Gemini CLI) keeps product, tech stack,
-  workflow, and per-track spec and plan as Markdown files, so work can be resumed on
-  another machine or by another agent.
-- **Code retrieval:** Serena (an LSP-backed MCP server) and Claude Code's code-intelligence
-  plugins answer "where is X used" without reading whole files.
-- **Lessons-learned loop**, the "compound" step from Every's compound-engineering plugin,
-  runs after each increment:
-  1. Write a note: what was done, decisions, mistakes, review comments.
-  2. Promote whatever recurs. A correction seen twice becomes an `AGENTS.md` rule. A
-     prompt pasted three times becomes a skill. A lint failure that keeps returning
-     becomes a `.quality-rules.json` change or a skill.
-  3. claude-mem, or Codex/Gemini memory, keeps per-session continuity. The vault keeps
-     what must outlive sessions.
+- **Vault (Obsidian, Markdown)** es la fuente de verdad del conocimiento del proyecto, las decisiones y
+  las lecciones. **Basic Memory** lo expone por MCP a Claude Code, Codex, Gemini CLI, Cursor,
+  Hermes y OpenClaw (Markdown local, compatible con Obsidian, varios proyectos).
+- **Constitución del proyecto:** `AGENTS.md` por repositorio, generado desde el vault. Contiene
+  los comandos de compilación y de tests, las convenciones y un resumen de las reglas de la suite. `CLAUDE.md` y
+  `GEMINI.md` solo apuntan a él.
+- **Recetas:** las Agent Skills (`SKILL.md`, un formato abierto que leen más de 30 herramientas: Claude Code,
+  Codex, Gemini CLI, Copilot, Cursor…) son el único formato de receta. Las recetas que necesitan un
+  modelo distinto en cada paso usan subrecetas de Goose o nodos de LangGraph.
+- **Especificaciones y planes en el repositorio:** Conductor (Gemini CLI) guarda producto, stack técnico,
+  flujo de trabajo, y la especificación y el plan por pista como ficheros Markdown, así el trabajo puede
+  retomarse en otra máquina o por otro agente.
+- **Recuperación de código:** Serena (un servidor MCP basado en LSP) y los plugins de inteligencia de código de
+  Claude Code responden "dónde se usa X" sin leer ficheros completos.
+- **Bucle de lecciones aprendidas**, el paso "compound" del plugin compound-engineering de Every,
+  se ejecuta tras cada incremento:
+  1. Escribe una nota: qué se hizo, decisiones, errores, comentarios de revisión.
+  2. Promueve lo que se repite. Una corrección vista dos veces se convierte en una regla de `AGENTS.md`. Un
+     prompt pegado tres veces se convierte en una skill. Un fallo de lint que sigue volviendo
+     se convierte en un cambio de `.quality-rules.json` o en una skill.
+  3. claude-mem, o la memoria de Codex/Gemini, mantiene la continuidad por sesión. El vault guarda
+     lo que debe sobrevivir a las sesiones.
 
-## L6 — Plugins and skills per role
+## L6 — Plugins y skills por rol
 
-| Role | Plugins / skills / MCP |
+| Rol | Plugins / skills / MCP |
 | --- | --- |
-| PM, Analyst | Conductor (specs and plans); superpowers (brainstorming, writing plans); feature-dev (Anthropic) |
-| Developer | superpowers (TDD, systematic debugging); Serena; code-intelligence plugin per language |
-| Reviewer, QA | code-review and pr-review-toolkit (Anthropic, multi-agent review with confidence filtering); security-guidance; suite feedback hook (L0) |
-| Cross-model | PAL MCP: `clink` lets one CLI ask Gemini CLI, Codex or Claude in an isolated subagent, with threaded context (second opinions, delegation) |
-| Memory | Basic Memory (vault); claude-mem (session compression) |
-| Everyone | `cqs` plugin, ours (see below) |
+| PM, Analista | Conductor (especificaciones y planes); superpowers (lluvia de ideas, escribir planes); feature-dev (Anthropic) |
+| Desarrollador | superpowers (TDD, depuración sistemática); Serena; plugin de inteligencia de código por lenguaje |
+| Revisor, QA | code-review y pr-review-toolkit (Anthropic, revisión multiagente con filtro de confianza); security-guidance; hook de retroalimentación de la suite (L0) |
+| Multimodelo | PAL MCP: `clink` permite que un CLI pida a Gemini CLI, Codex o Claude en un subagente aislado, con contexto encadenado (segundas opiniones, delegación) |
+| Memoria | Basic Memory (vault); claude-mem (compresión de sesiones) |
+| Todos | el plugin `cqs`, nuestro (ver más abajo) |
 
-**Packaging.** Claude Code plugins bundle skills, subagents, hooks and MCP servers, and are
-distributed through marketplaces. Agent Plugins 1.0 (2026-08-06, published by OpenAI,
-Microsoft, AWS, Cursor and Vercel) bundles skills and MCP in a portable `plugin.json` for
-Codex, Copilot, Cursor, VS Code and Kiro. Claude Code was not listed among its launch
-clients. The same `skills/` directory serves both formats.
+**Empaquetado.** Los plugins de Claude Code agrupan skills, subagentes, hooks y servidores MCP, y se distribuyen
+mediante marketplaces. Agent Plugins 1.0 (2026-08-06, publicado por OpenAI,
+Microsoft, AWS, Cursor y Vercel) agrupa skills y MCP en un `plugin.json` portable para
+Codex, Copilot, Cursor, VS Code y Kiro. Claude Code no figuraba entre sus clientes de lanzamiento. El mismo
+directorio `skills/` sirve para ambos formatos.
 
-**Our `cqs` plugin** packages:
+**Nuestro plugin `cqs`** empaqueta:
 
-- skills: `git integra`, `git subir`, reading and editing `.quality-rules.json`, the
-  lessons-learned step;
-- the suite feedback hook;
-- the vault MCP;
-- the role subagents.
+- skills: `git integra`, `git subir`, lectura y edición de `.quality-rules.json`, el
+  paso de lecciones aprendidas;
+- el hook de retroalimentación de la suite;
+- el MCP del vault;
+- los subagentes por rol.
 
-## L7 — Butler
+## L7 — Mayordomo
 
-Hermes Agent, or OpenClaw, is the front door: Telegram, cron in natural language,
-personal tasks. It hands development work to the orchestrator and relays its reports and
-escalations. It uses Basic Memory on the same vault. When it uses Claude, it uses an API
-key: subscription login is not allowed in third-party harnesses. It runs in Docker on
-the homelab, behind Tailscale, with an allowlist of Telegram IDs.
+Hermes Agent, u OpenClaw, es la puerta de entrada: Telegram, cron en lenguaje natural,
+tareas personales. Entrega el trabajo de desarrollo al orquestador y reenvía sus informes y
+escaladas. Usa Basic Memory sobre el mismo vault. Cuando usa Claude, usa una clave de API:
+el inicio de sesión por suscripción no está permitido en arneses de terceros. Se ejecuta en Docker en
+el homelab, detrás de Tailscale, con una lista de IDs de Telegram permitidos.
 
-## Spending less
+## Gastar menos
 
-- **Route by tier:**
-  - subscriptions for heavy coding;
-  - free tiers for bulk `public` work;
-  - local models for interns and `regulated` code;
-  - paid API only for PM and review when the subscription quota runs out.
-- **Context discipline:**
-  - skills load on demand;
-  - subagents isolate their context;
-  - MCP tool search defers tool schemas;
-  - retrieval instead of reading whole files;
-  - short `AGENTS.md`.
-- **Budget per role** in the gateway, and spend visible per task.
+- **Enrutar por nivel:**
+  - suscripciones para la programación intensiva;
+  - niveles gratuitos para el trabajo de volumen `public`;
+  - modelos locales para becarios y código `regulated`;
+  - API de pago solo para PM y revisión cuando se agota la cuota de la suscripción.
+- **Disciplina de contexto:**
+  - las skills se cargan a demanda;
+  - los subagentes aíslan su contexto;
+  - la búsqueda de herramientas de MCP difiere los esquemas de herramientas;
+  - recuperación en lugar de leer ficheros completos;
+  - `AGENTS.md` corto.
+- **Presupuesto por rol** en el gateway, y gasto visible por tarea.
 
-## Build order (each step must work before the next)
+## Orden de construcción (cada paso debe funcionar antes del siguiente)
 
-Status at 2.5.0 (October 2026): steps 1-3 are built; step 4 is next.
+Estado en 2.5.0 (octubre de 2026): los pasos 1-3 están construidos; el paso 4 es el siguiente.
 
-1. **Built.** Suite feedback hook for Claude Code (`scripts/qs-run.sh --hook`, PostToolUse,
-   exit 2 feeds the findings back); Codex and Gemini run the same script from `AGENTS.md`.
-2. **Built.** `scripts/ai-init.sh` generates `AGENTS.md` (+ `CLAUDE.md`, `GEMINI.md`), shared
-   skills (`.agents/skills`, synced to `.claude/skills`), subagents by role and the `knowledge/`
-   map with the organisation's norms (ingest from an inbox). Basic Memory over `knowledge/` is optional.
-3. **Built.** `ai-stack/`: LiteLLM + Postgres catalog with role aliases, fallbacks, virtual keys
-   and budgets; FreeLLMAPI as the free pool; Ollama for regulated code. The free-model scout
-   that feeds the catalog automatically is still to do (manual today, `docs/PROVIDERS.md`).
-4. LangGraph: triage, then one worker (a headless CLI in a worktree), then the gate, then
-   the lessons note. Until then the Claude Code main session is the lead (`docs/AI-SETUP.md`).
-5. Add roles, risk and data routing, parallel worktrees, and escalation to the inbox.
-6. Butler on top: Telegram front door, reports, approvals.
+1. **Construido.** Hook de retroalimentación de la suite para Claude Code (`scripts/qs-run.sh --hook`, PostToolUse,
+   salida 2 devuelve los hallazgos al agente); Codex y Gemini ejecutan el mismo script desde `AGENTS.md`.
+2. **Construido.** `scripts/ai-init.sh` genera `AGENTS.md` (+ `CLAUDE.md`, `GEMINI.md`), las skills compartidas
+   (`.agents/skills`, sincronizadas a `.claude/skills`), los subagentes por rol y el mapa `knowledge/`
+   con las normas de la organización (ingesta desde una bandeja de entrada). Basic Memory sobre `knowledge/` es opcional.
+3. **Construido.** `ai-stack/`: catálogo LiteLLM + Postgres con alias de rol, respaldos, claves virtuales
+   y presupuestos; FreeLLMAPI como grupo gratuito; Ollama para código regulado. El explorador de modelos
+   gratuitos que alimenta el catálogo automáticamente aún está por hacer (hoy manual, `docs/PROVIDERS.md`).
+4. LangGraph: triaje, después un trabajador (un CLI sin interfaz en un worktree), después la puerta, después la
+   nota de lecciones. Hasta entonces la sesión principal de Claude Code es el lead (`docs/AI-SETUP.md`).
+5. Añadir roles, enrutado por riesgo y datos, worktrees en paralelo y escalada a la bandeja de entrada.
+6. Mayordomo encima: puerta de entrada de Telegram, informes, aprobaciones.
 
-## Open points
+## Puntos abiertos
 
-- The terms for subscriptions and free tiers move fast. Re-check them at each build step
-  and keep the pools swappable through the catalog.
-- Running many subscription CLI agents in parallel can exhaust the five-hour and weekly
-  quotas. The catalog must fall back to API or local models automatically.
-- Code retrieval for Java/JSP needs a real index (Serena/LSP covers Java; JSP is weak).
-- Measure before scaling: tokens, spend and pass rate at the gate, per role.
+- Las condiciones de las suscripciones y de los niveles gratuitos cambian deprisa. Vuelve a comprobarlas en cada
+  paso de construcción y mantén los grupos intercambiables mediante el catálogo.
+- Ejecutar muchos agentes CLI por suscripción en paralelo puede agotar las cuotas de cinco horas y semanales. El
+  catálogo debe recurrir automáticamente a la API o a modelos locales.
+- La recuperación de código para Java/JSP necesita un índice real (Serena/LSP cubre Java; JSP es débil).
+- Mide antes de escalar: tokens, gasto y tasa de aprobación en la puerta, por rol.

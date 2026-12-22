@@ -1,21 +1,21 @@
-# Contributors
+# Colaboradores
 
 <!-- Convention: informal. -->
 
-## People
+## Personas
 
-| Name | Contribution |
+| Nombre | Contribución |
 | --- | --- |
-| Fermatgom (moffinguer) | design, requirements, testing on Windows |
+| Fermatgom (moffinguer) | diseño, requisitos, pruebas en Windows |
 
-## Agents
+## Agentes
 
-AI assistants are tools used by the author. They are credited here and never appear as commit
-co-authors.
+Los asistentes de IA son herramientas que usa el autor. Se mencionan aquí y nunca aparecen como
+co-autores de los commits.
 
-| Agent | Contribution | Period |
+| Agente | Contribución | Periodo |
 | --- | --- | --- |
-| Claude (Anthropic) | code and documentation written with the author | from the first release to today |
-| Aider (`aider-chat-bot`) | the early test commits | the first versions of the suite |
+| Claude (Anthropic) | código y documentación escritos junto con el autor | desde la primera versión hasta hoy |
+| Aider (`aider-chat-bot`) | los primeros commits de prueba | las primeras versiones de la suite |
 
-New contributors: add yourself in the same commit as your first change.
+Nuevos colaboradores: añadete en el mismo commit que tu primer cambio.

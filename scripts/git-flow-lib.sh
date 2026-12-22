@@ -41,7 +41,7 @@ current_branch() { git symbolic-ref --quiet --short HEAD 2>/dev/null; }
 # Arguments: none. Returns: 0.
 # shellcheck disable=SC2034 # why: these QS_* variables are read by the scripts that source this file
 qs_policy_defaults() {
-	QS_DATA_CLASS=internal
+	QS_DATA_CLASS=internal QS_DOCS_LANGUAGE=es
 	QS_COMMIT_CHARSET=ascii QS_COMMIT_TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 	QS_COMMIT_SUBJECT_MAX=50 QS_COMMIT_CONVENTIONAL=1 QS_COMMIT_FILES=block
 	QS_COMMIT_FORBIDDEN_COAUTHORS='Claude|Anthropic|GPT|OpenAI|Copilot|Gemini|Aider|Codex|*@anthropic.com|*@openai.com'
