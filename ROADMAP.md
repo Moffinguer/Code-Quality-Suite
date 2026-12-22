@@ -6,7 +6,7 @@ especificación de cada versión, y el changelog registra lo que se ha entregado
 ## Modelo de ramas y releases
 
 - Limpieza de ramas temporales: `git integra` borra las finales al momento; `git release` audita el árbol.
-- Ramas FEAT_y BUG_ fuera de los árboles de versión, agrupadas en una versión bajo demanda.
+- Ramas `FEAT_` y `BUG_` fuera de los árboles de versión, agrupadas en una versión bajo demanda.
 - Ramas HOTFIX, REPRO y BACKPORT (decidir antes la política de la rama principal).
 - Debatir nuevos tipos de rama: snapshot, beta, experimental.
 - Detector de solapes `git solape`, si aún no está construido.
