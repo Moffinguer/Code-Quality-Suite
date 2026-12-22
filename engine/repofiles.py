@@ -449,7 +449,7 @@ def _check_codeowners(text, errors, warnings):
             continue  # comment or GitLab section
         parts = re.split(r"(?<!\\)\s+", s)
         pattern, owners = parts[0], parts[1:]
-        if pattern.startswith("!") or "[" in pattern and "]" not in pattern:
+        if pattern.startswith("!") or ("[" in pattern and "]" not in pattern):
             errors.append(f"line {n}: '{pattern}' is not a valid path pattern")
         bad = [o for o in owners if not o.startswith("#") and not OWNER.match(o)]
         if bad:
