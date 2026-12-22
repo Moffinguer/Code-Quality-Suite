@@ -102,6 +102,13 @@ class ScopedRunTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"QS_GATE_SCOPE": "full", "QS_BASE_REV": "HEAD"}):
             self.assertEqual(scope.build("/nonexistent", ["x.sh"], {"x.sh": b"a\n"}), {})
 
+    def test_a_name_inside_another_name_is_not_blamed(self):
+        for prefix in ("tests/", "./tests/", "/work/tests/"):
+            res = runner.StepResult("shellcheck", "lint")
+            out = f"{prefix}publish_ot.sh:21:24: warning: untouched line [SC2178]"
+            runner._attribute(res, ["lib/ot.sh", "tests/publish_ot.sh"], False, out)
+            self.assertEqual(res.status, {"lib/ot.sh": "SUCCESS", "tests/publish_ot.sh": "ERROR"})
+
 
 NEW = "a  =1\nb=2\nc  =3\n"  # only line 2 changed against OLD
 FINDINGS = ["x.sh:1:1: error: untouched", "x.sh:2:1: error: changed", "x.sh:3:1: error: untouched"]

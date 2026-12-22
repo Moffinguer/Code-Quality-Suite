@@ -407,7 +407,10 @@ def _attribute(res, files, rc_ok, out):
         for f in files:
             res.status[f] = "SUCCESS"
         return
-    named = [f for f in files if f in out or os.path.basename(f) in out]
+    # why: whole names only; 'ot.sh' must not take the blame for a finding of 'publish_ot.sh'
+    named = [
+        f for f in files if re.search(rf"(?<![\w.-]){re.escape(os.path.basename(f))}(?![\w-])", out)
+    ]
     for f in files:
         res.status[f] = "ERROR" if (f in named or not named) else "SUCCESS"
 
