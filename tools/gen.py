@@ -639,7 +639,7 @@ def make_schema(tools, langs):
                 cats[cat_of[t["role"]]][tid] = {"$ref": f"#/$defs/{tid}"}
         props = {
             "enabled": {"type": "boolean", "default": True},
-            "level": {"enum": LEVELS + ["inherit"], "default": "inherit"},
+            "level": {"enum": [*LEVELS, "inherit"], "default": "inherit"},
             "extensions": {
                 "type": "array",
                 "items": {"type": "string"},
