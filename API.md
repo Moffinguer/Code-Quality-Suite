@@ -8,7 +8,7 @@ pasarela de IA (sección 5) es compatible con OpenAI.
 ## 1. Motor (`engine/qs.py`, punto de entrada de la imagen)
 
 ```bash
-docker run --rm --network none --read-only -v "$PWD:/workspace" -w /workspace code-quality-suite:<version> <command> ...
+MSYS_NO_PATHCONV=1 docker run --rm --network none --read-only -v "$(pwd -W 2>/dev/null || pwd):/workspace" -w /workspace code-quality-suite:<version> <command> ...
 ```
 
 | Comando | Qué hace | Salida |

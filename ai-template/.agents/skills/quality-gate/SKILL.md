@@ -16,3 +16,5 @@ description: Use after editing files, before committing, or when a commit or pus
 - Commit rejected for non-ASCII characters: rewrite the message without accents.
 - Push rejected because the branch is behind its parent: `git subir`.
 - Full log: `.git/quality-suite/quality-suite.log`.
+- `docker run` typed by hand: use `MSYS_NO_PATHCONV=1` and `-v "$(pwd -W 2>/dev/null || pwd):/workspace"`,
+  or Git Bash creates junk `name;C` / `name;W` folders.
