@@ -7,6 +7,8 @@ set -euo pipefail
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 case_sandbox
+# why: Git for Windows turns core.autocrlf on for the whole system, and a restored file gets CRLF
+git config core.autocrlf false
 
 printf 'x = 1\n' >keep.py
 printf 'one\n' >notes.txt

@@ -108,11 +108,13 @@ for n in a b c; do rm -f "$T/ru5-$n/.git/quality-suite/suite-version"; done
 # the older suite version image that the update must remove (clean update: no leftover versions)
 OLD_IMG="code-quality-suite@2.6.0.json"
 printf '{"labels": {"org.opencontainers.image.title": "code-quality-suite"}}' >"$FAKE_DOCKER_DIR/$OLD_IMG"
+# why: on Windows the registered path is not the $T one (/tmp is a mount of another folder)
+REG="$(sed -n 's|/ru5-a$||p' "$QS_HOME/repos.list")"
 "$SUITE/scripts/qs-update.sh" --yes --lazy >"$T/ru5.out" 2>&1 || fail "RU5: update failed: $(cat "$T/ru5.out")"
-grep -qE "^\[update\] $T/ru5-a: rules: [0-9]+ change\(s\)$" "$T/ru5.out" && grep -qE '^\[update\]   (added|migrated) ' "$T/ru5.out" &&
+grep -qE "^\[update\] $REG/ru5-a: rules: [0-9]+ change\(s\)$" "$T/ru5.out" && grep -qE '^\[update\]   (added|migrated) ' "$T/ru5.out" &&
 	ok "RU5: repo a: change count and indented changes" || fail "RU5: a: $(cat "$T/ru5.out")"
-grep -qF "[update] $T/ru5-b: rules: up to date" "$T/ru5.out" && ok "RU5: repo b: up to date" || fail "RU5: b: $(cat "$T/ru5.out")"
-grep -qF "[update] $T/ru5-c: no rules file (created on the first commit)" "$T/ru5.out" &&
+grep -qF "[update] $REG/ru5-b: rules: up to date" "$T/ru5.out" && ok "RU5: repo b: up to date" || fail "RU5: b: $(cat "$T/ru5.out")"
+grep -qF "[update] $REG/ru5-c: no rules file (created on the first commit)" "$T/ru5.out" &&
 	ok "RU5: repo c: no rules file" || fail "RU5: c: $(cat "$T/ru5.out")"
 for n in a b c; do
 	[ "$(stamp_of "$T/ru5-$n")" = "$VERSION_NOW" ] && ok "RU5: stamp of $n is the suite VERSION" || fail "RU5: stamp of $n"
