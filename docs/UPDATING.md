@@ -135,6 +135,16 @@ by hand:
 Numeric OTs keep working. `ABC1` and `abc1` are different branches (case is not checked).
 `RELEASE`, `ORIGINAL` and (under the squash flow) `TESTING` cannot be used as an OT name.
 
+## Pinned suite copy (7.2.0)
+
+Since 7.2.0 `install.sh` points each repository at a per-version copy of the suite
+(`$QS_HOME/suite/<version>`), not at the suite checkout. Repositories installed before keep
+pointing at the checkout, and so follow its branch switches, until you reinstall them with
+`install.sh <repo>`, `git instalar` or `git actualizar-suite`. To check one, read
+`QUALITY_SUITE_DIR` in `.git/hooks/quality-suite.env`: a path under `suite/<version>` is pinned.
+For the suite's own repository use `install.sh --dev` (or `QS_DEV_SUITE=1`): it points at the
+working checkout.
+
 ## Special branches table (6.0.0)
 
 `branches.special` (see `docs/QUALITY-RULES.md`) holds the rules of the reserved branch types.
