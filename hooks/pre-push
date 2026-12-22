@@ -139,6 +139,17 @@ if qs_hook_flow_lib; then
 		fi
 	done
 	# --- end TESTING sandbox guard ---
+	# --- agent branch guard: agent/* is local only; push HEAD:<final> instead
+	for ref in ${REFS[@]+"${REFS[@]}"}; do
+		read -r local_ref local_sha remote_ref remote_sha <<<"$ref"
+		[ "$QS_BR_ENFORCE" = off ] && break
+		[ "$local_sha" = "$Z40" ] && continue
+		case "$remote_ref" in refs/heads/agent/*)
+			echo "[quality-suite] pre-push: '${remote_ref#refs/heads/}' is a local agent branch and is never pushed; push HEAD:<final branch> instead." >&2
+			[ "$QS_BR_ENFORCE" = block ] && exit 1
+			;;
+		esac
+	done
 	# --- special branch guard (branches.special): push: never (CHECKPOINT) is refused; push_checks:
 	# full (MIGRATION) runs the full build after the checks below
 	SP_FULL=0

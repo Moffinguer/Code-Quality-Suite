@@ -73,6 +73,7 @@ Every developer and qa agent gets a brief with these fields, in this order:
 
 Rules that apply to every developer:
 
+- Name the worktree branch `agent/<version>-<ot>-<final>` (local only, never pushed; push `HEAD:<final>`).
 - Stay inside the own worktree; never touch the main checkout. Base the worktree on
   `origin/<final>` (`git fetch origin` first) and commit there.
 - Gate with a stable image tag. Never rebuild or retag shared images; use own tags only.
