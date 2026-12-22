@@ -48,7 +48,8 @@ case_release_version 9.5.0 905 b.txt B
 t1="$(case_tag_of 9.4.0)"
 [ -n "$t1" ] || fail "T2 fixture: no release tag"
 git checkout -q develop
-git push -q origin "develop:refs/tags/$t1" 2>/dev/null || fail "T2 fixture: tag on origin"
+# why: the pre-push check refuses a tag on the wrong commit; write it on origin as another clone would
+git -C "$(git remote get-url origin)" update-ref "refs/tags/$t1" "$(git rev-parse develop)" || fail "T2 fixture: tag on origin"
 rc=0
 out="$(git combinar --incluir 9.4.0,9.5.0 --version 9.6.0 --yes 2>&1)" || rc=$?
 [ "$rc" != 0 ] && grep -q 'another commit on origin' <<<"$out" &&

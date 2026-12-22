@@ -65,7 +65,7 @@ rel="$(git rev-parse "refs/heads/$V/RELEASE")"
 [ "$(git rev-parse develop)" = "$dev" ] && [ "$(git ls-remote origin refs/heads/develop | cut -f1)" = "$odev" ] &&
 	ok "PW3: develop is unchanged, locally and on origin" || fail "PW3: develop moved"
 [ "$(git rev-parse "$rel^")" = "$dev" ] && [ "$(git log -1 --format=%s "$rel")" = "chore(release): $V" ] &&
-	git log -1 --format=%B "$rel" | grep -q "^Squashed: $V/RELEASE " &&
+	git log -1 --format=%B "$rel" | grep "^Squashed: $V/RELEASE " >/dev/null &&
 	ok "PW3: ONE release commit on RELEASE on top of develop" || fail "PW3: release commit"
 [ "$(git cat-file -t "refs/tags/$V")" = tag ] && [ "$(git rev-parse "$V^{commit}")" = "$rel" ] &&
 	[ -z "$(git ls-remote --tags origin "$V")" ] && ok "PW3: annotated tag on the release commit, local only" ||

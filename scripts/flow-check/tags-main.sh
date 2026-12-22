@@ -78,11 +78,11 @@ fc_tags_main_check() {
 				"merge the release into $main with a fast-forward only"
 	fi
 	declare -F fc_tags_regex >/dev/null || . "$FC_TAGS_MAIN_DIR/flow-check/tags.sh"
-	if ! git tag --points-at "$new" 2>/dev/null | grep -v '^ot/' | grep -Eq "$(fc_tags_regex)"; then
+	if ! git tag --points-at "$new" 2>/dev/null | grep -v '^ot/' | grep -E "$(fc_tags_regex)" >/dev/null; then
 		fc_finding tags "$ref" "${new:0:9} carries no release tag" \
 			"tag the release on $line first (git release / git publicar), then move $main"
 	fi
-	if ! git rev-list --first-parent "$dev" | grep -qx "$new"; then
+	if ! git rev-list --first-parent "$dev" | grep -x "$new" >/dev/null; then
 		fc_finding tags "$ref" "${new:0:9} is not on the first-parent line of $line" \
 			"move $main only to a release commit published on $line"
 	fi

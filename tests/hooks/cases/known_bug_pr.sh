@@ -68,7 +68,7 @@ grep -q "^POST repos/o/r/pulls" "$FAKE_GH/calls.log" && grep -q "^  head=$br$" "
 	ok "delivery pr: PR opened to develop and its URL printed" || fail "PR: $out"
 sync
 for b in "$V/ORIGINAL" "$OT/ORIGINAL"; do
-	git show "origin/$b:KNOWN_BUGS.md" | grep -q 'pr mode' || fail "$b did not get the row: $out"
+	git show "origin/$b:KNOWN_BUGS.md" | grep 'pr mode' >/dev/null || fail "$b did not get the row: $out"
 done
 ok "delivery pr: ORIGINALs keep the direct push"
 
@@ -81,7 +81,7 @@ sync
 [ "$(git ls-remote "$CASE_REPO.git" refs/heads/develop | cut -f1)" = "$before" ] && grep -q 'develop: refused' <<<"$out" &&
 	[ -z "$(git ls-remote "$CASE_REPO.git" "refs/heads/$V/bug/*")" ] &&
 	ok "delivery pr, no login: develop refused, nothing pushed for it" || fail "no login develop: $out"
-git show "origin/$V/ORIGINAL:KNOWN_BUGS.md" | grep -q 'no login' &&
-	git show "origin/$OT/ORIGINAL:KNOWN_BUGS.md" | grep -q 'no login' &&
+git show "origin/$V/ORIGINAL:KNOWN_BUGS.md" | grep 'no login' >/dev/null &&
+	git show "origin/$OT/ORIGINAL:KNOWN_BUGS.md" | grep 'no login' >/dev/null &&
 	ok "delivery pr, no login: the other branches are done" || fail "no login others: $out"
 rm -f "$FAKE_GH/loggedout"

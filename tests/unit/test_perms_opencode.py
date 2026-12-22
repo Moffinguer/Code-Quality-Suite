@@ -25,6 +25,7 @@ OPENCODE_CONFIG = os.path.join(ROOT, "ai-template", "opencode.json")
 SETTINGS = os.path.join(ROOT, "ai-template", ".claude", "settings.json")
 SYNC = os.path.join(ROOT, "scripts", "ai-sync.sh")
 QS_COMMON = os.path.join(ROOT, "scripts", "qs-common.sh")
+QS_LINK = os.path.join(ROOT, "scripts", "qs-link.sh")
 PERMS_GH = os.path.join(ROOT, "tests", "unit", "test_perms_gh.py")
 
 # One line of a generated agent's permission.bash block: four spaces, quoted pattern, verdict.
@@ -85,6 +86,7 @@ def generate_agents(scratch, edit_settings=None):
     os.makedirs(os.path.join(suite, "ai-template", ".claude"))
     shutil.copy(SYNC, os.path.join(suite, "scripts"))
     shutil.copy(QS_COMMON, os.path.join(suite, "scripts"))
+    shutil.copy(QS_LINK, os.path.join(suite, "scripts"))
     with open(SETTINGS, encoding="utf-8") as handle:
         settings = json.load(handle)
     if edit_settings is not None:

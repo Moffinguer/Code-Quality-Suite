@@ -27,7 +27,7 @@ _pm_target() {
 	fi
 	sha="$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)"
 	[ -n "$sha" ] || die "the tag '$tag' does not exist; nothing was changed"
-	git rev-list --first-parent "$dev" | grep -qx "$sha" ||
+	git rev-list --first-parent "$dev" | grep -x "$sha" >/dev/null ||
 		die "the tag '$tag' is not on the first-parent history of ${QS_BR_MAINLINE:-develop}: ${QS_BR_MAIN:-main} only follows release-tagged commits; nothing was changed"
 	echo "$tag $sha"
 }

@@ -523,7 +523,8 @@ Fork and bot pull requests must target `develop`.
 ### Delivery modes
 
 `branches.delivery` decides how a version reaches `develop`: `auto` (default), `pr` or `push`.
-The environment variable `QS_BR_DELIVERY` is the same switch. This repository uses `pr`.
+The environment variable `QS_BR_DELIVERY` is the same switch. This repository uses
+`push` until 8.1.0 is published, then `pr`.
 
 - `auto`: `pr` when the remote has a forge provider and `gh` is logged in, otherwise `push`.
   The mode in use is printed once.
@@ -541,13 +542,11 @@ The environment variable `QS_BR_DELIVERY` is the same switch. This repository us
 - `git publicar --main [<tag>] [--completar]` (human only) fast-forwards `main` to the commit of the
   tag on `develop`, under a lease. In `pr` mode it opens the pull request `develop` -> `main` only
   when the tip of `develop` is the tagged commit; `--completar` only fast-forwards.
-- TODO(confirm): the CLI wiring of `--completar` and `--main` is still in progress for 8.0.0; the
-  behaviour above is the planned one.
 - A server that refuses a direct push (GH013) prints a hint to use `delivery pr`.
 - With `delivery pr`, `git bug-conocido` delivers its develop row through a short-lived branch
   `<version>/bug/<slug>-<sha7>` and a pull request.
 - `git configurar-github` (human only) applies the repository settings; the manual fallback is in
-  [GITHUB.md](GITHUB.md) (TODO(confirm): file not yet on this branch).
+  [GITHUB.md](GITHUB.md).
 
 ### Tags and hidden refs
 

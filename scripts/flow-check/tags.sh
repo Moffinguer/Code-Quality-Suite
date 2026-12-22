@@ -46,9 +46,9 @@ fc_tags_rel_check() {
 	case "${name#v}" in "$want" | "$want"-*) ver="$want" ;; esac # why: {ot} templates append a suffix
 	[ "$want" = "$ver" ] || fc_finding tags "$name" "VERSION is '$want', the tag says '$ver'" \
 		"the tagged commit must carry VERSION $ver"
-	git show "$commit:CHANGELOG.md" 2>/dev/null | grep -Eq "^## \[?(${name//./\\.}|${ver//./\\.})\]?( |$)" ||
+	git show "$commit:CHANGELOG.md" 2>/dev/null | grep -E "^## \[?(${name//./\\.}|${ver//./\\.})\]?( |$)" >/dev/null ||
 		fc_finding tags "$name" "CHANGELOG.md has no '## $name' section" "write it on <version>/RELEASE"
-	git show "$commit:README.md" 2>/dev/null | grep -F 'qs:version' | grep -Fq -e "$ver" -e "${ver//-/--}" ||
+	git show "$commit:README.md" 2>/dev/null | grep -F 'qs:version' | grep -F -e "$ver" -e "${ver//-/--}" >/dev/null ||
 		fc_finding tags "$name" "README badge does not show $ver" "git release rewrites it"
 	return 0
 }

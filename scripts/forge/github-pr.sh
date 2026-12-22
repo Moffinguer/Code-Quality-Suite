@@ -9,7 +9,7 @@
 forge_commit_pulls() {
 	local out
 	out="$(forge_gh api "repos/$QS_FORGE_REPO/commits/$1/pulls" 2>/dev/null)" || return 1
-	printf '%s' "$out" | python3 -I -c '
+	printf '%s' "$out" | forge_py -c '
 import json, sys
 try:
     prs = json.load(sys.stdin)

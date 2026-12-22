@@ -71,7 +71,7 @@ done
 [ "$prune" = 0 ] || [ "$mode" = apply ] || die "--prune needs --apply"
 [ -f "$config" ] || die "settings file not found: $config"
 command -v gh >/dev/null 2>&1 || die "gh is not installed (see docs/GITHUB.md for the manual steps)"
-command -v python3 >/dev/null 2>&1 || die "python3 is required"
+py="$(qs_python)" || die "python 3 is required"
 gh auth status >/dev/null 2>&1 || die "gh is not logged in. Run: gh auth login"
 forge_refuse_tracked_token || exit 1
 if [ -z "$repo" ]; then
@@ -80,7 +80,7 @@ if [ -z "$repo" ]; then
 fi
 [[ $repo =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die "bad --repo: $repo"
 
-python3 -I - "$mode" "$prune" "$repo" "$config" <<'PY'
+"$py" -I - "$mode" "$prune" "$repo" "$config" <<'PY'
 """Compare .github/repo-settings.json with the live GitHub state through `gh api`."""
 import json
 import os

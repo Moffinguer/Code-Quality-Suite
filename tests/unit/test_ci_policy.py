@@ -64,7 +64,9 @@ class TrackedRulesTest(unittest.TestCase):
         br = self.data["branches"]
         self.assertEqual(br["flow"], "squash")
         self.assertEqual(br["allow"], ["^dependabot/"])
-        self.assertEqual(br["delivery"], "pr")
+        # why: 8.1.0 is published by push (human decision 2026-12-22); back to "pr" afterwards
+        self.assertEqual(br["delivery"], "push")
+        self.assertTrue(br["delivery_why"])
 
     def test_nothing_weaker_than_defaults(self):
         """No key weakens a default (G8 on the shipped file)."""

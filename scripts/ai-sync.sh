@@ -105,6 +105,8 @@ def gh_related(cmd):
             or cmd.startswith("git publicar --completar") or cmd.startswith("git publicar --main"))
 
 
+# why: on Windows print() ends lines with CR LF, and the CR became part of each rule (never matched)
+sys.stdout.reconfigure(newline="\n")
 with open(sys.argv[1], encoding="utf-8") as handle:
     perms = json.load(handle).get("permissions", {})
 for verdict in ("allow", "deny"):

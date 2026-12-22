@@ -36,7 +36,7 @@ publish_pr_built() {
 	tip="$(git rev-parse "refs/heads/$REL_RELEASE")"
 	[ "$(git rev-parse -q --verify "$tip^" || true)" = "$1" ] || return 1
 	[ "$(git log -1 --format=%s "$tip")" = "$(release_subject "$REL_TAG")" ] || return 1
-	git log -1 --format=%B "$tip" | grep -q '^Squashed: ' || return 1
+	git log -1 --format=%B "$tip" | grep '^Squashed: ' >/dev/null || return 1
 	exists_ref "refs/tags/$REL_TAG" && [ "$(git rev-parse "refs/tags/$REL_TAG^{commit}")" = "$tip" ]
 }
 
