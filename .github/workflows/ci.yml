@@ -1,0 +1,126 @@
+name: ci
+
+# Caller of the suite CI (FJ1, FJ7). Always runs, no `paths:` filter: a required check that is
+# filtered out would stay pending forever. The job ids are the required checks of
+# .github/repo-settings.json ("ci / plan", "ci / flow", "ci / quality", "ci / selftest").
+# `plan` works out the range of the event (tools/ci-plan.py); a push with no new commit ends
+# there ("nothing new"), so the other jobs are skipped and report success.
+on:
+  push:
+    branches: ["**"]
+    tags: ["**"]
+  pull_request:
+  delete:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One group per ref. Never cancels: runs on main, develop and tags must finish.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ref: ${{ steps.plan.outputs.ref }}
+      before: ${{ steps.plan.outputs.before }}
+      after: ${{ steps.plan.outputs.after }}
+      pr_base: ${{ steps.plan.outputs.pr_base }}
+      fork: ${{ steps.plan.outputs.fork }}
+      forced: ${{ steps.plan.outputs.forced }}
+      nothing_new: ${{ steps.plan.outputs.nothing_new }}
+      flow_run: ${{ steps.plan.outputs.flow_run }}
+      quality_run: ${{ steps.plan.outputs.quality_run }}
+      mainline: ${{ steps.weekly.outputs.mainline }}
+      mainline_sha: ${{ steps.weekly.outputs.mainline_sha }}
+      main: ${{ steps.weekly.outputs.main }}
+      main_sha: ${{ steps.weekly.outputs.main_sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compute the range of the event
+        id: plan
+        run: |
+          python3 tools/ci-plan.py | tee -a "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git config --global --add safe.directory "$PWD"
+            base=$(python3 -c 'import json,os;print(json.load(open(os.environ["GITHUB_EVENT_PATH"]))["pull_request"]["base"]["sha"])')
+            head=$(python3 -c 'import json,os;print(json.load(open(os.environ["GITHUB_EVENT_PATH"]))["pull_request"]["head"]["sha"])')
+            merge_base=$(git merge-base "$base" "$head" 2>/dev/null || true)
+            [ -z "$merge_base" ] || echo "before=$merge_base" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Weekly refs
+        id: weekly
+        if: github.event_name == 'schedule'
+        run: |
+          # Names come from branches.mainline / branches.main of the tracked rules; defaults develop / main.
+          eval "$(python3 -c 'import json;b=json.load(open(".github/quality-rules.json")).get("branches",{});print("mainline=%s main=%s"%(b.get("mainline") or "develop",b.get("main") or "main"))')"
+          for pair in "mainline=$mainline" "main=$main"; do
+            key=${pair%%=*}; name=${pair#*=}
+            sha=$(git rev-parse --verify -q "refs/remotes/origin/$name^{commit}" || git rev-parse HEAD)
+            { echo "$key=refs/heads/$name"; echo "${key}_sha=$sha"; } >> "$GITHUB_OUTPUT"
+          done
+      - name: Summary
+        env:
+          NOTHING_NEW: ${{ steps.plan.outputs.nothing_new }}
+        run: |
+          if [ "$NOTHING_NEW" = true ]; then
+            echo "nothing new: no commit in this push, the other jobs are skipped" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  flow:
+    needs: plan
+    if: needs.plan.outputs.flow_run == 'true' && github.event_name != 'schedule'
+    uses: ./.github/workflows/flow.yml # zizmor: ignore[self-repository]
+    with:
+      ref: ${{ needs.plan.outputs.ref }}
+      before: ${{ needs.plan.outputs.before }}
+      after: ${{ needs.plan.outputs.after }}
+      pr-base: ${{ needs.plan.outputs.pr_base }}
+
+  # Weekly run (FJ5): full first-parent history of the mainline and of main, one call each.
+  flow_weekly_mainline:
+    needs: plan
+    if: github.event_name == 'schedule'
+    uses: ./.github/workflows/flow.yml # zizmor: ignore[self-repository]
+    with:
+      ref: ${{ needs.plan.outputs.mainline }}
+      after: ${{ needs.plan.outputs.mainline_sha }}
+      weekly: true
+
+  flow_weekly_main:
+    needs: plan
+    if: github.event_name == 'schedule'
+    uses: ./.github/workflows/flow.yml # zizmor: ignore[self-repository]
+    with:
+      ref: ${{ needs.plan.outputs.main }}
+      after: ${{ needs.plan.outputs.main_sha }}
+      weekly: true
+
+  quality:
+    needs: plan
+    if: needs.plan.outputs.quality_run == 'true'
+    uses: ./.github/workflows/quality.yml # zizmor: ignore[self-repository]
+
+  selftest:
+    needs: plan
+    if: needs.plan.outputs.quality_run == 'true'
+    uses: ./.github/workflows/selftest.yml # zizmor: ignore[self-repository]
+
+  notify:
+    needs: [plan, flow, flow_weekly_mainline, flow_weekly_main, quality, selftest]
+    if: ${{ always() }}
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/notify.yml # zizmor: ignore[self-repository]
+    with:
+      result: ${{ contains(needs.*.result, 'failure') && 'failure' || 'success' }}

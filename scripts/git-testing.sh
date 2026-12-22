@@ -26,16 +26,13 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then set -euo pipefail; fi
 
 TST_SRC_BR=() TST_SRC_SHA=() TST_ORIG_SHA=""
 
-# Print an error and exit.
+# Print an error tagged "[testing]" and exit.
 # Arguments: $@ message. Returns: never (exit 1).
-tst_die() {
-	echo "[testing] $*" >&2
-	exit 1
-}
+tst_die() { QS_TAG=testing qs_die "$@"; }
 
-# Print a progress line.
+# Print a progress line tagged "[testing]".
 # Arguments: $@ message. Returns: 0.
-tst_say() { echo "[testing] $*"; }
+tst_say() { QS_TAG=testing qs_say "$@"; }
 
 # Level of the sandbox: the explicit one, or the level of the current branch.
 # Arguments: $1 explicit level (may be empty). Returns: 0 and prints the level; 1 when the current
@@ -119,7 +116,7 @@ tst_applied_in() {
 	range="$ref"
 	[ -z "$base" ] || range="$base..$ref"
 	if git log -p --no-merges --format='commit %H' "$range" 2>/dev/null |
-		git patch-id --stable | cut -d' ' -f1 | grep -qxF "$pid"; then
+		git patch-id --stable | cut -d' ' -f1 | grep -xF "$pid" >/dev/null; then
 		return 0
 	fi
 	idx="$(mktemp)"
@@ -195,7 +192,7 @@ tst_release_ok() {
 # Arguments: $1 branch. Returns: 0 and prints the work tree path when checked out; 1 otherwise.
 tst_worktree_of() {
 	local out
-	out="$(git worktree list --porcelain | awk -v b="refs/heads/$1" '/^worktree /{w=substr($0,10)} $0 == "branch " b { print w; exit }')"
+	out="$(git worktree list --porcelain | awk -v b="refs/heads/$1" '/^worktree /{w=substr($0,10)} $0 == "branch " b { print w }')"
 	[ -n "$out" ] || return 1
 	printf '%s' "$out"
 }
@@ -212,7 +209,7 @@ tst_cherry_pick() {
 			return 2
 		fi
 	else
-		git show-ref --verify -q "refs/heads/$br" || git branch -q --no-track "$br" "origin/$br"
+		qs_ref_exists "refs/heads/$br" || git branch -q --no-track "$br" "origin/$br"
 		tmp="$(mktemp -d)"
 		git worktree add -q "$tmp" "$br" </dev/null >/dev/null 2>&1 || {
 			rm -rf "$tmp"
@@ -454,7 +451,7 @@ cmd_repartir() {
 	}
 	for m in ${maps[@]+"${maps[@]}"}; do
 		sha="$(git rev-parse -q --verify "${m%%=*}^{commit}" 2>/dev/null)" || tst_die "--map: unknown commit '${m%%=*}'"
-		printf '%s\n' "${commits[@]}" | grep -qxF "$sha" || tst_die "--map: ${m%%=*} is not a commit made on $tref"
+		printf '%s\n' "${commits[@]}" | grep -xF "$sha" >/dev/null || tst_die "--map: ${m%%=*} is not a commit made on $tref"
 		br="${m#*=}"
 		if [ "$br" = "$m" ] || ! best_ref "$br" >/dev/null; then tst_die "--map: unknown branch '$br'"; fi
 		resolved+=("$sha $br")

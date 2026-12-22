@@ -1,0 +1,10 @@
+{
+  "ref": "refs/tags/8.0.0",
+  "before": "0000000000000000000000000000000000000000",
+  "after": "1111111111111111111111111111111111111111",
+  "created": true,
+  "deleted": false,
+  "forced": false,
+  "repository": { "full_name": "acme/suite" },
+  "sender": { "login": "dev" }
+}

@@ -12,14 +12,6 @@ set -euo pipefail
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 
-# add_commit FILE TEXT SUBJECT: write TEXT into FILE, stage it and commit it with SUBJECT.
-# Exits through fail when the commit is refused.
-add_commit() {
-	printf '%s\n' "$2" >"$1"
-	git add "$1"
-	git commit -q -m "$3" || fail "commit $3"
-}
-
 # refs_state: print every branch, tag and remote-tracking ref with its object, and the refs of
 # origin (to prove that a stopped or refused command moved nothing).
 refs_state() {
@@ -37,7 +29,7 @@ released_version() {
 	git np "$v" >/dev/null && git push -q origin "$v/ORIGINAL" 2>/dev/null || fail "tree $v"
 	git np "$o" >/dev/null && git push -q origin "$v/$o/ORIGINAL" 2>/dev/null || fail "OT $o of $v"
 	git nr work >/dev/null || fail "nr work in $v/$o"
-	GIT_AUTHOR_DATE="$d" GIT_COMMITTER_DATE="$d" add_commit "$f" "$text" "feat: work of $o"
+	GIT_AUTHOR_DATE="$d" GIT_COMMITTER_DATE="$d" case_commit "$f" "$text" "feat: work of $o"
 	GIT_AUTHOR_DATE="$d" GIT_COMMITTER_DATE="$d" git integra --yes -m "$subject" >/dev/null 2>&1 ||
 		fail "integra in $v/$o"
 	git push -q origin "$v/$o/ORIGINAL" 2>/dev/null || fail "push $v/$o"
@@ -98,7 +90,7 @@ grep -q 'pre-rebase' <<<"$out" && [ "$(git rev-parse 9.2.0/RELEASE)" = "$(git re
 
 # --- M2/M3: one version lands as ONE commit; the tag on it; RELEASE deleted -------------------
 out="$(git publicar --version 9.2.0 --yes 2>&1)" || fail "publicar 9.2.0: $out"
-landed_one 9.2.0 "$start" && git show develop:CHANGELOG.md | grep -q '^- Add module a (' &&
+landed_one 9.2.0 "$start" && git show develop:CHANGELOG.md | grep '^- Add module a (' >/dev/null &&
 	[ "$(git show develop:VERSION)" = 9.2.0 ] && [ "$(git branch --show-current)" = develop ] &&
 	ok "M2/M3: 9.2.0 lands as one single-parent commit (tree, Commits/Files/Refs); tag 9.2.0 on it, pushed; RELEASE deleted" ||
 	fail "M2 9.2.0: $out / $(git log -1 --format=%B develop)"
@@ -165,7 +157,7 @@ landed_one 9.6.0 "$four" && [ "$(git show develop:shared.txt)" = "$(printf 'from
 released_version 9.7.0 f f.txt 'from f' "feat(f): add module f" "2020-06-01T10:00:00"
 five="$(git rev-parse develop)"
 # shellcheck disable=SC2016
-printf '#!/bin/sh\nwhile read o n r; do [ "$r" = refs/heads/develop ] && exit 1; done; exit 0\n' \
+printf '#!/bin/sh\nwhile read o n r; do [ "$r" = refs/heads/develop ] && { echo "GH013: Repository rule violations found: protected branch" >&2; exit 1; }; done; exit 0\n' \
 	>"$CASE_REPO.git/hooks/pre-receive"
 chmod +x "$CASE_REPO.git/hooks/pre-receive"
 remote_before="$(git ls-remote origin)"
@@ -175,6 +167,26 @@ grep -q 'push failed' <<<"$out" && [ "$(git ls-remote origin)" = "$remote_before
 	[ "$(git rev-parse "9.7.0^{commit}")" = "$(git rev-parse develop)" ] &&
 	ok "a rejected push changes nothing on origin; develop, the tag and RELEASE stay ready locally" ||
 	fail "push failure: $out"
+# PW6: a push the server refuses for a pull request rule says so; PW2: the auto decision once
+grep -q 'the remote requires a pull request: set branches.delivery to pr' <<<"$out" &&
+	[ "$(grep -c 'delivery auto:' <<<"$out")" = 1 ] &&
+	ok "PW6/PW2: a GH013 refusal prints the delivery pr hint; the auto line is printed once" ||
+	fail "GH013 hint: $out"
+before="$(refs_state)"
+# why: the policy loader overwrites the environment, so delivery pr goes in the rules file
+cp .quality-rules.json "$CASE_REPO.rules.bak"
+python3 - <<'PY'
+import json
+p = ".quality-rules.json"
+d = json.load(open(p))
+d.setdefault("branches", {})["delivery"] = "pr"
+json.dump(d, open(p, "w"), indent=2)
+PY
+out="$(git publicar --version 9.7.0 --yes 2>&1)" && fail "delivery pr published without a provider"
+cp "$CASE_REPO.rules.bak" .quality-rules.json
+grep -q 'branches.delivery is pr but' <<<"$out" && [ "$(refs_state)" = "$before" ] &&
+	ok "PW2: delivery pr without a forge provider is refused before anything changes" ||
+	fail "delivery pr refusal: $out"
 rm -f "$CASE_REPO.git/hooks/pre-receive"
 out="$(git publicar --version 9.7.0 --yes 2>&1)" || fail "resume after the push: $out"
 landed_one 9.7.0 "$five" && grep -q 'already on develop' <<<"$out" &&
@@ -201,9 +213,9 @@ cl="$(git show 8.3.0/RELEASE:CHANGELOG.md)"
 	grep -q '^- Add module g (' <<<"$cl" && grep -q '^- Repair module h (' <<<"$cl" &&
 	git rev-parse -q --verify refs/heads/unmerged/8.1.0/RELEASE >/dev/null &&
 	git rev-parse -q --verify refs/heads/unmerged/8.2.0/RELEASE >/dev/null &&
-	! git rev-parse -q --verify refs/tags/8.1.0 >/dev/null && ! git rev-parse -q --verify refs/tags/8.2.0 >/dev/null &&
+	git rev-parse -q --verify refs/tags/8.1.0 >/dev/null && git rev-parse -q --verify refs/tags/8.2.0 >/dev/null &&
 	[ "$(git log --format=%B "develop..8.3.0/RELEASE" --grep='^chore(combine)' | grep -c '^Files:$')" = 2 ] &&
-	ok "M5: combinar unites the 8.1.0 and 8.2.0 sections into 8.3.0 (sources removed), Files: in each squash, source tags dropped" ||
+	ok "M5: combinar unites the 8.1.0 and 8.2.0 sections into 8.3.0 (sources removed), Files: in each squash, source tags kept" ||
 	fail "M5 combinar: $out / $cl"
 out="$(git publicar --version 8.3.0 --yes 2>&1)" || fail "M5: publicar 8.3.0: $out"
 body="$(git log -1 --format=%B develop)"
@@ -215,7 +227,7 @@ landed_one 8.3.0 "$start" && grep -q '^Squashes: 8\.1\.0/RELEASE [0-9a-f]\{40\}$
 # --- sandbox 3: flow = merge keeps the 4.x git publicar (merge commit, tag on RELEASE) --------
 case_sandbox merge
 V=7.9.0
-git np "$V" >/dev/null && git np 900 >/dev/null && git nr work >/dev/null && add_commit w.py 'W = 1' "feat: work" &&
+git np "$V" >/dev/null && git np 900 >/dev/null && git nr work >/dev/null && case_commit w.py 'W = 1' "feat: work" &&
 	git integra --yes -m "feat(w): add w" >/dev/null 2>&1 || fail "merge tree"
 git checkout -q "$V/900/ORIGINAL" && git integra --yes -m "feat(900): ot 900" >/dev/null 2>&1 || fail "integra OT 900"
 git push -q origin "$V/ORIGINAL" 2>/dev/null || true
@@ -241,7 +253,7 @@ POM='<?xml version="1.0" encoding="UTF-8"?>
 plumb_commit both develop pom.xml "$POM" "build: add pom.xml" >/dev/null
 released_version 6.1.0 p p.txt 'from p' "feat(p): add module p" "2020-01-01T10:00:00"
 out="$(git publicar --version 6.1.0 --yes 2>&1)" || fail "publicar 6.1.0: $out"
-git show develop:README.md | grep -q 'qs:version.*6\.1\.0' && git show develop:pom.xml | grep -q '<version>6\.1\.0</version>' ||
+git show develop:README.md | grep 'qs:version.*6\.1\.0' >/dev/null && git show develop:pom.xml | grep '<version>6\.1\.0</version>' >/dev/null ||
 	fail "fixture: develop has no 6.1.0 badge or pom version: $(git show develop:README.md) $(git show develop:pom.xml)"
 released_version 6.2.0 q q.txt 'from q' "feat(q): add module q" "2020-02-01T10:00:00"
 # why: develop edits the line right after the badge and the line right after the project version,
@@ -306,7 +318,7 @@ git checkout -q --ours README.md
 git add README.md
 out="$(git subir 2>&1)" || fail "git subir resume: $out"
 [ "$(git branch --show-current)" = 6.3.0/RELEASE ] && git merge-base --is-ancestor develop 6.3.0/RELEASE &&
-	[ "$(git show 6.3.0/RELEASE:README.md | head -1)" = '# sandbox (develop)' ] &&
+	[ "$(git show 6.3.0/RELEASE:README.md | sed -n 1p)" = '# sandbox (develop)' ] &&
 	grep -q 'qs:version.*6\.3\.0' <<<"$(git show 6.3.0/RELEASE:README.md)" &&
 	[ "$(git ls-remote --heads origin refs/heads/6.3.0/RELEASE | cut -f1)" = "$(git rev-parse 6.3.0/RELEASE)" ] &&
 	ok "git subir on a RELEASE resumes its stopped rebase (solved by hand), keeps the RELEASE badge, pushes" ||

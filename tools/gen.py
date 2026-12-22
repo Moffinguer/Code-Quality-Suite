@@ -76,6 +76,16 @@ DEFAULT_EXCLUDES = [
 
 
 def checkstyle_defaults(text):
+    """Read the default rules of a Checkstyle base configuration.
+
+    Args:
+        text: Checkstyle XML document, DOCTYPE allowed.
+    Returns:
+        dict: module name -> its properties dict, or True when it has none.
+        Modules listed more than once are left out.
+    Raises:
+        xml.etree.ElementTree.ParseError: when the XML is malformed.
+    """
     root = ET.fromstring(re.sub(r"<!DOCTYPE[^>]*>", "", text))
     out, seen = {}, {}
     for m in root.iter("module"):
@@ -91,6 +101,15 @@ def checkstyle_defaults(text):
 
 
 def pmd_defaults(text):
+    """Read the default rules of a PMD ruleset.
+
+    Args:
+        text: PMD ruleset XML document.
+    Returns:
+        dict: rule ref -> True, and "ref/exclude" -> False for each excluded rule.
+    Raises:
+        xml.etree.ElementTree.ParseError: when the XML is malformed.
+    """
     ns = "{http://pmd.sourceforge.net/ruleset/2.0.0}"
     root = ET.fromstring(text)
     out = {}
@@ -103,6 +122,17 @@ def pmd_defaults(text):
 
 
 def base_defaults(tool):
+    """Load the default settings of a tool from its base config file.
+
+    Args:
+        tool: tool entry from the catalog.
+    Returns:
+        dict with the defaults, or None when the tool has no base file or
+        the format is not mergeable.
+    Raises:
+        SystemExit: when the configured base file does not exist.
+        KeyError: when the config has a base file but no format.
+    """
     cfg = tool.get("config") or {}
     rel = cfg.get("base")
     if not rel or rel.startswith("{"):
@@ -288,13 +318,26 @@ def policy_schema():
             "regulated refuses QUARANTINE (git cuarentena) and the data never goes to free "
             "model tiers or third-party endpoints that train on prompts",
         },
+        "docs": {
+            "type": "object",
+            "description": "documents the suite generates",
+            "additionalProperties": False,
+            "properties": {
+                "language": {
+                    "enum": list(policy.DOC_LANGUAGES),
+                    "default": d["docs"]["language"],
+                    "description": "language of the generated documents: es for new projects; "
+                    "an upgraded existing project keeps en",
+                }
+            },
+        },
         "encoding": {
             "type": "object",
             "description": "charset every shared text file must use; a file in another "
             "encoding (or converted) blocks the commit",
             "additionalProperties": False,
             "properties": {
-                "enabled": {"type": "boolean", "default": True},
+                "enabled": {"type": "boolean", "default": d["encoding"]["enabled"]},
                 "charset": dict(cs, default=d["encoding"]["charset"]),
                 "bom": dict(bom, default=d["encoding"]["bom"]),
                 "by_language": {
@@ -309,7 +352,7 @@ def policy_schema():
                     "description": "path glob -> charset or {charset, bom}; first match wins",
                 },
                 "mojibake": {
-                    "enum": ["block", "warn", "off"],
+                    "enum": list(policy.MODES),
                     "default": d["encoding"]["mojibake"],
                     "description": "text damaged by a save in the wrong encoding "
                     "(double-encoded accents, "
@@ -318,7 +361,7 @@ def policy_schema():
                 "mojibake_ignore": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "default": [],
+                    "default": d["encoding"]["mojibake_ignore"],
                     "description": "path globs never checked for mojibake (encoding test fixtures)",
                 },
             },
@@ -342,9 +385,15 @@ def policy_schema():
                     "minimum": 10,
                     "default": d["commit"]["subject_max"],
                 },
-                "conventional": {"type": "boolean", "default": True},
+                "conventional": {"type": "boolean", "default": d["commit"]["conventional"]},
+                "forbidden_coauthors": {
+                    "type": "array",
+                    "items": {"type": "string", "minLength": 1},
+                    "default": d["commit"]["forbidden_coauthors"],
+                    "description": "co-author names or e-mail globs refused (case-insensitive)",
+                },
                 "files": {
-                    "enum": ["block", "warn", "off"],
+                    "enum": list(policy.MODES),
                     "default": d["commit"]["files"],
                     "description": "the 'Files:' block in every commit message",
                 },
@@ -354,13 +403,18 @@ def policy_schema():
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "enforce": {"enum": ["block", "warn", "off"], "default": "block"},
+                "enforce": {"enum": list(policy.MODES), "default": d["branches"]["enforce"]},
                 "parent_leaf": {
                     "type": "string",
                     "default": d["branches"]["parent_leaf"],
                     "description": "last segment of a branch that has children",
                 },
-                "mainline": {"type": "string", "default": "develop"},
+                "mainline": {"type": "string", "default": d["branches"]["mainline"]},
+                "main": {
+                    "type": "string",
+                    "default": d["branches"]["main"],
+                    "description": "production branch that git publicar --main moves",
+                },
                 "protected": {
                     "type": "array",
                     "items": {"type": "string"},
@@ -389,7 +443,7 @@ def policy_schema():
                     "description": "marker of the one-time migration to the 5.x branch model",
                 },
                 "flow": {
-                    "enum": ["squash", "merge"],
+                    "enum": list(policy.FLOWS),
                     "default": d["branches"]["flow"],
                     "description": "squash (5.x) or merge (4.x behaviour, deprecated)",
                 },
@@ -399,6 +453,13 @@ def policy_schema():
                     "description": "hidden ref (refs/ot/...) at the OT ORIGINAL tip; must "
                     "contain {ot} ('' = none)",
                 },
+                "nightly": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]+$",
+                    "default": d["branches"]["nightly"],
+                    "description": "protected experiment line parallel to develop; its trees "
+                    "'<nightly>/<ot>/...' have no version (git promover moves one into a version)",
+                },
                 "testing_leaf": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]+$",
@@ -406,26 +467,35 @@ def policy_schema():
                     "description": "reserved leaf of the TESTING sandbox '<level>/<testing_leaf>'",
                 },
                 "leaf_merge": {
-                    "enum": ["merge", "squash"],
-                    "default": "merge",
+                    "enum": list(policy.LEAF_MERGES),
+                    "default": d["branches"]["leaf_merge"],
                     "description": "applies to flow = merge only",
                 },
-                "require_children_merged": {"type": "boolean", "default": True},
+                "require_children_merged": {
+                    "type": "boolean",
+                    "default": d["branches"]["require_children_merged"],
+                },
                 "publish_on_create": {
                     "type": "boolean",
                     "default": d["branches"]["publish_on_create"],
                     "description": "every branch a suite command creates is pushed to origin "
                     "(false: publish with git subir; QS_PUBLISH=0 disables it for one command)",
                 },
+                "delivery": {
+                    "enum": list(policy.DELIVERIES),
+                    "default": d["branches"]["delivery"],
+                    "description": "how an integrated ORIGINAL reaches the forge: auto (pull "
+                    "request when the forge protects it, else push), pr or push",
+                },
                 "tag": {
                     "type": "string",
-                    "default": "{version}",
+                    "default": d["branches"]["tag"],
                     "description": "{version} {ot} {date}",
                 },
                 "tag_level": {
                     "type": "integer",
                     "minimum": 0,
-                    "default": 1,
+                    "default": d["branches"]["tag_level"],
                     "description": "applies to flow = merge only",
                 },
                 "release_leaf": {
@@ -469,21 +539,21 @@ def policy_schema():
                 },
                 "tag_url": {
                     "type": "string",
-                    "default": "",
+                    "default": d["branches"]["tag_url"],
                     "description": "changelog link of a release: '' = derived from origin, '-' "
                     "= none, "
                     "or a URL with {tag}",
                 },
                 "commit_url": {
                     "type": "string",
-                    "default": "",
+                    "default": d["branches"]["commit_url"],
                     "description": "changelog reference of a commit: '' = derived from origin, "
                     "'-' = none, "
                     "or a URL with {commit}",
                 },
                 "build_cmd": {
                     "type": "string",
-                    "default": "",
+                    "default": d["branches"]["build_cmd"],
                     "description": "command of the full build and tests that a push_checks: full "
                     "special type (MIGRATION) runs on push ('' = QUALITY_HEAVY_CMD)",
                 },
@@ -494,6 +564,14 @@ def policy_schema():
 
 
 def block_schema(tool, defaults):
+    """JSON Schema of the configuration block of one tool.
+
+    Args:
+        tool: tool entry from the catalog.
+        defaults: default rules object, or a falsy value for none.
+    Returns:
+        dict: the object schema with enabled, level, args, autofix and rules.
+    """
     rules = {"type": "object", "description": tool.get("notes", tool["name"])}
     if defaults:
         rules["default"] = defaults
@@ -522,6 +600,16 @@ def block_schema(tool, defaults):
 
 
 def make_schema(tools, langs):
+    """Build the JSON Schema of quality-rules.json for every language.
+
+    Args:
+        tools: tool id -> tool entry.
+        langs: list of language entries.
+    Returns:
+        dict: the complete JSON Schema document.
+    Raises:
+        KeyError: when a language names a tool id that is not in tools.
+    """
     lang_props = {}
     for lang in langs:
         cats = {"syntax": {}, "formatting": {}, "analysis": {}}
@@ -628,15 +716,28 @@ def make_schema(tools, langs):
 
 
 def make_matrix(tools, langs):
+    """Build the language table and the candidate list of docs/LANGUAGES.md.
+
+    Args:
+        tools: tool id -> tool entry.
+        langs: list of language entries.
+    Returns:
+        A pair (rows, cands): markdown table lines and bullet lines.
+    Raises:
+        KeyError: when a language names a tool id that is not in tools.
+    """
+
     def label(t):
+        """Display name of a tool, marked "(opt-in)" when it is not enabled by default."""
         return tools[t]["name"] + ("" if tools[t].get("default_enabled", True) else " (opt-in)")
 
     def names(lang, role):
+        """Comma-separated display names of a language tools with one role, or an empty string."""
         ids = [t for t in lang["tools"] if tools[t]["role"] == role]
         return ", ".join(label(t) for t in ids) or ""
 
     rows = [
-        "| Language | Syntax | Format | Lint (standard) | Deep (strict) | Version knob |",
+        "| Lenguaje | Sintaxis | Formato | Lint (standard) | Profundo (strict) | Versión |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for lang in sorted(langs, key=lambda x: x["name"].lower()):
@@ -649,12 +750,12 @@ def make_matrix(tools, langs):
             )
 
         syn = names(lang, "syntax") + (
-            "" if on("syntax") else (" + " if names(lang, "syntax") else "") + "built-in"
+            "" if on("syntax") else (" + " if names(lang, "syntax") else "") + "integrada"
         )
         dflt = (
-            "— (whitespace is significant)"
+            "— (el espacio en blanco es significativo)"
             if (lang.get("basic") or {}).get("no_format")
-            else "built-in safe"
+            else "integrado seguro"
         )
         fmt = names(lang, "format") + (
             "" if on("format") else (" / " if names(lang, "format") else "") + dflt
@@ -671,7 +772,7 @@ def make_matrix(tools, langs):
         ver = ""
         if lang.get("version"):
             v = lang["version"]
-            ver = f"`{v.get('env') or 'version'}` (default {v['default']})"
+            ver = f"`{v.get('env') or 'version'}` (por defecto {v['default']})"
         rows.append(
             f"| {lang['name']} | {syn} | {fmt} | {lint or '—'} | {deep or '—'} | {ver or '—'} |"
         )
@@ -684,6 +785,15 @@ def make_matrix(tools, langs):
 
 
 def main(argv):
+    """Generate the registry, the schema and the language docs, or check them with --check.
+
+    Args:
+        argv: command line arguments, without the program name; "--check" only compares.
+    Returns:
+        0 on success, 1 when validation fails or --check finds stale files.
+    Raises:
+        SystemExit: when a configured base file is missing.
+    """
     tools, langs, runtimes = core.TOOLS, core.LANGS, core.RUNTIMES
     errs, warns = validate(tools, langs, runtimes)
     for w in warns:
@@ -716,7 +826,7 @@ def main(argv):
     rows, cands = make_matrix(tools, langs)
     md = read_text(os.path.join(ROOT, "docs", "LANGUAGES.md.in"))
     md = md.replace("@MATRIX@", "\n".join(rows)).replace("@CANDIDATES@", "\n".join(cands))
-    md = md.replace("@COUNTS@", f"{len(langs)} languages, {len(tools)} tool entries")
+    md = md.replace("@COUNTS@", f"{len(langs)} lenguajes, {len(tools)} entradas de herramienta")
     out[os.path.join(ROOT, "docs", "LANGUAGES.md")] = md
     stale = []
     for path, text in out.items():

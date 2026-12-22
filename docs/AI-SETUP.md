@@ -1,14 +1,14 @@
-# AI environment: from zero to a first project
+# Entorno de IA: de cero a un primer proyecto
 
-> Work in progress: AI-agent development is only tested and configured with Claude Code.
-> OpenCode and other models, the model gateway and the ai-stack database are not functional yet.
+> Trabajo en curso: el desarrollo con agentes de IA solo está probado y configurado con Claude Code.
+> OpenCode y otros modelos, el gateway de modelos y la base de datos ai-stack todavía no funcionan.
 >
-> No API credits yet? `docs/AI-DEMO.md` runs the same setup with every role on free API keys.
+> ¿Aún no tienes créditos de API? `docs/AI-DEMO.md` monta el mismo entorno con todos los roles en claves de API gratuitas.
 
-Minimal steps to reproduce the AI working environment on **Windows 11 + Git Bash + Docker
-Desktop** (Linux and macOS: same commands, without the Windows notes) and try it on a new
-Java / JSP / HTML / CSS / JS / Markdown project. Every command is for **Git Bash** unless it says
-PowerShell. Replace `/c/dev` with wherever you keep things.
+Pasos mínimos para reproducir el entorno de trabajo con IA en **Windows 11 + Git Bash + Docker
+Desktop** (Linux y macOS: los mismos comandos, sin las notas de Windows) y probarlo en un proyecto nuevo de
+Java / JSP / HTML / CSS / JS / Markdown. Cada comando es para **Git Bash** salvo que indique
+PowerShell. Sustituye `/c/dev` por donde guardes las cosas.
 
 ```text
 you ──> Claude Code (your Claude subscription; official CLI)
@@ -22,19 +22,19 @@ OpenCode and Codex CLI read the same AGENTS.md and .agents/skills (OpenCode also
 git commit / git push -> hooks -> the same gate + the branch model (docs/GIT-WORKFLOW.md)
 ```
 
-## 1. Prerequisites (once per machine)
+## 1. Requisitos previos (una vez por máquina)
 
-| What | Why | Notes |
+| Qué | Por qué | Notas |
 | --- | --- | --- |
-| Git for Windows (Git Bash) | hooks, scripts, Claude Code's shell | keep "Git from the command line and also from 3rd-party software" |
-| Docker Desktop (WSL 2 backend) | the quality gate and the model gateway | running before you commit |
-| Python 3 | `ai-ask.sh` (JSON) | python.org installer, "Add python.exe to PATH" |
-| Node.js LTS | only for OpenCode / Codex CLI | the suite itself needs no Node on the host |
-| A Claude Pro/Max/Team/Enterprise plan | Claude Code | API keys for other models are optional |
+| Git para Windows (Git Bash) | hooks, scripts, shell de Claude Code | mantén "Git from the command line and also from 3rd-party software" |
+| Docker Desktop (backend WSL 2) | la puerta de calidad y el gateway de modelos | en marcha antes de hacer commit |
+| Python 3 | `ai-ask.sh` (JSON) | instalador de python.org, "Add python.exe to PATH" |
+| Node.js LTS | solo para OpenCode / Codex CLI | la suite en sí no necesita Node en el host |
+| Un plan de Claude Pro/Max/Team/Enterprise | Claude Code | las claves de API de otros modelos son opcionales |
 
-Check: `git --version && docker info --format '{{.ServerVersion}}' && python --version`.
+Comprobación: `git --version && docker info --format '{{.ServerVersion}}' && python --version`.
 
-## 2. The suite (once per machine)
+## 2. La suite (una vez por máquina)
 
 ```bash
 mkdir -p /c/dev && cd /c/dev
@@ -43,14 +43,14 @@ cd code-quality-suite
 ./git-integration/setup-global.sh            # git iniciar / clonar / instalar / ia / ayuda + QS_SUITE
 ```
 
-The base image is built by the first `bootstrap` (section 5); each language's tools are added the
-first time a commit contains it (network once, then offline). The image and the hooks are shared
-by every repository on the machine; updates: `git actualizar-suite` (`INSTALL.md`).
+La imagen base la construye el primer `bootstrap` (sección 5); las herramientas de cada lenguaje se añaden la
+primera vez que un commit lo contiene (red una vez, después sin conexión). La imagen y los hooks se comparten
+por todos los repositorios de la máquina; las actualizaciones: `git actualizar-suite` (`INSTALL.md`).
 
-## 3. The model gateway (ai-stack)
+## 3. El gateway de modelos (ai-stack)
 
-Three files, all in `ai-stack/`: `.env` (secrets and provider keys), `docker-compose.yml`
-(services) and `litellm/config.yaml` (models, roles and fallbacks).
+Tres ficheros, todos en `ai-stack/`: `.env` (secretos y claves de proveedores), `docker-compose.yml`
+(servicios) y `litellm/config.yaml` (modelos, roles y respaldos).
 
 ```bash
 cd /c/dev/code-quality-suite/ai-stack
@@ -61,11 +61,11 @@ sed -i -e "s/^POSTGRES_PASSWORD=change-me$/POSTGRES_PASSWORD=$(openssl rand -hex
        -e "s/^LITELLM_SALT_KEY=sk-change-me$/LITELLM_SALT_KEY=sk-$(openssl rand -hex 24)/" .env
 ```
 
-Paste your provider keys into `.env` with exactly these names (LiteLLM looks them up by name):
+Pega las claves de tus proveedores en `.env` con exactamente estos nombres (LiteLLM las busca por nombre):
 `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`,
-`DEEPSEEK_API_KEY`. Leave empty the ones you do not have: their models fail over to the next one of
-the role. An Anthropic **API key** is billed apart from your Claude subscription, which only
-works inside Claude Code. Then:
+`DEEPSEEK_API_KEY`. Deja vacías las que no tengas: sus modelos pasan al siguiente del
+rol. Una **clave de API** de Anthropic se factura aparte de tu suscripción de Claude, que solo
+funciona dentro de Claude Code. Después:
 
 ```bash
 docker compose up -d                          # db + litellm
@@ -73,20 +73,20 @@ docker compose ps                             # "running"/"healthy" after ~1 min
 curl -s http://localhost:4000/health/liveliness
 ```
 
-What `litellm/config.yaml` sets up:
+Lo que configura `litellm/config.yaml`:
 
-| Role (what agents call) | First model | Fallbacks, in order | Data allowed |
+| Rol (lo que llaman los agentes) | Primer modelo | Respaldos, en orden | Datos permitidos |
 | --- | --- | --- | --- |
 | `role-lead`, `role-review` | Claude Opus (API) | Claude Sonnet | internal |
 | `role-dev` | Claude Sonnet (API) | Claude Haiku | internal |
 | `role-intern` | Groq gpt-oss-120b | Cerebras gpt-oss-120b, Gemini Flash, OpenRouter free router, DeepSeek Flash, Claude Haiku | public |
-| `role-long` | Gemini Flash (1M context) | Gemini Flash-Lite, DeepSeek Flash | public |
-| `role-local` | Ollama qwen2.5-coder (profile `local`) | none | regulated |
+| `role-long` | Gemini Flash (contexto de 1M) | Gemini Flash-Lite, DeepSeek Flash | public |
+| `role-local` | Ollama qwen2.5-coder (perfil `local`) | ninguno | regulated |
 
-A free tier that answers 429 is benched for a minute and the next entry answers. Change a model or
-the order in that file (or in the UI) and restart: `docker compose restart litellm`.
+Un nivel gratuito que responde 429 se aparta un minuto y responde la siguiente entrada. Cambia un modelo o
+el orden en ese fichero (o en la interfaz) y reinicia: `docker compose restart litellm`.
 
-**A key for your agents** (budget-capped; never give them the master key):
+**Una clave para tus agentes** (con presupuesto limitado; nunca les des la clave maestra):
 
 ```bash
 set -a; . ./.env; set +a
@@ -99,17 +99,17 @@ export QS_GATEWAY_KEY="sk-..."                # for this terminal
 bash ../scripts/ai-ask.sh role-intern "Say hello in five words"
 ```
 
-The admin UI is `http://localhost:4000/ui` (user `admin`, password = `LITELLM_MASTER_KEY`): models,
-roles, fallbacks, keys, budgets and spend per model.
+La interfaz de administración está en `http://localhost:4000/ui` (usuario `admin`, contraseña = `LITELLM_MASTER_KEY`):
+modelos, roles, respaldos, claves, presupuestos y gasto por modelo.
 
-**FreeLLMAPI (optional)**: one more pool of free tiers behind a single key, useful when you add
-providers beyond the ones above. `FREELLMAPI_ENCRYPTION_KEY=$(openssl rand -hex 32)` in `.env`,
-`docker compose --profile free up -d`, create the dashboard account at `http://localhost:3001`,
-add keys on its **Keys** page, copy the unified key into `.env` as `FREELLMAPI_KEY`, uncomment
-`free-pool` in `litellm/config.yaml`, add it to the `role-intern` fallbacks and
-`docker compose up -d --force-recreate litellm`. Public data only.
+**FreeLLMAPI (opcional)**: una reserva más de niveles gratuitos tras una sola clave, útil cuando añades
+proveedores más allá de los de arriba. `FREELLMAPI_ENCRYPTION_KEY=$(openssl rand -hex 32)` en `.env`,
+`docker compose --profile free up -d`, crea la cuenta del panel en `http://localhost:3001`,
+añade claves en su página **Keys**, copia la clave unificada en `.env` como `FREELLMAPI_KEY`, descomenta
+`free-pool` en `litellm/config.yaml`, añádelo a los respaldos de `role-intern` y
+`docker compose up -d --force-recreate litellm`. Solo datos públicos.
 
-**Local models (optional; the only target for regulated code):**
+**Modelos locales (opcional; el único destino para código regulado):**
 
 ```bash
 docker compose --profile local up -d
@@ -117,48 +117,48 @@ docker compose exec ollama ollama pull qwen2.5-coder:7b     # ~5 GB; bigger mode
 bash ../scripts/ai-ask.sh role-local "Write a Java method that reverses a string"
 ```
 
-With an NVIDIA GPU, uncomment the `deploy:` block of the `ollama` service. A 7B model is a helper
-(summaries, boilerplate, tests), not a replacement for the lead/developer roles.
+Con una GPU NVIDIA, descomenta el bloque `deploy:` del servicio `ollama`. Un modelo de 7B es un auxiliar
+(resúmenes, código repetitivo, tests), no un sustituto de los roles de lead/developer.
 
-## 4. The agents
+## 4. Los agentes
 
-**Claude Code** (PowerShell, once):
+**Claude Code** (PowerShell, una vez):
 
 ```powershell
 irm https://claude.ai/install.ps1 | iex      # or: winget install Anthropic.ClaudeCode
 ```
 
-Open a new terminal, run `claude`, log in with your subscription, and check with `claude doctor`.
-Claude Code needs a Pro, Max, Team, Enterprise or Console (API) account; the free claude.ai plan
-does not include it. With a plan you log in: no API key and nothing else to pay.
-Data: on Free/Pro/Max plans Anthropic trains on your sessions only when the model-improvement
-setting is on; turn it off at `https://claude.ai/settings/data-privacy-controls` before using
-Claude Code on client code. Team/Enterprise and API keys are under commercial terms (no training by default).
+Abre una terminal nueva, ejecuta `claude`, inicia sesión con tu suscripción y comprueba con `claude doctor`.
+Claude Code necesita una cuenta Pro, Max, Team, Enterprise o Console (API); el plan gratuito de claude.ai
+no lo incluye. Con un plan inicias sesión: sin clave de API y sin nada más que pagar.
+Datos: en los planes Free/Pro/Max, Anthropic entrena con tus sesiones solo si el ajuste de mejora de modelos está
+activado; desactívalo en `https://claude.ai/settings/data-privacy-controls` antes de usar
+Claude Code con código de clientes. Team/Enterprise y las claves de API se rigen por condiciones comerciales (sin entrenamiento por defecto).
 
-**OpenCode** (open source; the free way to run the whole team on the gateway roles):
+**OpenCode** (código abierto; la forma gratuita de ejecutar todo el equipo con los roles del gateway):
 
 ```bash
 npm install -g opencode-ai            # then, in the project: opencode
 ```
 
-It reads `AGENTS.md` and the skills of `.agents/skills`; `ai-init.sh` adds `opencode.json` (the
-gateway as provider, `role-lead` for the primary agent) and `ai-sync.sh` generates
-`.opencode/agents/` from the Claude Code subagents, each on its role (`developer` -> `role-dev`,
-`reviewer` -> `role-review` with edits denied...). Free demo with every role on free tiers:
+Lee `AGENTS.md` y las skills de `.agents/skills`; `ai-init.sh` añade `opencode.json` (el
+gateway como proveedor, `role-lead` para el agente principal) y `ai-sync.sh` genera
+`.opencode/agents/` a partir de los subagentes de Claude Code, cada uno con su rol (`developer` -> `role-dev`,
+`reviewer` -> `role-review` con las ediciones denegadas...). Demo gratuita con todos los roles en niveles gratuitos:
 `docs/AI-DEMO.md`.
 
-**Codex CLI** (optional, cheap or second-opinion worker):
+**Codex CLI** (opcional, trabajador barato o segunda opinión):
 
 ```bash
 npm install -g @openai/codex          # then: codex   (ChatGPT login or OPENAI_API_KEY)
 ```
 
-Gemini CLI: since 2026-06-18 Google moved its unpaid and Google One users to Antigravity CLI
-(geminicli.com, "Quotas and pricing"); `GEMINI.md` and `.gemini/settings.json` stay for whoever
-still uses Gemini CLI with a paid key.
+Gemini CLI: desde el 2026-06-18 Google trasladó a sus usuarios sin pago y de Google One a Antigravity CLI
+(geminicli.com, "Quotas and pricing"); `GEMINI.md` y `.gemini/settings.json` se mantienen para quien
+siga usando Gemini CLI con una clave de pago.
 
-Codex reads `AGENTS.md` and the skills in `.agents/skills`. To make it use the gateway's roles
-instead of its own login, add to `~/.codex/config.toml`:
+Codex lee `AGENTS.md` y las skills de `.agents/skills`. Para que use los roles del gateway
+en lugar de su propio inicio de sesión, añade a `~/.codex/config.toml`:
 
 ```toml
 model = "role-dev"
@@ -171,7 +171,7 @@ env_key = "QS_GATEWAY_KEY"
 wire_api = "responses"
 ```
 
-## 5. A new project from scratch
+## 5. Un proyecto nuevo desde cero
 
 ```bash
 mkdir -p /c/dev/demo && cd /c/dev/demo
@@ -179,27 +179,26 @@ git init --bare /c/dev/demo.git                          # optional remote to tr
 git iniciar --remoto /c/dev/demo.git                     # git init (develop), hooks, files, AI files (git ia)
 ```
 
-The AI files (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.agents/`, `knowledge/`..., and the local folders `docs/<version-or-ot>/` and `dev_documents/`) are
-git-ignored:
-they stay on your machine. The agents get the manual of every git command as the `git-commands`
-skill (`git ayuda` shows the same to you).
+Los ficheros de IA (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.agents/`, `knowledge/`..., y las carpetas locales `docs/<version-or-ot>/` y `dev_documents/`) están ignorados por git:
+se quedan en tu máquina. Los agentes reciben el manual de cada comando de git como la skill
+`git-commands` (`git ayuda` te muestra lo mismo a ti).
 
-`git ia` also creates `dev_documents/` with four ID-based templates (`Requirements.md`,
-`Functional_Design.md`, `Technical_Design.md`, `Tests.md`) only when they are missing;
-`--actualizar` never overwrites them. In this suite repo, run `bash scripts/ai-init.sh .` (or `git ia`) to create the local, git-ignored `dev_documents/`.
+`git ia` también crea `dev_documents/` con cuatro plantillas basadas en ids (`Requirements.md`,
+`Functional_Design.md`, `Technical_Design.md`, `Tests.md`) solo cuando faltan;
+`--actualizar` nunca las sobrescribe. En el repositorio de esta suite, ejecuta `bash scripts/ai-init.sh .` (o `git ia`) para crear la carpeta local `dev_documents/`, ignorada por git.
 
-Edit the **Project** section of `AGENTS.md` (name, data class, stack, build command), then:
+Edita la sección **Project** de `AGENTS.md` (nombre, clase de datos, stack, comando de compilación), después:
 
 ```bash
 git add -A && git commit -m "chore: initial project skeleton"   # first run installs the tools
 git push -u origin develop
 ```
 
-`bootstrap` may ask once for versions the project does not reveal (Java version, for example).
-`.quality-rules.json` appears after the first commit: that is where every rule and policy lives
+`bootstrap` puede preguntar una vez por las versiones que el proyecto no revela (la versión de Java, por ejemplo).
+`.quality-rules.json` aparece tras el primer commit: ahí viven todas las reglas y políticas
 (`docs/QUALITY-RULES.md`).
 
-## 6. First OT with the agents
+## 6. Primera OT con los agentes
 
 ```bash
 git np 1.0.0          # 1.0.0/ORIGINAL           (version)
@@ -208,22 +207,22 @@ git np 100001         # 1.0.0/100001/ORIGINAL    (OT: letters and digits, e.g. A
 claude
 ```
 
-Prompts for the session (one at a time; you approve at each stop):
+Prompts para la sesión (uno a uno; apruebas en cada parada):
 
 1. *"Use the systems-analyst subagent to write the spec of OT 100001: a login page `login.jsp` posting
    to a `LoginServlet` (Java 17), a `login.css`, client-side validation in `login.js`, and a
    `README.md`. Apply the norms that exist. Stop for my approval."*
 2. *"Plan it as tasks with one final branch each under 1.0.0/100001/ORIGINAL and stop."*
 3. *"Delegate each task to the developer subagent, then run qa and reviewer on each branch."*
-   Each developer works in its own worktree, creates its branch with
-   `git nr <task> --from 1.0.0/100001/ORIGINAL`, and the gate runs after every edit.
-4. *"Integrate the approved branches into 1.0.0/100001/ORIGINAL."* The lead runs
-   `git integra -m "<subject>"` per branch (Claude Code asks you before running it).
+   Cada desarrollador trabaja en su propio worktree, crea su rama con
+   `git nr <task> --from 1.0.0/100001/ORIGINAL`, y la puerta se ejecuta tras cada edición.
+4. *"Integrate the approved branches into 1.0.0/100001/ORIGINAL."* El lead ejecuta
+   `git integra -m "<subject>"` por rama (Claude Code te pregunta antes de ejecutarlo).
 
-The whole flow (the lead as business analyst, `systems-analyst`, developers, the qa bugfix loop,
-bottom-up integration) is the `team-flow` skill; the branch model is the `branch-workflow` skill.
+El flujo completo (el lead como analista de negocio, `systems-analyst`, los desarrolladores, el bucle de corrección
+de qa, la integración de abajo arriba) es la skill `team-flow`; el modelo de ramas es la skill `branch-workflow`.
 
-Then you close the OT and the version yourself:
+Después cierras tú la OT y la versión:
 
 ```bash
 git checkout 1.0.0/100001/ORIGINAL && git integra      # -> 1.0.0/ORIGINAL (editor opens)
@@ -233,48 +232,48 @@ git publicar                                           # after your review: deve
 git arbol                                              # what is merged / pending
 ```
 
-Commit messages are ASCII Conventional Commits (`feat(login): anadir validacion`), and every
-file is UTF-8 unless the rules say otherwise; the hooks reject anything else.
+Los mensajes de commit son Conventional Commits en ASCII (`feat(login): anadir validacion`), y cada
+fichero es UTF-8 salvo que las reglas digan otra cosa; los hooks rechazan cualquier otra cosa.
 
-## 7. Feeding the norms
+## 7. Alimentar las normas
 
-Drop each new norm document (PDF, DOCX, mail export) into `knowledge/norms/inbox/` and ask:
-*"Ingest the inbox"*. The `norms-ingest` skill splits it into one note per norm under
-`knowledge/norms/norms/`, updates `knowledge/norms/INDEX.md`, and proposes rule changes for
-`.quality-rules.json` in `knowledge/norms/proposals/` for you to approve. From then on every task
-starts with the `norms` checklist. Your own procedures become recipes: copy
-`.agents/skills/recipe-template/` (see `docs/SKILLS.md`), then `bash <suite>/scripts/ai-sync.sh`.
+Deja cada documento de normas nuevo (PDF, DOCX, exportación de correo) en `knowledge/norms/inbox/` y pide:
+*"Ingest the inbox"*. La skill `norms-ingest` lo divide en una nota por norma en
+`knowledge/norms/norms/`, actualiza `knowledge/norms/INDEX.md`, y propone cambios de reglas para
+`.quality-rules.json` en `knowledge/norms/proposals/` para que los apruebes. A partir de ahí, cada tarea
+empieza con la lista de comprobación de `norms`. Tus propios procedimientos se convierten en recetas: copia
+`.agents/skills/recipe-template/` (ver `docs/SKILLS.md`), y después `bash <suite>/scripts/ai-sync.sh`.
 
-## 8. Data and cost rules
+## 8. Reglas de datos y de coste
 
-| Data class (AGENTS.md) | May go to | Never to |
+| Clase de datos (AGENTS.md) | Puede ir a | Nunca a |
 | --- | --- | --- |
-| public | any role, the free pool included | - |
-| internal | Claude Code, paid API roles (`role-lead`, `role-dev`, `role-review`) | `role-intern`, `role-long` (free tiers, DeepSeek) |
-| regulated | `role-local` (Ollama), and Claude Code only if your contract allows it | free tiers, any endpoint that trains on prompts |
+| public | cualquier rol, incluido el grupo gratuito | - |
+| internal | Claude Code, roles de API de pago (`role-lead`, `role-dev`, `role-review`) | `role-intern`, `role-long` (niveles gratuitos, DeepSeek) |
+| regulated | `role-local` (Ollama), y Claude Code solo si tu contrato lo permite | niveles gratuitos, cualquier endpoint que entrene con los prompts |
 
-- Free tiers (Groq, Cerebras, Gemini free quota, OpenRouter free models, FreeLLMAPI, Gemini CLI
-  with a personal account) may log or train on prompts, and DeepSeek processes data in China:
-  public data only. FreeLLMAPI is "for personal experimentation, not production".
-- Paid roles never fall back to the free pool (`litellm/config.yaml`), so a fallback cannot move
-  a prompt to a lower data class.
-- Whether regulated code may leave your machine at all is decided by the contract, not by this setup.
-- Budgets: per key in the LiteLLM UI (`max_budget`), spend per role under **Usage**.
+- Los niveles gratuitos (Groq, Cerebras, cuota gratuita de Gemini, modelos gratuitos de OpenRouter, FreeLLMAPI, Gemini CLI
+  con cuenta personal) pueden registrar o entrenar con los prompts, y DeepSeek procesa los datos en China:
+  solo datos públicos. FreeLLMAPI es "para experimentación personal, no producción".
+- Los roles de pago nunca recurren al grupo gratuito (`litellm/config.yaml`), así que un respaldo no puede llevar
+  un prompt a una clase de datos inferior.
+- Si el código regulado puede salir de tu máquina lo decide el contrato, no esta configuración.
+- Presupuestos: por clave en la interfaz de LiteLLM (`max_budget`), gasto por rol en **Usage**.
 
-## 9. When something fails
+## 9. Cuando algo falla
 
-| Symptom | Fix |
+| Síntoma | Solución |
 | --- | --- |
-| The Claude Code hook says `qs-run.sh: No such file` | `bash` resolved to WSL's bash: put `C:\Program Files\Git\bin` before `C:\Windows\System32` in PATH, or write Git's `bash.exe` full path in `.claude/settings.json` |
-| `ai-ask.sh` 401 | `QS_GATEWAY_KEY` not set in that terminal (`setx` applies to new terminals) or the key lacks that role |
-| `ai-ask.sh role-intern` fails | none of its providers has a key in `.env`, or all hit their free quota: `bash ../scripts/ai-keys.sh` says which |
-| `402 Insufficient Balance` from DeepSeek | the key has no balance; top it up or leave `DEEPSEEK_API_KEY` empty |
-| a model "not found" / 404 | the provider renamed it: look up the new id in its model list and change that line of `litellm/config.yaml` |
-| LiteLLM restarts in a loop | `docker compose logs litellm`; usually `.env` secrets left as `change-me` or a YAML typo |
-| `git nr` "is a final branch" inside an agent worktree | use `git nr <name> --from <ORIGINAL>` |
-| Commit rejected for accents | the message must be ASCII; the hook prints the suggested text |
+| El hook de Claude Code dice `qs-run.sh: No such file` | `bash` resuelve al bash de WSL: pon `C:\Program Files\Git\bin` antes que `C:\Windows\System32` en el PATH, o escribe la ruta completa de `bash.exe` de Git en `.claude/settings.json` |
+| `ai-ask.sh` 401 | `QS_GATEWAY_KEY` no está definida en esa terminal (`setx` se aplica a las terminales nuevas) o la clave no tiene ese rol |
+| `ai-ask.sh role-intern` falla | ninguno de sus proveedores tiene clave en `.env`, o todos agotaron su cuota gratuita: `bash ../scripts/ai-keys.sh` indica cuál |
+| `402 Insufficient Balance` de DeepSeek | la clave no tiene saldo; recárgala o deja `DEEPSEEK_API_KEY` vacía |
+| un modelo "not found" / 404 | el proveedor lo renombró: busca el nuevo id en su lista de modelos y cambia esa línea de `litellm/config.yaml` |
+| LiteLLM se reinicia en bucle | `docker compose logs litellm`; normalmente secretos de `.env` que siguen en `change-me` o un error de sintaxis YAML |
+| `git nr` "is a final branch" dentro de un worktree de agente | usa `git nr <name> --from <ORIGINAL>` |
+| Commit rechazado por acentos | el mensaje debe ser ASCII; el hook imprime el texto sugerido |
 
-## Next steps
+## Próximos pasos
 
-When the manual loop works, the planned orchestration (LangGraph triage -> worker -> gate ->
-review, with the inbox and escalation) is described in `docs/KNOWLEDGE-FLYWHEEL.md`.
+Cuando el bucle manual funcione, la orquestación prevista (triaje de LangGraph -> trabajador -> puerta ->
+revisión, con la bandeja de entrada y la escalada) está descrita en `docs/KNOWLEDGE-FLYWHEEL.md`.

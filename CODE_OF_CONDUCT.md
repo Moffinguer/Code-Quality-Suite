@@ -1,19 +1,19 @@
-# Code of conduct
+# Código de conducta
 
 <!-- Convention: Contributor Covenant 2.1 (https://www.contributor-covenant.org/). -->
 
-This project adopts the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)
-as its code of conduct. Spanish translation:
+Este proyecto adopta el [Contributor Covenant, versión 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)
+como código de conducta. Traducción al español:
 <https://www.contributor-covenant.org/es/version/2/1/code_of_conduct/>.
 
-## In short
+## En resumen
 
-- Be respectful and constructive; criticise code and decisions, never people.
-- No harassment, discrimination or personal attacks, in any channel of the project.
-- Maintainers may edit or remove contributions that break these rules and may restrict access
-  temporarily or permanently.
+- Sé respetuoso y constructivo; critica el código y las decisiones, nunca a las personas.
+- Nada de acoso, discriminación ni ataques personales, en ningún canal del proyecto.
+- Los mantenedores pueden editar o retirar las contribuciones que incumplan estas reglas, y pueden
+  restringir el acceso de forma temporal o permanente.
 
-## Reporting
+## Notificaciones
 
-Write to the maintainer listed in [MAINTAINERS.md](MAINTAINERS.md). Reports are handled
-confidentially.
+Escribe al mantenedor indicado en [MAINTAINERS.md](MAINTAINERS.md). Las notificaciones se tratan de
+forma confidencial.

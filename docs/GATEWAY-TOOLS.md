@@ -1,77 +1,81 @@
-# Other quality-gate tools
+# Otras herramientas de puerta de calidad
 
-> Work in progress: AI-agent development is only tested and configured with Claude Code.
-> OpenCode and other models, the model gateway and the ai-stack database are not functional yet.
+> En desarrollo: el desarrollo con agentes de IA solo está probado y configurado con Claude Code.
+> OpenCode y otros modelos, la pasarela de modelos y la base de datos de ai-stack aún no son
+> funcionales.
 
-What else exists to guarantee quality before code lands, how it relates to this suite, and
-what is deliberately left out. Rule of thumb: **the commit hook stays fast, local and
-offline; anything that needs a database download, a server or the whole project build
-belongs to the push heavy stage or to CI.**
+Qué más existe para garantizar la calidad antes de que el código aterrice, cómo se relaciona con
+esta suite y qué se deja fuera a propósito. Regla práctica: **el hook de commit se mantiene
+rápido, local y sin conexión; todo lo que necesite descargar una base de datos, un servidor o la
+compilación completa del proyecto pertenece a la etapa pesada del push o a la CI.**
 
-## Recommended next steps (for a Java/JSP/Maven context)
+## Próximos pasos recomendados (para un contexto Java/JSP/Maven)
 
-1. **CI as the non-skippable gate**: `scripts/ci-check.sh` on every pull request, with the
-   rules file committed (hooks can be bypassed with `--no-verify`, CI cannot).
-2. **Dependency vulnerabilities in CI**: OSV-Scanner or Trivy (`trivy fs`, SBOM + CVEs).
-   Both need a vulnerability database (downloaded daily), so they do not fit an offline hook.
-3. **Coverage on changed lines**: JaCoCo in `mvn verify` (heavy stage) + `diff-cover` to fail
-   only when new code is untested.
-4. **Architecture rules as tests**: ArchUnit (layers, cycles, naming) runs with `mvn test`.
-5. **Security patterns**: Semgrep CE with rules vendored in the repository (no registry
-   download), at `strict` or in CI.
-6. **Duplicates**: PMD CPD or jscpd in CI (they need the whole code base to be useful).
-7. **PR feedback**: reviewdog posts any linter output as review comments.
+1. **CI como puerta inevitable**: `scripts/ci-check.sh` en cada pull request, con el fichero de
+   reglas versionado (los hooks se pueden saltar con `--no-verify`, la CI no).
+2. **Vulnerabilidades de dependencias en la CI**: OSV-Scanner o Trivy (`trivy fs`, SBOM + CVE).
+   Ambos necesitan una base de datos de vulnerabilidades (se descarga a diario), así que no
+   encajan en un hook sin conexión.
+3. **Cobertura en las líneas modificadas**: JaCoCo en `mvn verify` (etapa pesada) + `diff-cover`
+   para fallar solo cuando el código nuevo no tiene pruebas.
+4. **Reglas de arquitectura como pruebas**: ArchUnit (capas, ciclos, nombres) se ejecuta con
+   `mvn test`.
+5. **Patrones de seguridad**: Semgrep CE con reglas incluidas en el repositorio (sin descarga del
+   registro), en `strict` o en la CI.
+6. **Duplicados**: PMD CPD o jscpd en la CI (necesitan todo el código base para ser útiles).
+7. **Comentarios en el PR**: reviewdog publica la salida de cualquier linter como comentarios de
+   revisión.
 
-## Hook frameworks
+## Marcos de hooks
 
-| Tool | What | Relation to this suite |
+| Herramienta | Qué es | Relación con esta suite |
 | --- | --- | --- |
-| pre-commit | Python framework, per-repo `.pre-commit-config.yaml`, tool envs per hook | alternative runner; this suite already provides isolation (Docker) and the single rules file |
-| lefthook | fast Go runner, parallel jobs, monorepo friendly | can call the suite's hooks as one job |
-| husky + lint-staged | Node ecosystem staple | only JS-centric repos; can call the suite |
+| pre-commit | marco de Python, `.pre-commit-config.yaml` por repositorio, entornos de herramienta por hook | ejecutor alternativo; esta suite ya aporta aislamiento (Docker) y el fichero único de reglas |
+| lefthook | ejecutor rápido en Go, trabajos en paralelo, apto para monorepos | puede llamar a los hooks de la suite como un solo trabajo |
+| husky + lint-staged | estándar del ecosistema Node | solo repositorios centrados en JS; puede llamar a la suite |
 
-## Aggregators (many linters in one)
+## Agregadores (muchos linters en uno)
 
-| Tool | Notes |
+| Herramienta | Notas |
 | --- | --- |
-| MegaLinter | Docker, 100+ linters, CI-oriented; huge images. Its descriptors informed this registry |
-| super-linter | GitHub's aggregator; CI only |
-| Trunk Check | hermetic local runner with caching; free CLI, cloud features optional |
-| qlty | open-source CLI (successor of Code Climate's engine), local plugins |
-| treefmt | one command for many formatters (Nix-centric) |
+| MegaLinter | Docker, más de 100 linters, orientado a CI; imágenes enormes. Sus descriptores inspiraron este registro |
+| super-linter | agregador de GitHub; solo CI |
+| Trunk Check | ejecutor local hermético con caché; CLI gratuita, funciones en la nube opcionales |
+| qlty | CLI de código abierto (sucesora del motor de Code Climate), plugins locales |
+| treefmt | un solo comando para muchos formateadores (centrado en Nix) |
 
-This suite differs by: per-language on-demand install, one rules file with base rules,
-no-clash levels, identifying marks, and offline execution.
+Esta suite se diferencia en: instalación por lenguaje bajo demanda, un fichero de reglas con
+reglas base, niveles sin choques, marcas identificativas y ejecución sin conexión.
 
-## Static analysis beyond per-language linters
+## Análisis estático más allá de los linters por lenguaje
 
-| Tool | Local/offline | Status here |
+| Herramienta | Local/sin conexión | Estado aquí |
 | --- | --- | --- |
-| Semgrep CE | yes with local rules | candidate for `strict` (rules must be vendored) |
-| ast-grep | yes | candidate for custom structural rules |
-| PMD CPD, jscpd | yes | candidates (CI) |
-| Lizard | yes | **included** (strict) |
-| SonarQube / SonarCloud, Codacy, DeepSource, Qodana | server/cloud | excluded for now |
-| CodeQL | CLI local, licence limits use on closed-source code | excluded |
-| Snyk | cloud | excluded |
+| Semgrep CE | sí, con reglas locales | candidata para `strict` (las reglas deben incluirse en el repositorio) |
+| ast-grep | sí | candidata para reglas estructurales propias |
+| PMD CPD, jscpd | sí | candidatas (CI) |
+| Lizard | sí | **incluida** (strict) |
+| SonarQube / SonarCloud, Codacy, DeepSource, Qodana | servidor/nube | excluidas por ahora |
+| CodeQL | CLI local, la licencia limita el uso en código cerrado | excluida |
+| Snyk | nube | excluida |
 
-## Secrets and supply chain
+## Secretos y cadena de suministro
 
-| Tool | Notes |
+| Herramienta | Notas |
 | --- | --- |
-| Gitleaks | **included** (standard), rules built in |
-| TruffleHog, detect-secrets | alternatives; TruffleHog's verification calls the network |
-| OSV-Scanner, Trivy, Grype | vulnerability DB downloads: CI |
-| Syft | SBOM generation: CI/release |
-| OWASP Dependency-Check | NVD API key + DB: CI |
-| REUSE (`reuse lint`) | licence headers / SPDX compliance: candidate |
+| Gitleaks | **incluida** (standard), reglas integradas |
+| TruffleHog, detect-secrets | alternativas; la verificación de TruffleHog llama a la red |
+| OSV-Scanner, Trivy, Grype | descargan bases de datos de vulnerabilidades: CI |
+| Syft | generación de SBOM: CI/release |
+| OWASP Dependency-Check | clave de la API de NVD + base de datos: CI |
+| REUSE (`reuse lint`) | cabeceras de licencia / cumplimiento SPDX: candidata |
 
-## Commit and review hygiene
+## Higiene de commits y revisión
 
-| Tool | Notes |
+| Herramienta | Notas |
 | --- | --- |
-| commit-msg hook (this suite) | Conventional Commits, subject length |
-| commitlint, gitlint | alternatives with richer rule sets |
-| reviewdog | linter output as PR comments (any CI) |
-| Danger | PR rules (size, changelog, labels) |
-| diff-cover | coverage/quality on the diff only |
+| hook commit-msg (esta suite) | Conventional Commits, longitud del asunto |
+| commitlint, gitlint | alternativas con conjuntos de reglas más ricos |
+| reviewdog | salida de linters como comentarios del PR (cualquier CI) |
+| Danger | reglas del PR (tamaño, changelog, etiquetas) |
+| diff-cover | cobertura/calidad solo sobre el diff |

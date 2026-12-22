@@ -2,53 +2,54 @@
 
 <!-- Convention: informal; questions grouped by topic. -->
 
-Fixes for error messages: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+Soluciones a los mensajes de error: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
-## Using the gate
+## Usar la puerta
 
-### What do I need on my machine?
+### ¿Qué necesito en mi máquina?
 
-Git and Docker. The formatters and linters live in the image; the projects need nothing.
+Git y Docker. Los formateadores y linters viven en la imagen; los proyectos no necesitan nada.
 
-### Why is the first commit slow?
+### ¿Por qué el primer commit es lento?
 
-It installs the tools of the languages in the repository into the shared image (network, a few
-minutes, once per machine and language). Later commits take seconds. `git actualizar-suite
---status` shows what is installed.
+Instala las herramientas de los lenguajes del repositorio en la imagen compartida (red, unos
+minutos, una vez por máquina y lenguaje). Los commits siguientes tardan segundos. `git actualizar-suite
+--status` muestra qué está instalado.
 
-### Should AGENTS.md, CLAUDE.md or `.claude/` be committed?
+### ¿Hay que commitear AGENTS.md, CLAUDE.md o `.claude/`?
 
-No. They are personal tooling with the path of the suite on your machine; `git ia` keeps them in
-`.gitignore` and takes them out of the index if they were committed. Each clone that uses agents
-runs `git ia` once.
+No. Son herramientas personales con la ruta de la suite en tu máquina; `git ia` los mantiene en
+`.gitignore` y los saca del índice si se habían commiteado. Cada clon que use agentes ejecuta
+`git ia` una vez.
 
-### Which git commands are there?
+### ¿Qué comandos git hay?
 
-`git ayuda` prints the manual; `git ayuda <command>` one command
+`git ayuda` muestra el manual; `git ayuda <comando>` muestra un comando
 ([docs/GIT-COMMANDS.md](docs/GIT-COMMANDS.md)).
 
-### Can I skip the checks once?
+### ¿Puedo saltarme las comprobaciones una vez?
 
-`git commit --no-verify` / `git push --no-verify`. CI (`scripts/ci-check.sh`) still checks.
+`git commit --no-verify` / `git push --no-verify`. La CI (`scripts/ci-check.sh`) sigue comprobando.
 
-### Where do I see what happened?
+### ¿Dónde veo lo que ha pasado?
 
-`.git/quality-suite/quality-suite.log` in the repository (one line per file and tool);
-`QUALITY_LOG_LEVEL=DEBUG git commit ...` prints everything. Tool installs:
+`.git/quality-suite/quality-suite.log` en el repositorio (una línea por fichero y herramienta);
+`QUALITY_LOG_LEVEL=DEBUG git commit ...` muestra todo. Instalaciones de herramientas:
 `~/.config/code-quality-suite/install.log`.
 
-### How do I change a rule or turn a tool off?
+### ¿Cómo cambio una regla o apago una herramienta?
 
-Edit `.quality-rules.json` at the repository root; the next commit applies it and logs the change
-([docs/QUALITY-RULES.md](docs/QUALITY-RULES.md)).
+Edita `.quality-rules.json` en la raíz del repositorio; el siguiente commit lo aplica y deja
+constancia del cambio ([docs/QUALITY-RULES.md](docs/QUALITY-RULES.md)).
 
-## Encoding
+## Codificación
 
-### The commit stops with `ENCODING`. What happened?
+### El commit se detiene con `ENCODING`. ¿Qué ha pasado?
 
-An editor saved a file in another encoding (Windows-1252 / ANSI), or opened a UTF-8 file as
-Windows-1252 and saved it again (accents like `ó` turn into two strange characters). The message
-lists every file with the line and the correct text. Repair and commit again:
+Un editor guardo un fichero con otra codificación (Windows-1252 / ANSI), o abrió un fichero UTF-8
+como Windows-1252 y lo volvió a guardar (los acentos como `ó` se convierten en dos caracteres
+raros). El mensaje lista cada fichero con la línea y el texto correcto. Repara y vuelve a hacer
+commit:
 
 ```bash
 git encoding --fix src/main/java/com/example/Login.java     # or: git encoding --fix   (every changed file)
@@ -56,63 +57,65 @@ git diff                                               # check the repair
 git add -A && git commit
 ```
 
-### How do I stop VS Code from doing it?
+### ¿Cómo evito que VS Code lo haga?
 
-Settings (JSON): `"files.encoding": "utf8"` and `"files.autoGuessEncoding": false`. For a file
-already damaged: the encoding in the status bar -> *Reopen with Encoding* -> the real one ->
+Configuración (JSON): `"files.encoding": "utf8"` y `"files.autoGuessEncoding": false`. Para un
+fichero ya dañado: la codificación de la barra de estado -> *Reopen with Encoding* -> la real ->
 *Save with Encoding* -> UTF-8.
 
-### A file must stay ISO-8859-1. Can it?
+### Un fichero debe seguir en ISO-8859-1. ¿Puede?
 
-Yes: `"encoding": {"by_glob": {"legacy/**/*.properties": "iso-8859-1"}}`. It is checked against
-that charset and never rewritten by formatters.
+Si: `"encoding": {"by_glob": {"legacy/**/*.properties": "iso-8859-1"}}`. Se comprueba contra esa
+codificación y los formateadores nunca lo reescriben.
 
-## Commits and branches
+## Commits y ramas
 
-### Why is my commit message rejected?
+### ¿Por qué se rechaza mi mensaje de commit?
 
-Conventional Commits, ASCII only, subject up to 50 characters: `fix(login): check expired
-certificate`. The hook prints an ASCII version of a message with accents.
+Conventional Commits, solo ASCII, asunto de hasta 50 caracteres: `fix(login): check expired
+certificate`. El hook muestra una versión ASCII de un mensaje con acentos.
 
-### Which version am I working on?
+### ¿En qué versión estoy trabajando?
 
-`cat VERSION` on any branch of a version tree. The README badge shows the last release.
+`cat VERSION` en cualquier rama de un árbol de versión. La insignia del README muestra el último
+release.
 
-### How do I start the next version?
+### ¿Cómo empiezo la siguiente versión?
 
-`git checkout develop && git np patch` (or `minor`, `major`): the next semver after the highest
-tag, version tree or `VERSION`.
+`git checkout develop && git np patch` (o `minor`, `major`): el siguiente semver tras la etiqueta
+más alta, el árbol de versiones o `VERSION`.
 
-### How do I make a test copy of a version (SNAPSHOT)?
+### ¿Cómo hago una copia de prueba de una versión (SNAPSHOT)?
 
-`git nv 6.22.6-SNAPSHOT --from 6.22.6/188858/ORIGINAL`: a new tree next to the original, with
-copies of the branches below the chosen one ([docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md)).
+`git nv 6.22.6-SNAPSHOT --from 6.22.6/188858/ORIGINAL`: un árbol nuevo junto al original, con
+copias de las ramas por debajo de la elegida ([docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md)).
 
-### How do I release?
+### ¿Cómo libero una versión?
 
-`git changelog` (preview), `git release` (RELEASE branch with CHANGELOG.md and badge; review it),
-`git publicar` (into develop). With several RELEASE branches: `git publicar --version <v>`, or
-`git combinar` first.
+`git changelog` (vista previa), `git release` (rama RELEASE con CHANGELOG.md y la insignia; revísala),
+`git publicar` (en develop). Con varias ramas RELEASE: `git publicar --version <v>`, o `git combinar`
+antes.
 
-### Why does `git subir` conflict on `VERSION` or `pom.xml`?
+### ¿Por qué `git subir` da conflicto en `VERSION` o `pom.xml`?
 
-The `qs-version` merge driver resolves those lines (the branch keeps its version). If it is
-missing, run `git instalar` again in the repository.
+El driver de fusión `qs-version` resuelve esas líneas (la rama conserva su versión). Si falta, vuelve
+a ejecutar `git instalar` en el repositorio.
 
-## AI agents
+## Agentes de IA
 
-### Can AI agents work on regulated code?
+### ¿Pueden los agentes de IA trabajar con código regulado?
 
-Only through local models (`role-local`, Ollama) or paid endpoints that do not train on prompts.
-Free tiers are for public or invented code (the demo). See [SECURITY.md](SECURITY.md).
+Solo mediante modelos locales (`role-local`, Ollama) o endpoints de pago que no entrenan con los
+prompts. Los niveles gratuitos son para código público o inventado (la demo). Ver [SECURITY.md](SECURITY.md).
 
-### Do I need Claude Code?
+### ¿Necesito Claude Code?
 
-No. The gate checks any author. Claude Code (paid plans), OpenCode (any gateway role), Codex or
-Gemini/Antigravity CLI can use the agent files ([docs/AI-SETUP.md](docs/AI-SETUP.md)).
+No. La puerta comprueba a cualquier autor. Claude Code (planes de pago), OpenCode (cualquier rol de
+la pasarela), Codex o Gemini/Antigravity CLI pueden usar los ficheros de agentes
+([docs/AI-SETUP.md](docs/AI-SETUP.md)).
 
-## Updates
+## Actualizaciones
 
-### How do I update the suite?
+### ¿Cómo actualizo la suite?
 
-Replace the folder and run `git actualizar-suite` ([INSTALL.md](INSTALL.md), section 6).
+Sustituye la carpeta y ejecuta `git actualizar-suite` ([INSTALL.md](INSTALL.md), sección 6).

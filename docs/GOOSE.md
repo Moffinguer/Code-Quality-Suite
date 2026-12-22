@@ -1,30 +1,33 @@
-# Goose - install and configure (AI agent layer)
+# Goose - instalación y configuración (capa de agentes de IA)
 
-> Work in progress: AI-agent development is only tested and configured with Claude Code.
-> OpenCode and other models, the model gateway and the ai-stack database are not functional yet.
+> En desarrollo: el desarrollo con agentes de IA solo está probado y configurado con Claude Code.
+> OpenCode y otros modelos, la pasarela de modelos y la base de datos de ai-stack aún no son
+> funcionales.
 
-Goose is the open-source agent runtime we use instead of a custom orchestrator. It
-runs locally (desktop app + CLI), talks to 25+ model providers plus local models via
-Ollama, and supports a conductor -> subagents hierarchy: a strong model plans and
-cheap/local models do the bulk (ranks by model, to minimise cost).
+Goose es el entorno de ejecución de agentes de código abierto que usamos en lugar de un
+orquestador propio. Se ejecuta en local (aplicación de escritorio + CLI), habla con más de 25
+proveedores de modelos y con modelos locales mediante Ollama, y admite una jerarquía director ->
+subagentes: un modelo potente planifica y los modelos baratos o locales hacen la mayor parte del
+trabajo (rangos por modelo, para minimizar el coste).
 
-> Since 2.1 the main path is Claude Code with role subagents plus the local gateway
-> (`docs/AI-SETUP.md`). Goose stays an alternative runtime; point it at the gateway (section 6)
-> so it uses the same roles, fallbacks and budgets.
+> Desde la 2.1 el camino principal es Claude Code con subagentes por rol más la pasarela local
+> (`docs/AI-SETUP.md`). Goose sigue siendo un entorno de ejecución alternativo; apúntalo a la
+> pasarela (sección 6) para que use los mismos roles, alternativas y presupuestos.
 
-## 1. Install
+## 1. Instalación
 
-- Desktop app or CLI from the official Goose docs (goose-docs.ai). On macOS/Linux
-  the CLI installs via the official script; on Windows use the desktop app or WSL.
-- Verify: `goose --version`.
+- Aplicación de escritorio o CLI desde la documentación oficial de Goose (goose-docs.ai). En
+  macOS/Linux la CLI se instala con el script oficial; en Windows usa la aplicación de escritorio
+  o WSL.
+- Verifica: `goose --version`.
 
-## 2. Configure providers (your API keys)
+## 2. Configurar los proveedores (tus claves de API)
 
-Run `goose configure` and add the providers you have keys for - Anthropic, OpenAI,
-Google Gemini, DeepSeek, Groq, OpenRouter, etc. Keys are stored by Goose (config
-file / OS keyring), not in this repo.
+Ejecuta `goose configure` y añade los proveedores de los que tengas clave: Anthropic, OpenAI,
+Google Gemini, DeepSeek, Groq, OpenRouter, etc. Goose guarda las claves (fichero de
+configuración / llavero del sistema), no este repositorio.
 
-Local models (no API cost, limit = your hardware):
+Modelos locales (sin coste de API, límite = tu hardware):
 
 ```text
 # install Ollama, then:
@@ -33,43 +36,44 @@ ollama pull qwen3-coder      # or llama3.3, qwen3, devstral...
 #   base URL http://localhost:11434
 ```
 
-## 3. Model tiers (the "ranks") to minimise cost
+## 3. Niveles de modelo (los "rangos") para minimizar el coste
 
-Two mechanisms, use both:
+Dos mecanismos, usa ambos:
 
-- **Lead / worker split**: set a strong model as the lead (planning/decisions) and a
-  cheaper or local model as the worker (execution). This is the quickest 2-tier cost
-  split.
-- **Recipes**: define one recipe per role - orchestrator, architect, backend, tests,
-  boilerplate - each with its own prompt (your `AGENTS.md`), tools, and model. Point
-  the low tiers at free/local models and the top tier at a strong model.
+- **Reparto director / trabajador**: pon un modelo potente como director (planificación y
+  decisiones) y uno más barato o local como trabajador (ejecución). Es la forma más rápida de
+  repartir el coste en 2 niveles.
+- **Recetas**: define una receta por rol (orquestador, arquitecto, backend, pruebas, código
+  repetitivo), cada una con su propio prompt (tu `AGENTS.md`), herramientas y modelo. Apunta los
+  niveles bajos a modelos gratuitos o locales y el nivel superior a un modelo potente.
 
-Suggested mapping (adjust to your keys):
+Correspondencia sugerida (ajústala a tus claves):
 
-| Rank | Role | Model tier |
+| Rango | Rol | Nivel de modelo |
 | ------ | ------ | ----------- |
-| 0 | Orchestrator / architect | strong (paid, or best free) |
-| 1 | Backend / frontend / DB | good free (Groq/Cerebras/Gemini) |
-| 2 | Tests / boilerplate / docs | cheap free or local (Ollama) |
+| 0 | Orquestador / arquitecto | potente (de pago, o el mejor gratuito) |
+| 1 | Backend / frontend / BD | gratuito bueno (Groq/Cerebras/Gemini) |
+| 2 | Pruebas / código repetitivo / docs | gratuito barato o local (Ollama) |
 
-## 4. Hierarchy / teams
+## 4. Jerarquía / equipos
 
-A conductor recipe decomposes a requirement and delegates to subagents that run
-concurrently; subagents can even be other coding agents (Aider, Claude Code) via the
+Una receta director descompone un requisito y delega en subagentes que se ejecutan en paralelo;
+los subagentes pueden ser incluso otros agentes de programación (Aider, Claude Code) mediante el
 Agent Client Protocol.
 
-Reliability note (from 2026 testing): autonomous multi-domain decomposition on
-free/local models drifts past ~2-3 hand-offs. Keep human checkpoints and scope each
-worker to a concrete task; do not expect a fully autonomous org chart.
+Nota de fiabilidad (de pruebas de 2026): la descomposición autónoma multidominio con modelos
+gratuitos o locales se desvía pasados ~2-3 traspasos. Mantén puntos de control humanos y acota
+cada trabajador a una tarea concreta; no esperes un organigrama totalmente autónomo.
 
-## 5. Which models to plug in
+## 5. Qué modelos conectar
 
-See `docs/PROVIDERS.md` (free / freemium / paid / local inventory) and
-`docs/MODELS.md` (models mapped to tiers).
+Véanse `docs/PROVIDERS.md` (inventario gratuito / freemium / de pago / local) y
+`docs/MODELS.md` (modelos asignados a niveles).
 
-## 6. Through the gateway (fallback / routing)
+## 6. A través de la pasarela (alternativa / enrutamiento)
 
-Start `ai-stack` (`docs/AI-SETUP.md`, section 3) and add it in `goose configure` as an
-OpenAI-compatible provider: base URL `http://localhost:4000/v1`, API key = your LiteLLM virtual
-key (`QS_GATEWAY_KEY`), model = a role alias (`role-dev`, `role-intern`, `role-local`). A role's
-request then cascades across providers (fallbacks in `ai-stack/litellm/config.yaml`).
+Arranca `ai-stack` (`docs/AI-SETUP.md`, sección 3) y añádelo en `goose configure` como proveedor
+compatible con OpenAI: URL base `http://localhost:4000/v1`, clave de API = tu clave virtual de
+LiteLLM (`QS_GATEWAY_KEY`), modelo = un alias de rol (`role-dev`, `role-intern`, `role-local`). La
+petición de un rol se encadena entonces entre proveedores (alternativas en
+`ai-stack/litellm/config.yaml`).

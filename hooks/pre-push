@@ -6,28 +6,23 @@
 # git feeds lines on stdin: <local_ref> <local_sha> <remote_ref> <remote_sha>
 set -euo pipefail
 
-HOOK_DIR="${QS_HOOK_DIR:-$(cd "$(dirname "$0")" && pwd)}"
-unset QS_HOOK_DIR # set by the repo wrapper; not inherited further
-if [ -f "${HOOK_DIR}/quality-suite.env" ]; then
-	set -a
-	# shellcheck disable=SC1091
-	. "${HOOK_DIR}/quality-suite.env"
-	set +a
-fi
+# shellcheck disable=SC1091
+. "$(dirname "$0")/../scripts/hook-lib.sh"
+qs_hook_env --export
 if [ -f "${QUALITY_SUITE_DIR:-}/log-lib.sh" ]; then
 	. "${QUALITY_SUITE_DIR}/log-lib.sh"
 else
+	# qs_log <message...>: no-op fallback used when log-lib.sh is missing (old suite).
+	# Arguments: any, ignored. Return value: 0. Errors: none.
 	qs_log() { :; }
+	# qs_result <message...>: no-op fallback used when log-lib.sh is missing (old suite).
+	# Arguments: any, ignored. Return value: 0. Errors: none.
 	qs_result() { :; }
 fi
 : "${QUALITY_LOG_FILE:=$(git rev-parse --absolute-git-dir)/quality-suite/quality-suite.log}"
 export QUALITY_LOG_FILE QUALITY_LOG_LEVEL QUALITY_LOG_FORMAT
 
-[ -n "${QUALITY_SUITE_DIR:-}" ] || {
-	echo "[quality-suite] QUALITY_SUITE_DIR not set (run install.sh)." >&2
-	exit 1
-}
-. "${QUALITY_SUITE_DIR}/scripts/qs-docker-lib.sh"
+qs_hook_docker_lib
 REPO_ROOT="$(qs_repo_root)"
 STATE="$(qs_state_dir)"
 mkdir -p "$STATE"
@@ -39,7 +34,7 @@ rules="${REPO_ROOT}/.quality-rules.json"
 check_ref() {
 	local sha="$1" base="$2" tree list n
 	list="${STATE}/files.lst"
-	git diff --name-only -z --diff-filter=ACMR "$base" "$sha" >"$list"
+	qs_changed_files . "$base" "$sha" >"$list"
 	qs_read_list "$list"
 	n="${#QS_FILES[@]}"
 	if [ "$n" -eq 0 ]; then
@@ -60,10 +55,12 @@ check_ref() {
 			case "$entry" in 100755\ *) printf '%s\n' "${entry#*$'\t'}" ;; esac
 		done
 	} >"${STATE}/exec-files.txt"
-	local envf rc=0 rmount=() glevel=""
+	local envf rc=0 rmount=() glevel="" gscope=hunks
 	# why: a special branch (REFACTOR, QUARANTINE, CHECKPOINT...) is checked at the level of its type
 	if declare -F special_gate_level >/dev/null 2>&1 && [ "${QS_BR_ENFORCE:-block}" != off ]; then
 		glevel="$(special_gate_level "${PUSH_BRANCH:-}")"
+		gscope="$(special_gate_scope "${PUSH_BRANCH:-}")"
+		[ -n "$gscope" ] || gscope=hunks
 	fi
 	[ -f "$rules" ] && rmount=(-v "$(qs_hostpath "$rules"):/qs-rules.json:ro" -e QS_RULES=/qs-rules.json)
 	envf="$(qs_env_file "${HOOK_DIR}/quality-suite.env" "${STATE}/docker.env")"
@@ -72,7 +69,7 @@ check_ref() {
 	docker run "${QS_DOCKER_OPTS[@]}" ${QS_GIT_OPTS[@]+"${QS_GIT_OPTS[@]}"} --env-file "$(qs_hostpath "$envf")" ${rmount[@]+"${rmount[@]}"} \
 		-e QUALITY_MODE=check -e QS_STATE=/qs-state -e QS_EXEC_FILES=/qs-state/exec-files.txt \
 		-e QS_FILES_FROM=/qs-state/files.lst -e QUALITY_LOG_FILE=/qs-state/quality-suite.log \
-		-e QS_BASE_REV="$base" -e QS_BRANCH="${PUSH_BRANCH:-}" -e QS_GATE_LEVEL="$glevel" \
+		-e QS_BASE_REV="$base" -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-$gscope}" -e QS_BRANCH="${PUSH_BRANCH:-}" -e QS_GATE_LEVEL="$glevel" \
 		-v "$(qs_hostpath "$tree"):/workspace:ro" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 		"$QUALITY_SUITE_IMAGE" run || rc=$?
 	rm -f "$envf"
@@ -92,11 +89,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do REFS+=("$local_ref $
 # Branch model (git-flow-lib.sh, policy: .quality-rules.json -> branches). Names follow
 # <version>/<ot>/.../ORIGINAL; a final branch must contain its ORIGINAL (rebased: git subir);
 # shared branches (ORIGINAL, develop, main) are never rewritten (no force-push).
-if [ -f "${QUALITY_SUITE_DIR}/scripts/git-flow-lib.sh" ]; then
-	# shellcheck disable=SC1091
-	. "${QUALITY_SUITE_DIR}/scripts/git-flow-lib.sh"
-	qs_suite_stamp_check
-	qs_policy_load
+if qs_hook_flow_lib; then
 	# --- TESTING sandbox guard (pushed only to its own name) ---
 	for ref in ${REFS[@]+"${REFS[@]}"}; do
 		read -r local_ref local_sha remote_ref remote_sha <<<"$ref"
@@ -148,6 +141,17 @@ if [ -f "${QUALITY_SUITE_DIR}/scripts/git-flow-lib.sh" ]; then
 		fi
 	done
 	# --- end TESTING sandbox guard ---
+	# --- agent branch guard: agent/* is local only; push HEAD:<final> instead
+	for ref in ${REFS[@]+"${REFS[@]}"}; do
+		read -r local_ref local_sha remote_ref remote_sha <<<"$ref"
+		[ "$QS_BR_ENFORCE" = off ] && break
+		[ "$local_sha" = "$Z40" ] && continue
+		case "$remote_ref" in refs/heads/agent/*)
+			echo "[quality-suite] pre-push: '${remote_ref#refs/heads/}' is a local agent branch and is never pushed; push HEAD:<final branch> instead." >&2
+			[ "$QS_BR_ENFORCE" = block ] && exit 1
+			;;
+		esac
+	done
 	# --- special branch guard (branches.special): push: never (CHECKPOINT) is refused; push_checks:
 	# full (MIGRATION) runs the full build after the checks below
 	SP_FULL=0
@@ -170,6 +174,9 @@ if [ -f "${QUALITY_SUITE_DIR}/scripts/git-flow-lib.sh" ]; then
 	done
 	# --- end special branch guard ---
 	br_fail=0
+	# br_err <message...>: report a branch-rule violation on stderr; fail the push only in block mode.
+	# Arguments: the message words. Sets br_fail=1 when QS_BR_ENFORCE is block. Return value: 0.
+	# Errors: none; the violation is printed, the push is aborted later by the caller.
 	br_err() {
 		echo "[quality-suite] pre-push: $*" >&2
 		[ "$QS_BR_ENFORCE" = block ] && br_fail=1
@@ -178,7 +185,10 @@ if [ -f "${QUALITY_SUITE_DIR}/scripts/git-flow-lib.sh" ]; then
 	for ref in ${REFS[@]+"${REFS[@]}"}; do
 		[ "$QS_BR_ENFORCE" = off ] && break
 		read -r local_ref local_sha remote_ref remote_sha <<<"$ref"
-		case "$local_ref" in refs/heads/*) b="${local_ref#refs/heads/}" ;; *) continue ;; esac
+		# why: the rules judge the REMOTE branch the push writes, whatever the source is (a sha pushed as
+		# <sha>:refs/heads/x skipped every rule); a sha source is a deliberate plumbing push (git
+		# bug-conocido) and keeps the behind-parent bypass
+		case "$remote_ref" in refs/heads/*) b="${remote_ref#refs/heads/}" ;; *) continue ;; esac
 		[ "$local_sha" = "$Z40" ] && continue
 		if ! why="$(valid_branch_name "$b")"; then
 			br_err "branch '$b' does not follow <version>/<ot>/.../$QS_BR_LEAF: $why"
@@ -189,9 +199,15 @@ if [ -f "${QUALITY_SUITE_DIR}/scripts/git-flow-lib.sh" ]; then
 				! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
 				br_err "'$b' is shared and the push rewrites its history (force-push). Merge instead: git subir"
 			fi
+			# why: under flow squash only git integra moves an ORIGINAL, with one single-parent commit; a
+			# merge that brings a child in is the defect (FG4). Commits already on origin are not checked.
+			if [ "${QS_BR_FLOW:-merge}" = squash ] && is_parent_branch "$b" && bad="$(flow_merge_into_original "$b" "$local_sha" "$remote_sha")"; then
+				br_err "'$b' gets a merge commit (${bad:0:10}) that integrates a branch: under flow squash it needs one single-parent commit from git integra"
+				flow_recovery "$b"
+			fi
 		elif is_ot_release_branch "$b"; then
 			: # why: an OT RELEASE is frozen at its OT release; the version release rebases it
-		elif [ "${QUALITY_SKIP_PARENT_CHECK:-0}" != 1 ]; then
+		elif [ "${QUALITY_SKIP_PARENT_CHECK:-0}" != 1 ] && [ "${local_ref#refs/heads/}" != "$local_ref" ]; then
 			p="$(parent_branch "$b")"
 			ptip="$(best_ref "$p" || true)"
 			if [ -n "$ptip" ] && ! git merge-base --is-ancestor "$ptip" "$local_sha"; then
@@ -203,6 +219,42 @@ if [ -f "${QUALITY_SUITE_DIR}/scripts/git-flow-lib.sh" ]; then
 		echo "[quality-suite] pre-push: push aborted (branch model)." >&2
 		exit 1
 	}
+	# --- flow checks stage: every scripts/flow-check/<check>.sh may define fc_<check>_local REF OLD NEW;
+	# a finding it reports refuses the push (block mode). No check files: nothing to do.
+	fc_dir="${QUALITY_SUITE_DIR:-}/scripts/flow-check"
+	if [ "$QS_BR_ENFORCE" != off ] && [ -f "${QUALITY_SUITE_DIR:-}/scripts/flow-check-lib.sh" ] && compgen -G "$fc_dir/*.sh" >/dev/null; then
+		# shellcheck source=/dev/null
+		. "${QUALITY_SUITE_DIR}/scripts/flow-check-lib.sh"
+		# FC_PUSH_DELETED: the remote refs this push deletes, one per line (a check may tell "also deleted here")
+		FC_PUSH_DELETED="$(for ref in ${REFS[@]+"${REFS[@]}"}; do
+			read -r _ ls rr _ <<<"$ref"
+			if [ "$ls" = "$Z40" ]; then printf '%s\n' "$rr"; fi
+		done)"
+		export FC_PUSH_DELETED
+		fc_names=()
+		for f in "$fc_dir"/*.sh; do
+			# shellcheck source=/dev/null
+			. "$f"
+			fc_names+=("$(basename "$f" .sh)")
+		done
+		for ref in ${REFS[@]+"${REFS[@]}"}; do
+			read -r local_ref local_sha remote_ref remote_sha <<<"$ref"
+			fc_ref="$remote_ref" # why: the full pushed ref (refs/heads/x, refs/tags/x) is what a check judges
+			for c in "${fc_names[@]}"; do
+				fn="fc_${c//-/_}_local"
+				declare -F "$fn" >/dev/null || continue
+				"$fn" "$fc_ref" "$remote_sha" "$local_sha" >&2 || true
+			done
+		done
+		if ! fc_status; then
+			echo "[quality-suite] pre-push: ${FC_FINDINGS} flow check finding(s)." >&2
+			if [ "$QS_BR_ENFORCE" = block ]; then
+				echo "[quality-suite] pre-push: push aborted (flow checks)." >&2
+				exit 1
+			fi
+		fi
+	fi
+	# --- end flow checks stage ---
 fi
 for ref in ${REFS[@]+"${REFS[@]}"}; do
 	read -r local_ref local_sha remote_ref remote_sha <<<"$ref"
@@ -212,7 +264,7 @@ for ref in ${REFS[@]+"${REFS[@]}"}; do
 		oldest="$(git rev-list "$local_sha" --not --remotes | tail -n 1)"
 		if [ -n "$oldest" ]; then base="${oldest}^"; else base="$local_sha"; fi
 		# why: a root commit has no parent; diff against the empty tree instead
-		git rev-parse -q --verify "$base^{commit}" >/dev/null 2>&1 || base="$EMPTY_TREE"
+		qs_ref_exists "$base^{commit}" || base="$EMPTY_TREE"
 	else
 		base="$remote_sha"
 	fi
