@@ -1,5 +1,61 @@
 # Changelog
 
+## [7.2.0] - 2026-12-22
+
+### Changed
+
+- Skip known languages in scan ([c396792](https://github.com/Moffinguer/Code-Quality-Suite/commit/c3967923abff630da32d18028cf3bcf5f48ee747); engine)
+
+### Added
+
+- Git formatear and format-check ([a6f2014](https://github.com/Moffinguer/Code-Quality-Suite/commit/a6f201416e4c5c1b9997eef34564991b77f3c88a); deferred)
+- Hide special squashes ([f16dce1](https://github.com/Moffinguer/Code-Quality-Suite/commit/f16dce1766104fbb78b1e0e8c14c3c15c37a284a); deferred)
+- Live output skill ([f0e1063](https://github.com/Moffinguer/Code-Quality-Suite/commit/f0e106311a74bb01ae280f7fcd06f97e9fe96eb6); skills)
+- Visual report skill ([302edbf](https://github.com/Moffinguer/Code-Quality-Suite/commit/302edbfbf69ae13603cf3f6b841e1ec381c8836b); skills)
+- Never idle skill ([dcac6ce](https://github.com/Moffinguer/Code-Quality-Suite/commit/dcac6ce8149a292b162477cdd1a8a58ee566450c); skills)
+- Lean resources skill ([4e9bf3f](https://github.com/Moffinguer/Code-Quality-Suite/commit/4e9bf3fcc3fc75ddcb1147ebbdb1db4c0815e5ad); skills)
+- Shared base skill ([11d6121](https://github.com/Moffinguer/Code-Quality-Suite/commit/11d612196639eacb65f0479011ebc92a38171670); skills)
+- Concise output skill ([d9bfa23](https://github.com/Moffinguer/Code-Quality-Suite/commit/d9bfa237e0435bf9ee49c3a9d4cf5e06979ef277); skills)
+- Minimal change skill ([de084bf](https://github.com/Moffinguer/Code-Quality-Suite/commit/de084bffe8928eef802464cfb11907324f31ffc1); skills)
+- Agent-orchestration skill ([517fc39](https://github.com/Moffinguer/Code-Quality-Suite/commit/517fc39ef7d69890345c45173de437bb61265744); skills)
+- Human-ai-modes skill ([d3ee082](https://github.com/Moffinguer/Code-Quality-Suite/commit/d3ee082be593548d31892f02747141ba658a3f17); skills)
+- Session-checkpoint skill ([e4c6f43](https://github.com/Moffinguer/Code-Quality-Suite/commit/e4c6f43813c93c171a47ecbaeeaf6174d09f8eed); skills)
+- Versions trailer and Combines line ([e7cda21](https://github.com/Moffinguer/Code-Quality-Suite/commit/e7cda217d4eea69d30edb89597bedccfc65098d2); flow)
+- Nightly line and git promover ([01c2a65](https://github.com/Moffinguer/Code-Quality-Suite/commit/01c2a651fdfaad4e967b84188c0512af01d54a8a); flow)
+- Recreate a missing absorbed tag ([d62781a](https://github.com/Moffinguer/Code-Quality-Suite/commit/d62781af0369c58f1569c361e4f7e6eb1abb510e); flow)
+- Community ruff ruleset for python ([b916d14](https://github.com/Moffinguer/Code-Quality-Suite/commit/b916d14a58c72ff451d67125bfdcbab1dd75519b); gate)
+- Full scope on FORMAT branches ([eb666b5](https://github.com/Moffinguer/Code-Quality-Suite/commit/eb666b5273c070c5d9807ae43325439e61bb52c5); gate)
+- Changed hunks by default ([53e8623](https://github.com/Moffinguer/Code-Quality-Suite/commit/53e862387c883a111320e5d840ff04e5624047a6); gate)
+- Installers for every platform ([08a26d3](https://github.com/Moffinguer/Code-Quality-Suite/commit/08a26d3aa7a4483108d03f35764a2ef0aaed3a8d); platform)
+- Refresh and repair the shared home ([91a54e6](https://github.com/Moffinguer/Code-Quality-Suite/commit/91a54e65bf2d1f5d8dbf4f24a5878e97673d2827); platform)
+- Link skills and agents to shared home ([822f4ba](https://github.com/Moffinguer/Code-Quality-Suite/commit/822f4ba5d4148c2ed7229dee23dde63948d9c028); platform)
+- Check for GNU-only commands ([31e9383](https://github.com/Moffinguer/Code-Quality-Suite/commit/31e93834ebac0ee86d2ba91e2008dd19f2afb3a7); platform)
+- Shared AI config home ([3a5b541](https://github.com/Moffinguer/Code-Quality-Suite/commit/3a5b5419ecce6a3eccd66c58e9a30a656c64bc1a); platform)
+- One python lookup for every script ([bb95aaf](https://github.com/Moffinguer/Code-Quality-Suite/commit/bb95aaf3628ad6b774d5f5c97fcea2ddd2dc9842); platform)
+
+### Removed
+
+- Delete the integrated final ([e2ec8ad](https://github.com/Moffinguer/Code-Quality-Suite/commit/e2ec8ad9e4924abb1bab31348ba0312fb7f7e478); flow)
+
+### Fixed
+
+- Portable sed and no SIGPIPE ([49453f3](https://github.com/Moffinguer/Code-Quality-Suite/commit/49453f3b0a814544dbc52a23252ee9aabeab6816); deferred)
+- No SIGPIPE in promote and publish ([a69c7af](https://github.com/Moffinguer/Code-Quality-Suite/commit/a69c7af557f27fa01af842731ac12ee148d9ce96); flow)
+- Carry OT changelog, refuse empty OT ([50f0679](https://github.com/Moffinguer/Code-Quality-Suite/commit/50f0679dcfbbbdce1c0e103bedff9a030d47caee); flow)
+- Refuse a stale target ORIGINAL ([e24a63f](https://github.com/Moffinguer/Code-Quality-Suite/commit/e24a63fb1a370e33336508596faa68cafb04acad); flow)
+- Always push, carry changelog ([5ef1c09](https://github.com/Moffinguer/Code-Quality-Suite/commit/5ef1c09d7503aef1ccd9ba4d83c28c6e16233684); flow)
+- Keep tags and carry changelog ([e3ac4f9](https://github.com/Moffinguer/Code-Quality-Suite/commit/e3ac4f910c4a900ecb1601e4b851d0b47b937e3b); flow)
+- Judge sha-source pushes ([bcd9e53](https://github.com/Moffinguer/Code-Quality-Suite/commit/bcd9e535bd7368a355cccb3bac829dfc0825d0b7); hooks)
+- Skip awk and heredoc bodies ([77d70a1](https://github.com/Moffinguer/Code-Quality-Suite/commit/77d70a14dffb9ff7459c2f5d3f28b4eb00fa6f96); gate)
+- No SIGPIPE in pipelines ([e3554af](https://github.com/Moffinguer/Code-Quality-Suite/commit/e3554aff8245c9c6b18f63249781ce96d13501cc); bugs)
+- Pin the suite copy per version ([7eee394](https://github.com/Moffinguer/Code-Quality-Suite/commit/7eee3945f8797fe6cfc202d3fd8c65c181d17e0b); bugs)
+- Restore unstaged on every exit ([d4a90fd](https://github.com/Moffinguer/Code-Quality-Suite/commit/d4a90fdd833bc27dda48ce6d043388ebe8eebab9); bugs)
+- Python regex for vendored schemas ([e1adc26](https://github.com/Moffinguer/Code-Quality-Suite/commit/e1adc2655ffb791a1247c9cfa1a7b7b2effea0fe); bugs)
+- OT preview lists every change ([20872e6](https://github.com/Moffinguer/Code-Quality-Suite/commit/20872e619f1089b911f66ea279b44e57763c8cee); bugs)
+- Run install.sh through bash ([41e8d11](https://github.com/Moffinguer/Code-Quality-Suite/commit/41e8d11789169d65f93913a6d9bb5b2c76584768); bugs)
+- Name the branch once ([e4caef5](https://github.com/Moffinguer/Code-Quality-Suite/commit/e4caef5d4ca763b2a2f58949be4fa87c93b301c7); bugs)
+- Special children are not pending ([22a8148](https://github.com/Moffinguer/Code-Quality-Suite/commit/22a8148e177401f00e6dfa1bcf3280c7dcea71e9); bugs)
+
 ## [7.1.1] - 2026-11-25
 
 ### Changed
@@ -314,9 +370,13 @@ _First release recorded in this changelog. No tag: predates the repository histo
 - Add quality levels that never clash: off, syntax, format, standard, strict (docs/QUALITY-RULES.md)
 - Add identifying marks: shebangs for scripts and modelines for ambiguous files (engine/runner.py)
 
+[7.2.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.2.0
+[7.1.1]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.1.1
 [7.1.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.1.0
+[7.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.0.0
 [6.1.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/6.1.0
 [6.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/6.0.0
+[5.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/5.0.0
 [5.0.0-RC1]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/5.0.0-RC1
 [4.2.1]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/4.2.1
 [4.2.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/4.2.0
@@ -328,6 +388,3 @@ _First release recorded in this changelog. No tag: predates the repository histo
 [4.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/4.0.0
 [3.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/3.0.0
 [2.6.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/2.6.0
-[5.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/5.0.0
-[7.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.0.0
-[7.1.1]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.1.1
