@@ -93,3 +93,51 @@ qs_shared_build() {
 	rm -rf "$stage"
 	return 1
 }
+
+# qs_shared_ready: tell whether projects should link to the shared home.
+# Arguments: none. Return value: 0 when QS_SHARED is not 0 and the home has a manifest; 1 otherwise.
+qs_shared_ready() {
+	[ "${QS_SHARED:-1}" != 0 ] && [ -f "$(qs_shared_home)/manifest.json" ]
+}
+
+# qs_shared_items: list the linkable items of the shared home, one project-relative path per line:
+# one folder per skill (.agents/skills/<skill>) and one file per agent (.claude/agents/<f>.md,
+# .opencode/agents/<f>.md). Never a whole folder, so a project's own skills and agents coexist.
+# Arguments: none. Return value: 0 (prints nothing when the home is empty).
+qs_shared_items() {
+	local h d f
+	h="$(qs_shared_home)"
+	for d in "$h"/.agents/skills/*/; do
+		[ -d "$d" ] && echo ".agents/skills/$(basename "$d")"
+	done
+	for f in "$h"/.claude/agents/*.md "$h"/.opencode/agents/*.md; do
+		[ -f "$f" ] && echo "${f#"$h"/}"
+	done
+	return 0
+}
+
+# qs_shared_item_state REPO REL: print how one shared item is present in a project.
+# Arguments: $1 repository root; $2 an item of qs_shared_items. Return value: 0; stdout is one of
+# link (symlink or junction) | copy (identical to the shared item) | override (a real file or
+# folder that differs: the project's own, never overwritten) | broken | missing.
+qs_shared_item_state() {
+	local repo="$1" rel="$2" st
+	st="$(qs_link_state "$repo/$rel")"
+	case "$st" in
+	symlink | junction) echo link ;;
+	copy)
+		if diff -r -q "$(qs_shared_home)/$rel" "$repo/$rel" >/dev/null 2>&1; then echo copy; else echo override; fi
+		;;
+	*) echo "$st" ;;
+	esac
+}
+
+# qs_shared_link REPO REL: link one shared item into a project (copy when links are not possible;
+# the copy is made writable). Arguments: $1 repository root; $2 an item of qs_shared_items.
+# Return value: 0 on success; 1 when qs_link fails.
+qs_shared_link() {
+	local repo="$1" rel="$2"
+	qs_link "$(qs_shared_home)/$rel" "$repo/$rel" || return 1
+	if [ "$(qs_link_state "$repo/$rel")" = copy ]; then chmod -R u+w "$repo/$rel"; fi
+	return 0
+}

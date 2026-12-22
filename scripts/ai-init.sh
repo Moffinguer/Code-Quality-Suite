@@ -2,7 +2,11 @@
 # ai-init.sh - git ia: add the AI working files to a repository: AGENTS.md (+ CLAUDE.md, GEMINI.md),
 # shared skills (with the manual of the git commands), Claude Code and OpenCode subagents, the
 # quality-gate hook, and the knowledge map. <SUITE> becomes this suite's path.
-#   ai-init.sh [--actualizar] [repo]
+#   ai-init.sh [--actualizar | --estado] [repo]
+# With the shared home (~/.code-quality-suite/shared, built by install.sh) every skill folder and
+# every agent file is a LINK to it (a copy where links are not possible); QS_SHARED=0 keeps plain
+# copies. A real file or folder where a link is expected is your override: never overwritten.
+# --estado prints per item: link | copy | override | broken | missing.
 # The files stay OUT of the repository: a managed .gitignore block lists them (and the personal
 # .quality-rules.json), and any of them already committed is taken out of the index (the files
 # stay on disk; commit afterwards). Existing files are kept; --actualizar rewrites the suite's own
@@ -12,12 +16,13 @@ set -euo pipefail
 SUITE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/qs-common.sh
 . "$SUITE/scripts/qs-common.sh"
-update=0 target=""
+update=0 estado=0 target=""
 for a in "$@"; do
 	case "$a" in
 	--actualizar | --update) update=1 ;;
+	--estado | --status) estado=1 ;;
 	-h | --help)
-		sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	-*)
@@ -30,6 +35,48 @@ done
 repo="$(cd "${target:-.}" && git rev-parse --show-toplevel)"
 tpl="$SUITE/ai-template"
 added=0 kept=0 updated=0
+. "$SUITE/scripts/qs-shared.sh"
+shared=0
+if qs_shared_ready; then shared=1; fi
+if [ "$estado" = 1 ]; then
+	if [ "$shared" = 0 ]; then
+		echo "[ia] no shared home in use (QS_SHARED=0 or $(qs_shared_home) not built): every file is a plain copy"
+		exit 0
+	fi
+	while IFS= read -r rel; do
+		printf '%-9s %s\n' "$(qs_shared_item_state "$repo" "$rel")" "$rel"
+	done < <(qs_shared_items)
+	exit 0
+fi
+# covered REL: tell whether a template file is provided by a shared item (so it is not copied).
+# Arguments: $1 path relative to the template root. Returns 0 when the shared home has it.
+covered() {
+	local key
+	[ "$shared" = 1 ] || return 1
+	case "$1" in
+	.agents/skills/*) key=".agents/skills/$(echo "${1#.agents/skills/}" | cut -d/ -f1)" ;;
+	.claude/agents/* | .opencode/agents/*) key="$1" ;;
+	*) return 1 ;;
+	esac
+	[ -e "$(qs_shared_home)/$key" ]
+}
+# link every shared item: missing or broken ones are linked; copies are re-linked on --actualizar;
+# links and overrides stay as they are
+if [ "$shared" = 1 ]; then
+	while IFS= read -r rel; do
+		case "$(qs_shared_item_state "$repo" "$rel")" in
+		missing | broken)
+			qs_shared_link "$repo" "$rel" && added=$((added + 1))
+			;;
+		copy)
+			if [ "$update" = 1 ]; then
+				qs_shared_link "$repo" "$rel" && updated=$((updated + 1))
+			else kept=$((kept + 1)); fi
+			;;
+		*) kept=$((kept + 1)) ;;
+		esac
+	done < <(qs_shared_items)
+fi
 # yours - tell whether a template file belongs to the project (never rewritten by --actualizar).
 # Arguments: $1 path relative to the template root. Returns 0 when it is the project's own file.
 yours() {
@@ -55,6 +102,7 @@ merge_settings() {
 while IFS= read -r -d '' f; do
 	rel="${f#"$tpl"/}"
 	dst="$repo/$rel"
+	if covered "$rel"; then continue; fi
 	if [ -e "$dst" ]; then
 		if [ "$update" = 1 ] && [ "$rel" = ".claude/settings.json" ]; then
 			before="$(cat "$dst")"
@@ -83,13 +131,15 @@ done < <(find "$tpl" -type f -print0)
 
 # the manual of the git commands, as a skill: always the one of this suite version
 skill="$repo/.agents/skills/git-commands/SKILL.md"
-mkdir -p "$(dirname "$skill")"
-{
-	printf -- '---\nname: git-commands\n'
-	printf 'description: Manual of every git command of this repository (np, nr, nv, es, subir, integra, arbol, changelog, release, publicar, combinar, encoding, repo-files, iniciar, instalar, ia, ayuda): syntax, when to use each and which role runs it (the Who line of each command). Read it before running any git command here.\n---\n\n'
-	sed -e 's/ *<!--[^>]*-->//g' "$SUITE/docs/GIT-COMMANDS.md"
-} >"$skill.tmp"
-mv "$skill.tmp" "$skill"
+if [ "$shared" = 0 ] || ! covered "${skill#"$repo"/}"; then
+	mkdir -p "$(dirname "$skill")"
+	{
+		printf -- '---\nname: git-commands\n'
+		printf 'description: Manual of every git command of this repository (np, nr, nv, es, subir, integra, arbol, changelog, release, publicar, combinar, encoding, repo-files, iniciar, instalar, ia, ayuda): syntax, when to use each and which role runs it (the Who line of each command). Read it before running any git command here.\n---\n\n'
+		sed -e 's/ *<!--[^>]*-->//g' "$SUITE/docs/GIT-COMMANDS.md"
+	} >"$skill.tmp"
+	mv "$skill.tmp" "$skill"
+fi
 bash "$SUITE/scripts/ai-sync.sh" "$repo"
 
 # .gitignore: one managed block (rewritten every time); the older single lines it covers go away
