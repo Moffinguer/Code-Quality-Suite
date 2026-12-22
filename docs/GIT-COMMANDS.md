@@ -307,9 +307,10 @@ origin) nothing else can be created in it. The commands below are described when
 
 ### git integra
 
-- **Syntax:** `git integra [-m "<subject>" [-m "<body>"]] [--force] [--yes]`
+- **Syntax:** `git integra [-m "<subject>" [-m "<body>"]] [--force] [--keep] [--yes]`
 - **Does:** (flow squash) final branch -> its `ORIGINAL`: rebased onto it, then **one squash
-  commit**; the branch is then deleted locally and on origin (confirmation, `--yes` skips it).
+  commit**; the branch is then deleted locally and on origin, by default and without asking, in
+  one atomic push of the `ORIGINAL` and the deletion (`--keep` keeps it).
   `<F>/ORIGINAL` -> its parent `ORIGINAL` once all its children are in (`--force` skips that
   check): rebased onto the parent, then squashed into it. Refused for an OT `ORIGINAL` and a
   `<v>/ORIGINAL`: use `git release`. Refused for a `<F>/ORIGINAL` checked out in another worktree.
@@ -404,7 +405,9 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
   and `git release --reset --version <v> [--yes]`
 - **Does:**
   - **Inside `<v>/<ot>/...` (or `--ot`): the OT release.** Checks that every branch of the OT is
-    integrated (others are set aside as `unmerged/<name>`). Creates `<v>/<ot>/RELEASE` at the OT
+    integrated (others are set aside as `unmerged/<name>`); it lists the finals whose content is
+    already in the ORIGINAL as safe to delete (a kept final with a stale origin copy included) and
+    deletes them with the tree. Creates `<v>/<ot>/RELEASE` at the OT
     ORIGINAL tip with one `docs(changelog)` commit (one line per change, `(<hash>; <ot>)`), writes the
     hidden ref `refs/ot/<v>/<ot>` (`branches.ot_ref`, no tag) at the OT ORIGINAL tip, pushes RELEASE and the
     ref, deletes the OT subtree. Resumable.

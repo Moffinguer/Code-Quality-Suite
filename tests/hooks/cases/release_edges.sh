@@ -170,8 +170,10 @@ done
 for s in s1 s2 s3; do
 	QUALITY_SKIP_PARENT_CHECK=1 git push -q origin "$OT/pub/$s/ORIGINAL" 2>/dev/null || fail "push $s"
 done
-git integra --yes -m "feat(pub): publish s1 s2 s3" >/dev/null 2>&1 || fail "integra pub"
+# why: --keep: the default integra pushes the squash, and E5a needs it local only
+git integra --keep --yes -m "feat(pub): publish s1 s2 s3" >/dev/null 2>&1 || fail "integra pub"
 git checkout -q "$OT/ORIGINAL"
+git branch -q -D "$OT/pub/ORIGINAL" && git push -q origin ":refs/heads/$OT/pub/ORIGINAL" 2>/dev/null # why: --keep keeps the squash local only; the fixture wants pub gone
 ! git rev-parse -q --verify "refs/heads/$OT/pub/ORIGINAL" >/dev/null || fail "E5 fixture: pub still exists"
 # E5a: the squash is local only (origin/OT/ORIGINAL is behind): nothing may be deleted
 out="$(git arbol --limpiar --yes "$V" 2>&1 </dev/null)" || true

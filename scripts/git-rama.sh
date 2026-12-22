@@ -115,12 +115,13 @@ qs_policy_load
 die() { QS_TAG=rama qs_die "$@"; }
 # say MESSAGE...: print "[rama] <message>" to stdout (wrapper over qs_say). Return value: 0.
 say() { QS_TAG=rama qs_say "$@"; }
-YES=0 FORCE=0 FROM="" MIGRACION=0 MSG=() ARGS=()
+YES=0 FORCE=0 KEEP=0 FROM="" MIGRACION=0 MSG=() ARGS=()
 # shellcheck disable=SC2034 # MIGRACION is read by rama/branch.sh
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 	--yes | -y) YES=1 ;;
 	--force) FORCE=1 ;;
+	--keep) KEEP=1 ;;
 	--migracion) MIGRACION=1 ;;
 	--from)
 		[ "$#" -ge 2 ] || die "--from needs a branch"

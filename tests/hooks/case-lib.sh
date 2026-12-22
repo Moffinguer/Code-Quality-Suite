@@ -192,7 +192,7 @@ case_fresh_tree() {
 	git nr a >/dev/null || fail "nr a"
 	case_commit a.py 'A = 1' "feat: add a"
 	git push -q origin "$rf/a" 2>/dev/null || fail "push a"
-	git integra -m "feat: integrate a" -m "why a" >/dev/null 2>&1 </dev/null || fail "integra a"
+	git integra --keep -m "feat: integrate a" -m "why a" >/dev/null 2>&1 </dev/null || fail "integra a"
 	QUALITY_SKIP_PARENT_CHECK=1 git push -q --force-with-lease origin "$rf/a" 2>/dev/null || fail "repush a"
 	git checkout -q "$rf/ORIGINAL"
 	QUALITY_SKIP_PARENT_CHECK=1 git push -q origin "$rf/ORIGINAL" 2>/dev/null || fail "push ORIGINAL"
