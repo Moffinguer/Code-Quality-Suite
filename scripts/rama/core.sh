@@ -69,15 +69,14 @@ version_subject() {
 }
 
 # The engine of the suite image, for edits that need a parser (pom.xml, CHANGELOG.md).
-engine() { # engine <folder> <qs.py command> [args...]
+# why: a subshell, so that the MSYS_NO_PATHCONV the docker library exports does not reach the
+# later git calls of this command, which receive /tmp paths
+engine() ( # engine <folder> <qs.py command> [args...]
 	# shellcheck disable=SC1091
-	[ -n "${QS_DOCKER_LIB:-}" ] || {
-		. "$QUALITY_SUITE_DIR/scripts/qs-docker-lib.sh"
-		QS_DOCKER_LIB=1
-	}
+	. "$QUALITY_SUITE_DIR/scripts/qs-docker-lib.sh"
 	command -v docker >/dev/null 2>&1 || return 1
 	qs_engine_tool "$@"
-}
+)
 
 # version_commit <branch> <version>: one commit on <branch> (without checking it out) that writes
 # the version to VERSION, the pom.xml files that share the root version and package.json

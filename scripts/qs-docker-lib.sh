@@ -47,7 +47,7 @@ qs_label() { docker image inspect -f "{{ index .Config.Labels \"$2\" }}" "$1" 2>
 qs_changed_files() {
 	local dir="$1" meta path
 	shift
-	git -C "$dir" diff --raw -z --abbrev=40 --diff-filter=ACMR "$@" | while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+	git -C "$(qs_hostpath "$dir")" diff --raw -z --abbrev=40 --diff-filter=ACMR "$@" | while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
 		case "$meta" in *" R"* | *" C"*) IFS= read -r -d '' path ;; esac # rename/copy: source, then target
 		# meta is ":<old mode> <new mode> <old sha> <new sha> <status>", every field of fixed width
 		case "$meta" in *" M") [ "${meta:15:40}" != "${meta:56:40}" ] || continue ;; esac
@@ -194,7 +194,9 @@ qs_repos() {
 	[ -f "$QS_HOME/repos.list" ] || return 0
 	local r
 	while IFS= read -r r; do
-		[ -n "$r" ] && git -C "$r" rev-parse --git-dir >/dev/null 2>&1 && printf '%s\n' "$r"
+		# why: path conversion is off (above), so native git does not understand /c/...; the line is
+		# printed as listed, the form callers compare with
+		[ -n "$r" ] && git -C "$(qs_hostpath "$r")" rev-parse --git-dir >/dev/null 2>&1 && printf '%s\n' "$r"
 	done <"$QS_HOME/repos.list"
 	return 0
 }
@@ -204,7 +206,7 @@ qs_repos() {
 # Output: the folder, or nothing when the repository has no suite env. Exit status: always 0.
 qs_repo_suite() {
 	local env
-	env="$(git -C "$1" rev-parse --path-format=absolute --git-path hooks 2>/dev/null)/quality-suite.env"
+	env="$(git -C "$(qs_hostpath "$1")" rev-parse --path-format=absolute --git-path hooks 2>/dev/null)/quality-suite.env"
 	sed -n 's/^QUALITY_SUITE_DIR="\(.*\)"$/\1/p' "$env" 2>/dev/null | sed -n 1p
 }
 

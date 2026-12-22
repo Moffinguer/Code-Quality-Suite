@@ -95,6 +95,7 @@ main_branch
 permissions
 publish_pr_main
 release_owned_file
+repo_list
 shared_home
 shared_update
 shell_common

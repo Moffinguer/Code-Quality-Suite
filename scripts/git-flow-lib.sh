@@ -214,8 +214,12 @@ qs_suite_stamp_check() {
 		echo "[quality-suite] WARN: no working python3/python: rules file not upgraded" >&2
 		return 0
 	}
+	# why: only the lock is needed here; left exported, MSYS_NO_PATHCONV would break the /tmp paths
+	# that the caller hands to git later
+	local conv="${MSYS_NO_PATHCONV:-}"
 	# shellcheck disable=SC1091
 	. "$QUALITY_SUITE_DIR/scripts/qs-docker-lib.sh"
+	[ -n "$conv" ] || unset MSYS_NO_PATHCONV
 	qs_lock
 	# why: another repository's hook may have upgraded while this one waited for the lock
 	cur=""
@@ -254,11 +258,14 @@ qs_policy_load() {
 		. "$gd/hooks/quality-suite.env"
 	if [ -n "$rules" ] && [ -f "$rules" ] && { [ ! -f "$pol" ] || [ "$rules" -nt "$pol" ]; } &&
 		[ -n "${QUALITY_SUITE_DIR:-}" ] && command -v docker >/dev/null 2>&1 && [ "${QS_POLICY_NO_DOCKER:-0}" != 1 ]; then
-		# shellcheck disable=SC1091
-		. "${QUALITY_SUITE_DIR}/scripts/qs-docker-lib.sh"
 		mkdir -p "$gd/quality-suite"
 		: >"$gd/quality-suite/policy.list"
-		if qs_engine_query policy "$gd/quality-suite/policy.list" >"$pol.tmp" 2>/dev/null && [ -s "$pol.tmp" ]; then
+		# why: a subshell keeps the MSYS_NO_PATHCONV of the docker library away from this command
+		if (
+			# shellcheck disable=SC1091
+			. "${QUALITY_SUITE_DIR}/scripts/qs-docker-lib.sh"
+			qs_engine_query policy "$gd/quality-suite/policy.list"
+		) >"$pol.tmp" 2>/dev/null && [ -s "$pol.tmp" ]; then
 			mv "$pol.tmp" "$pol"
 		else rm -f "$pol.tmp"; fi
 	fi
