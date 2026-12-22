@@ -13351,6 +13351,12 @@
      "default": "refs/ot/{version}/{ot}",
      "description": "hidden ref (refs/ot/...) at the OT ORIGINAL tip; must contain {ot} ('' = none)"
     },
+    "nightly": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]+$",
+     "default": "nightly",
+     "description": "protected experiment line parallel to develop; its trees '<nightly>/<ot>/...' have no version (git promover moves one into a version)"
+    },
     "testing_leaf": {
      "type": "string",
      "pattern": "^[A-Za-z0-9_-]+$",

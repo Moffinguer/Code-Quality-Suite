@@ -485,6 +485,22 @@ when the block of the new commit does not match its files (it never rewrites any
 | reference-transaction | after a ref update: a non-`TESTING` branch that now contains `TESTING` commits (e.g. `git merge --ff-only <F>/TESTING`) is reported with the command to undo it; `pre-push` refuses to push it |
 | post-checkout | refreshes the repo config and aliases; warns about off-model names |
 
+## The nightly line: experiments parallel to develop
+
+`nightly/ORIGINAL` is a long-lived base branch (created by hand from `develop`, pushed once),
+parallel to `main` and `develop`. Experiments to try later live in trees WITHOUT a version:
+`nightly/<ot>/ORIGINAL`, `nightly/<ot>/<final>`, sub-ORIGINALs. The rules are those of a version
+tree: `git np <ot>` / `git nr` from `nightly/ORIGINAL`, `git es` (a root line `nightly`),
+`git subir`, `git integra` of a final into its ORIGINAL (flow squash, one commit), the same
+checks. Differences:
+
+- `nightly/ORIGINAL` is protected like `develop`: never deleted, no force push, no commits.
+- An OT ORIGINAL is NOT integrated into `nightly/ORIGINAL` (`git integra` points to
+  `git promover`), and `git release` / `git publicar` refuse on the nightly line.
+- To reach `develop`, `git promover <ot> --version <v>` moves the tree to `<v>/<ot>/...`,
+  rebased onto `<v>/ORIGINAL` (see GIT-COMMANDS). The name `nightly` is the policy key
+  `branches.nightly` and replaces the version only as first segment.
+
 ## Configuration (`.quality-rules.json` -> `branches`)
 
 | Key | Default | Meaning |
@@ -495,6 +511,7 @@ when the block of the new commit does not match its files (it never rewrites any
 | `parent_leaf` | `ORIGINAL` | last segment of parent branches |
 | `mainline` | `develop` | where versions are merged |
 | `protected` | `main`, `master`, `develop` | branches outside the model |
+| `nightly` | `nightly` | first segment of the experiment line `nightly/ORIGINAL`, `nightly/<ot>/...` (no version; protected base) |
 | `levels` | semver (no build metadata), `^[A-Za-z0-9]+$` | regex per segment: version, OT (ASCII letters and digits), ... |
 | `segment` | `^[A-Za-z0-9][A-Za-z0-9_-]*$` | regex for deeper segments (ASCII only) |
 | `allow` | `[]` | extra branch-name regexes (e.g. `^release/`) |

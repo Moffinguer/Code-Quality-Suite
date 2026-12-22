@@ -262,7 +262,7 @@ cmd_arbol() {
 # always a parent; every other node is a final branch. A root line 'develop' (the mainline) is
 # allowed and ignored.
 parse_structure() { # stdin -> "P|F<TAB>node" lines, ancestors first, in input order
-	tr -d '\r' | awk -v leaf="$QS_BR_LEAF" -v main="$QS_BR_MAINLINE" '
+	tr -d '\r' | awk -v leaf="$QS_BR_LEAF" -v main="$QS_BR_MAINLINE" -v nightly="$QS_BR_NIGHTLY" '
     # add(node, par): awk helper. Records the path and its prefixes once, in order, and marks the
     # ancestors as parents; par marks the node itself. Arguments: node path; par. Errors: none.
     function add(node, par,   n, k, a, p) {
@@ -285,6 +285,8 @@ parse_structure() { # stdin -> "P|F<TAB>node" lines, ancestors first, in input o
       while (sp > 0 && sind[sp] >= w) sp--
       # why: a tree may start at develop; it is the root, not a branch to create
       if (t == main || t == "main" || t == "master") { spath[++sp] = ""; sind[sp] = w; next }
+      # why: the nightly line is a root like develop, but its children are named under it
+      if (t == nightly) { spath[++sp] = nightly; sind[sp] = w; next }
       pp = (sp > 0) ? spath[sp] : ""
       if (t == "") { if (pp != "") isp[pp] = 1; next }
       # why: an indented line may repeat the full path (git arbol) or give only the rest
@@ -293,7 +295,7 @@ parse_structure() { # stdin -> "P|F<TAB>node" lines, ancestors first, in input o
       add(full, par)
       spath[++sp] = full; sind[sp] = w
     }
-    END { for (i = 1; i <= cnt; i++) print (isp[order[i]] ? "P" : "F") "\t" order[i] }'
+    END { for (i = 1; i <= cnt; i++) if (order[i] != nightly) print (isp[order[i]] ? "P" : "F") "\t" order[i] }'
 }
 
 # exists_branch NAME: tell whether NAME is a local branch or an origin branch.

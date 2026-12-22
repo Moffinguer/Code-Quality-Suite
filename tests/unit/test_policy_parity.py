@@ -63,6 +63,13 @@ class PolicyParityTest(unittest.TestCase):
         diff = {k: (lib[k], v) for k, v in eng.items() if lib[k] != v}
         self.assertEqual(diff, {}, "shell default != engine default (shell, engine)")
 
+    @unittest.skipUnless(shutil.which("bash"), "bash is required")
+    def test_nightly_key_in_both_sides(self):
+        """branches.nightly defaults to 'nightly' in the engine and the library, and is exported."""
+        self.assertEqual(policy.DEFAULTS["branches"]["nightly"], "nightly")
+        self.assertEqual(engine_defaults()["QS_BR_NIGHTLY"], "nightly")
+        self.assertEqual(shell_defaults()["QS_BR_NIGHTLY"], "nightly")
+
 
 if __name__ == "__main__":
     unittest.main()

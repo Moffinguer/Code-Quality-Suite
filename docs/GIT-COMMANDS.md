@@ -200,6 +200,20 @@ printf '6.22.7\n  188858\n    login\n    bank/\n      bugfix\n' | git es -n
   apart from the main tree.
 - **Who:** lead and systems-analyst (a version: human only).
 
+### git promover
+
+- **Syntax:** `git promover <ot> --version <v> [-n]` (alias `git promote`)
+- **Does:** moves the nightly OT tree `nightly/<ot>/...` to `<v>/<ot>/...`: every branch is
+  replayed on top of `<v>/ORIGINAL` (children on top of their moved parent, messages and authors
+  kept), then ONE atomic push creates the new names and deletes the old ones (never a force
+  push). Refused, with nothing changed, when the working tree is dirty, a branch of the tree is
+  checked out, the target exists, `<v>/ORIGINAL` is missing or a commit conflicts (rebase it by
+  hand inside nightly first). `-n` shows the plan only.
+- **Use it when:** an experiment of the nightly line (`nightly/ORIGINAL`, see GIT-WORKFLOW) must
+  reach `develop`: it travels through a version like any OT. `git release` / `git publicar`
+  refuse on `nightly/...` and point here.
+- **Who:** human or lead.
+
 ### git arbol
 
 - **Syntax:** `git arbol [prefix] [--limpiar [--yes]]`

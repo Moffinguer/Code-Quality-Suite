@@ -307,6 +307,7 @@ cmd_integra() {
 	is_mainline "$cur" && die "'$cur' is a mainline branch; nothing to integrate"
 	parent="$(parent_branch "$cur")"
 	[ -n "$parent" ] || die "'$cur' has no parent"
+	[ "$parent" != "$QS_BR_NIGHTLY/$QS_BR_LEAF" ] || die "'$cur' is an OT of $QS_BR_NIGHTLY: it reaches $QS_BR_MAINLINE through a version: git promover $(branch_ot "$cur") --version <v>"
 	si_integra_refuse "$cur" "$parent" || exit 1 # SPIKE, ATTEMPT, REVIEW, QUARANTINE, CHECKPOINT never go up
 	require_clean
 	fetch_origin

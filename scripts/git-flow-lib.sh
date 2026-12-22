@@ -44,7 +44,7 @@ qs_policy_defaults() {
 	QS_DATA_CLASS=internal
 	QS_COMMIT_CHARSET=ascii QS_COMMIT_TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 	QS_COMMIT_SUBJECT_MAX=50 QS_COMMIT_CONVENTIONAL=1 QS_COMMIT_FILES=block
-	QS_BR_ENFORCE=block QS_BR_LEAF=ORIGINAL QS_BR_MAINLINE=develop QS_BR_PROTECTED='main master develop'
+	QS_BR_ENFORCE=block QS_BR_LEAF=ORIGINAL QS_BR_MAINLINE=develop QS_BR_PROTECTED='main master develop' QS_BR_NIGHTLY=nightly
 	QS_BR_SEGMENT='^[A-Za-z0-9][A-Za-z0-9_-]*$' QS_BR_LEAF_MERGE=merge QS_BR_REQUIRE_CHILDREN=1
 	QS_BR_FLOW=squash QS_BR_OT_REF='refs/ot/{version}/{ot}' QS_BR_TESTING=TESTING QS_BR_PUBLISH=1
 	QS_BR_TAG='{version}' QS_BR_TAG_LEVEL=1 QS_BR_LEVELS=2 QS_BR_ALLOW=0
@@ -271,9 +271,14 @@ _br_level_re() {
 	local v="QS_BR_LEVEL_$1"
 	printf '%s' "${!v:-$QS_BR_SEGMENT}"
 }
-# is_mainline BRANCH: whether BRANCH is protected or the mainline. Returns: 0 yes, 1 no.
+# is_mainline BRANCH: whether BRANCH is protected, the mainline or the base of the nightly line. Returns: 0 yes, 1 no.
 is_mainline() {
-	case " $QS_BR_PROTECTED $QS_BR_MAINLINE " in *" $1 "*) return 0 ;; esac
+	case " $QS_BR_PROTECTED $QS_BR_MAINLINE ${QS_BR_NIGHTLY:-nightly}/$QS_BR_LEAF " in *" $1 "*) return 0 ;; esac
+	return 1
+}
+# is_nightly BRANCH: whether BRANCH is the nightly line itself or lives under it. Returns: 0 yes, 1 no.
+is_nightly() {
+	case "$1" in "${QS_BR_NIGHTLY:-nightly}" | "${QS_BR_NIGHTLY:-nightly}"/*) return 0 ;; esac
 	return 1
 }
 # is_parent_branch BRANCH: whether BRANCH is a folder ORIGINAL (not the bare leaf). Returns: 0 yes, 1 no.
@@ -438,6 +443,8 @@ valid_branch_name() {
 			echo "'$QS_BR_LEAF' can only be the last segment"
 			return 1
 		fi
+		# why: the nightly line replaces the version as first segment (that exact name only)
+		[ "$i" -eq 1 ] && [ "$seg" = "${QS_BR_NIGHTLY:-nightly}" ] && continue
 		rx="$(_br_level_re "$i")"
 		printf '%s' "$seg" | grep -qE -- "$rx" || {
 			echo "segment $i '$seg' does not match $rx"
@@ -515,7 +522,8 @@ configure_repo() {
 		convertir-padre:convertir-padre integra:integra subir:subir arbol:arbol \
 		estructura:estructura es:estructura changelog:changelog release:release \
 		publicar:publicar repo-files:repo-files ficheros-repo:repo-files \
-		nueva-version:nueva-version nv:nueva-version combinar:combinar; do
+		nueva-version:nueva-version nv:nueva-version combinar:combinar \
+		promover:promover promote:promover; do
 		git config "alias.${a%%:*}" "!bash '$suite/scripts/git-rama.sh' ${a#*:}"
 		claimed="$claimed${a%%:*} "
 	done
