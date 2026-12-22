@@ -1,6 +1,6 @@
 # Code Quality Suite
 
-<!-- qs:version --><a href="CHANGELOG.md"><img alt="version 7.2.0" src="https://img.shields.io/badge/version-7.2.0-blue"></a><!-- /qs:version -->
+<!-- qs:version --><a href="CHANGELOG.md"><img alt="version 8.0.0" src="https://img.shields.io/badge/version-8.0.0-blue"></a><!-- /qs:version -->
 
 Puerta de calidad determinista para tus repositorios: en cada **commit** y **push** comprueba la
 codificación, da formato y analiza el código, y **bloquea** la operación cuando no cumple las
