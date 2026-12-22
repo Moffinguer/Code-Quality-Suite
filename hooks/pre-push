@@ -55,10 +55,12 @@ check_ref() {
 			case "$entry" in 100755\ *) printf '%s\n' "${entry#*$'\t'}" ;; esac
 		done
 	} >"${STATE}/exec-files.txt"
-	local envf rc=0 rmount=() glevel=""
+	local envf rc=0 rmount=() glevel="" gscope=hunks
 	# why: a special branch (REFACTOR, QUARANTINE, CHECKPOINT...) is checked at the level of its type
 	if declare -F special_gate_level >/dev/null 2>&1 && [ "${QS_BR_ENFORCE:-block}" != off ]; then
 		glevel="$(special_gate_level "${PUSH_BRANCH:-}")"
+		gscope="$(special_gate_scope "${PUSH_BRANCH:-}")"
+		[ -n "$gscope" ] || gscope=hunks
 	fi
 	[ -f "$rules" ] && rmount=(-v "$(qs_hostpath "$rules"):/qs-rules.json:ro" -e QS_RULES=/qs-rules.json)
 	envf="$(qs_env_file "${HOOK_DIR}/quality-suite.env" "${STATE}/docker.env")"
@@ -67,7 +69,7 @@ check_ref() {
 	docker run "${QS_DOCKER_OPTS[@]}" ${QS_GIT_OPTS[@]+"${QS_GIT_OPTS[@]}"} --env-file "$(qs_hostpath "$envf")" ${rmount[@]+"${rmount[@]}"} \
 		-e QUALITY_MODE=check -e QS_STATE=/qs-state -e QS_EXEC_FILES=/qs-state/exec-files.txt \
 		-e QS_FILES_FROM=/qs-state/files.lst -e QUALITY_LOG_FILE=/qs-state/quality-suite.log \
-		-e QS_BASE_REV="$base" -e QS_BRANCH="${PUSH_BRANCH:-}" -e QS_GATE_LEVEL="$glevel" \
+		-e QS_BASE_REV="$base" -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-$gscope}" -e QS_BRANCH="${PUSH_BRANCH:-}" -e QS_GATE_LEVEL="$glevel" \
 		-v "$(qs_hostpath "$tree"):/workspace:ro" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 		"$QUALITY_SUITE_IMAGE" run || rc=$?
 	rm -f "$envf"
@@ -139,6 +141,17 @@ if qs_hook_flow_lib; then
 		fi
 	done
 	# --- end TESTING sandbox guard ---
+	# --- agent branch guard: agent/* is local only; push HEAD:<final> instead
+	for ref in ${REFS[@]+"${REFS[@]}"}; do
+		read -r local_ref local_sha remote_ref remote_sha <<<"$ref"
+		[ "$QS_BR_ENFORCE" = off ] && break
+		[ "$local_sha" = "$Z40" ] && continue
+		case "$remote_ref" in refs/heads/agent/*)
+			echo "[quality-suite] pre-push: '${remote_ref#refs/heads/}' is a local agent branch and is never pushed; push HEAD:<final branch> instead." >&2
+			[ "$QS_BR_ENFORCE" = block ] && exit 1
+			;;
+		esac
+	done
 	# --- special branch guard (branches.special): push: never (CHECKPOINT) is refused; push_checks:
 	# full (MIGRATION) runs the full build after the checks below
 	SP_FULL=0
@@ -172,7 +185,10 @@ if qs_hook_flow_lib; then
 	for ref in ${REFS[@]+"${REFS[@]}"}; do
 		[ "$QS_BR_ENFORCE" = off ] && break
 		read -r local_ref local_sha remote_ref remote_sha <<<"$ref"
-		case "$local_ref" in refs/heads/*) b="${local_ref#refs/heads/}" ;; *) continue ;; esac
+		# why: the rules judge the REMOTE branch the push writes, whatever the source is (a sha pushed as
+		# <sha>:refs/heads/x skipped every rule); a sha source is a deliberate plumbing push (git
+		# bug-conocido) and keeps the behind-parent bypass
+		case "$remote_ref" in refs/heads/*) b="${remote_ref#refs/heads/}" ;; *) continue ;; esac
 		[ "$local_sha" = "$Z40" ] && continue
 		if ! why="$(valid_branch_name "$b")"; then
 			br_err "branch '$b' does not follow <version>/<ot>/.../$QS_BR_LEAF: $why"
@@ -191,7 +207,7 @@ if qs_hook_flow_lib; then
 			fi
 		elif is_ot_release_branch "$b"; then
 			: # why: an OT RELEASE is frozen at its OT release; the version release rebases it
-		elif [ "${QUALITY_SKIP_PARENT_CHECK:-0}" != 1 ]; then
+		elif [ "${QUALITY_SKIP_PARENT_CHECK:-0}" != 1 ] && [ "${local_ref#refs/heads/}" != "$local_ref" ]; then
 			p="$(parent_branch "$b")"
 			ptip="$(best_ref "$p" || true)"
 			if [ -n "$ptip" ] && ! git merge-base --is-ancestor "$ptip" "$local_sha"; then

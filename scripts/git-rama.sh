@@ -79,6 +79,12 @@
 #                         one already holds (ancestor, commits listed in its history, or the same
 #                         changes) is not squashed again; --contenida <v1,v2...> says so by hand for
 #                         versions whose content the later one took in with its own resolution
+#   git promover <ot> --version <v>
+#   (git promote)         moves the nightly OT tree 'nightly/<ot>/...' to '<v>/<ot>/...', every
+#                         branch replayed on top of '<v>/ORIGINAL' (children on their moved parent);
+#                         one atomic push creates the new names and deletes the old, never a force
+#                         push. Refused, nothing changed, on a dirty tree, a conflict or an
+#                         existing target. -n: only the plan. release/publicar refuse on nightly.
 #   git repo-files [NAME] the standard repository files that are missing (README, CHANGELOG, VERSION,
 #                         CONTRIBUTING, ... DEVELOPMENT), filled from git history and pom.xml; never
 #                         overwrites; --force NAME regenerates one; -n shows the plan
@@ -111,12 +117,13 @@ qs_policy_load
 die() { QS_TAG=rama qs_die "$@"; }
 # say MESSAGE...: print "[rama] <message>" to stdout (wrapper over qs_say). Return value: 0.
 say() { QS_TAG=rama qs_say "$@"; }
-YES=0 FORCE=0 FROM="" MIGRACION=0 MSG=() ARGS=()
+YES=0 FORCE=0 KEEP=0 FROM="" MIGRACION=0 MSG=() ARGS=()
 # shellcheck disable=SC2034 # MIGRACION is read by rama/branch.sh
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 	--yes | -y) YES=1 ;;
 	--force) FORCE=1 ;;
+	--keep) KEEP=1 ;;
 	--migracion) MIGRACION=1 ;;
 	--from)
 		[ "$#" -ge 2 ] || die "--from needs a branch"
@@ -156,6 +163,9 @@ shift || true
 . "$DIR/rama/combine.sh"
 # shellcheck disable=SC1091
 . "$DIR/rama/repofiles.sh"
+# shellcheck disable=SC1091
+. "$DIR/rama/promote.sh"
+case "$CMD" in release | publicar | publish) nightly_refuse "$@" ;; esac
 case "$CMD" in
 nueva-padre | np) cmd_nueva padre "$@" ;;
 nueva-final | nr) cmd_nueva final "$@" ;;
@@ -170,6 +180,7 @@ publicar | publish) cmd_publicar "$@" ;;
 nueva-version | nv) cmd_nueva_version "$@" ;;
 combinar | combine) cmd_combinar "$@" ;;
 repo-files | ficheros-repo) cmd_repo_files "$@" ;;
+promover | promote) cmd_promover "$@" ;;
 *)
 	awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
 	exit 2

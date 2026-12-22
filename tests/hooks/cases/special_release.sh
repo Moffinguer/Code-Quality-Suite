@@ -44,7 +44,7 @@ git show-ref --verify -q "refs/heads/$OT/CHECKPOINT-t1" && ok "SR1: the preview 
 
 # --- SR2 the release
 out="$(git release --ot "$OT" --yes 2>&1)" || fail "SR2: OT release: $out"
-git for-each-ref --format='%(refname)' | grep -q "CHECKPOINT" && fail "SR2: a CHECKPOINT ref is left (local, origin or unmerged)" ||
+git for-each-ref --format='%(refname)' | grep "CHECKPOINT" >/dev/null && fail "SR2: a CHECKPOINT ref is left (local, origin or unmerged)" ||
 	ok "SR2: a local CHECKPOINT is not archived and never pushed"
 [ -z "$(git ls-remote origin '*CHECKPOINT*')" ] && ok "SR2: origin has no CHECKPOINT" || fail "SR2: CHECKPOINT on origin"
 grep -q "CHECKPOINT-t1, was at $sha_ck: git branch $OT/CHECKPOINT-t1 $sha_ck" <<<"$out" &&
@@ -54,7 +54,7 @@ grep -q "SPIKE, was at $sha_sp: git branch $OT/SPIKE $sha_sp" <<<"$out" && ok "S
 for n in REVIEW-t1 QUARANTINE-t1 SPIKE; do
 	git show-ref --verify -q "refs/heads/$OT/$n" && fail "SR2: $n kept locally"
 	[ -z "$(git ls-remote origin "refs/heads/$OT/$n")" ] || fail "SR2: $n kept on origin"
-	git show-ref | grep -q "unmerged/.*$n" && fail "SR2: $n set aside"
+	git show-ref | grep "unmerged/.*$n" >/dev/null && fail "SR2: $n set aside"
 	grep -q "$OT/$n, was at" <<<"$out" || fail "SR2: no restore line for $n"
 done
 ok "SR2: REVIEW, QUARANTINE and SPIKE are deleted locally and on origin with a restore line"

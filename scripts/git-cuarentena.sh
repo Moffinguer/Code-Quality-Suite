@@ -168,7 +168,7 @@ cmd_aceptar() {
 	git show-ref --verify -q "refs/heads/$QR_TASK" || qr_die "no local branch $QR_TASK"
 	cur="$(current_branch || true)"
 	if [ "$cur" != "$QR_TASK" ]; then
-		if git worktree list --porcelain | grep -qx "branch refs/heads/$QR_TASK"; then
+		if git worktree list --porcelain | grep -x "branch refs/heads/$QR_TASK" >/dev/null; then
 			qr_die "$QR_TASK is checked out in another worktree: switch there and run again"
 		fi
 		git switch -q "$QR_TASK" || qr_die "cannot switch to $QR_TASK"

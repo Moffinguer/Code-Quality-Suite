@@ -9,6 +9,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 suite="$(cd "$here/.." && pwd)"
 # shellcheck source=scripts/qs-common.sh
 . "$here/qs-common.sh"
+# shellcheck source=scripts/qs-link.sh
+. "$here/qs-link.sh"
 repo="${1:-$(git rev-parse --show-toplevel)}"
 src="$repo/.agents/skills"
 dst="$repo/.claude/skills"
@@ -21,6 +23,7 @@ for d in "$src"/*/; do
 	n="$(basename "$d")"
 	rm -rf "${dst:?}/$n"
 	cp -R "$d" "$dst/$n"
+	chmod -R u+w "$dst/$n" # why: a skill linked from the read-only shared home copies read-only
 done
 for d in "$dst"/*/; do [ -d "$src/$(basename "$d")" ] || rm -rf "$d"; done # removed upstream
 echo "[ai-sync] $(find "$src" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') skill(s) synced to .claude/skills"
@@ -120,6 +123,10 @@ if [ -d "$agents" ] && [ -f "$repo/opencode.json" ]; then
 	n=0
 	for f in "$agents"/*.md; do
 		[ -f "$f" ] || continue
+		# why: an agent linked from the shared home brings its own OpenCode file (a link, or the
+		# project's override): never write through that link nor replace the override
+		[ -L "$f" ] && [ -e "$oc/$(basename "$f")" ] && continue
+		[ -L "$oc/$(basename "$f")" ] && qs_unlink "$oc/$(basename "$f")"
 		BASH_RULES="$(oc_bash_rules "$(basename "$f" .md)")" awk -v me="$(basename "$f" .md)" '
       NR == 1 && /^---/ { fm = 1; next }
       fm && /^---/ {

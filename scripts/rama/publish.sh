@@ -187,6 +187,44 @@ publish_changelog_merge() {
 		}' "$1"
 }
 
+# publish_changelog_carry: solve a conflict of QS_BR_CHANGELOG at the stopped step of the RELEASE
+# rebase (flow = squash) the way git combinar does (combine_strip_section): the '## <REL_VERSION>'
+# section is stripped from develop's, the replayed commit's and its parent's file, the three are
+# merged (git merge-file) so what an OT commit did to the rest of the file is carried, and the
+# section of the replayed commit is put back in semver order (publish_changelog_merge). The
+# other conflicted files are not touched.
+# Arguments: none; reads REL_VERSION; runs at the top of the work tree during a stopped rebase.
+# Returns: 0 when the changelog is solved and staged; 1 when it is not in conflict, the flow is
+# not squash, the commit has no parent or the stripped files still conflict (nothing written).
+publish_changelog_carry() {
+	local gd t c f="${QS_BR_CHANGELOG:-}" s rc=0
+	[ "${QS_BR_FLOW:-merge}" = squash ] && [ -n "$f" ] || return 1
+	git diff --name-only --diff-filter=U | grep -xF -- "$f" >/dev/null || return 1
+	c="$(git rev-parse -q --verify REBASE_HEAD 2>/dev/null)" || return 1
+	git rev-parse -q --verify "$c^" >/dev/null || return 1
+	gd="$(git rev-parse --absolute-git-dir)/quality-suite"
+	t="$gd/publish-carry"
+	rm -rf "$t"
+	mkdir -p "$t"
+	for s in ours:HEAD base:"$c^" theirs:"$c"; do
+		# why: a side without the file (the commit creates it, or develop has none) is an empty file
+		if ! git cat-file -e "${s#*:}:$f" 2>/dev/null; then
+			: >"$t/${s%%:*}"
+			continue
+		fi
+		git show "$(CB_GD="$gd" combine_strip_section "$(git rev-parse "${s#*:}^{tree}")" "$REL_VERSION"):$f" >"$t/${s%%:*}" || rc=1
+	done
+	# why: a commit that creates the file (no base) adds nothing outside its section: develop's file wins
+	git cat-file -e "$c^:$f" 2>/dev/null || cp -- "$t/theirs" "$t/base"
+	[ "$rc" != 0 ] || git merge-file -q "$t/ours" "$t/base" "$t/theirs" 2>/dev/null || rc=1
+	if [ "$rc" = 0 ]; then
+		git show "$c:$f" >"$t/full" || rc=1
+		publish_changelog_merge "$t/ours" "$t/full" "$REL_VERSION" >"$f" && git add -- "$f" || rc=1
+	fi
+	rm -rf "$t"
+	return "$rc"
+}
+
 # publish_autosolve: solve the conflicts of the stopped step of the RELEASE rebase when the
 # commit being replayed is a release commit (RELEASE_COMMITS_RX) and every conflicted path is a
 # release file. Only release-owned text is solved: QS_BR_CHANGELOG keeps both entries in semver
@@ -284,7 +322,10 @@ publish_rebase() {
 		fi
 	fi
 	while rebase_in_progress; do
-		if [ -n "$(git ls-files -u)" ]; then publish_autosolve || publish_stopped; fi
+		if [ -n "$(git ls-files -u)" ]; then
+			publish_changelog_carry || true
+			[ -z "$(git ls-files -u)" ] || publish_autosolve || publish_stopped
+		fi
 		# why: a step whose solution (made here or by hand, then git add) equals develop has nothing
 		# left to commit, and git rebase --continue refuses it; unstaged edits are never skipped
 		if git diff --cached --quiet && git diff --quiet; then
@@ -358,6 +399,20 @@ publish_message() {
 	echo "Refs: $REL_RELEASE -> $QS_BR_MAINLINE"
 	echo "Squashed: $REL_RELEASE $(git rev-parse "$tip^{commit}")"
 	git log --reverse --format=%B "$tip" "^$base" -- | grep '^Squashes: ' | awk '!seen[$0]++' || true
+	publish_versions_trailer "$base" "$tip"
+}
+
+# publish_versions_trailer <base> <tip>: one 'Versions: <tag> <RELEASE tip sha>' line per version
+# a combined RELEASE absorbed, read from the Squashes: lines git combinar wrote (never recomputed);
+# nothing for a release that combined no version. The tag is the one git release put on that tip.
+# Arguments: $1 the develop commit; $2 the RELEASE tip. Output: the lines. Returns: 0.
+publish_versions_trailer() {
+	local base="$1" tip="$2" b sha
+	while read -r b sha; do
+		case "$b" in */"$QS_BR_RELEASE_LEAF") ;; *) continue ;; esac
+		[ "${b%/"$QS_BR_RELEASE_LEAF"}" != "$REL_VERSION" ] || continue
+		echo "Versions: $(combine_absorbed_tag "${b%/"$QS_BR_RELEASE_LEAF"}") $sha"
+	done < <(git log --reverse --format=%B "$tip" "^$base" -- | sed -n 's/^Squashes: \([^ ]*\) \([0-9a-f]\{40\}\)[[:space:]]*$/\1 \2/p' | awk '!seen[$0]++')
 }
 
 # publish_commit <base> <tip>: ONE single-parent commit on develop with the tree of <tip> (the
@@ -508,7 +563,7 @@ publish_squash() {
 	[ -n "$base" ] || die "'$QS_BR_MAINLINE' does not exist"
 	base="$(git rev-parse "$base^{commit}")"
 	dev="$(git rev-parse -q --verify "refs/heads/$QS_BR_MAINLINE" || true)"
-	if [ -n "$dev" ] && git log -1 --format=%B "$dev" | grep -qxF "Squashed: $REL_RELEASE $tip"; then
+	if [ -n "$dev" ] && git log -1 --format=%B "$dev" | grep -xF "Squashed: $REL_RELEASE $tip" >/dev/null; then
 		landed=1 # resumed after the develop commit
 	fi
 	remote="$(publish_remote_tag)"
@@ -550,7 +605,8 @@ publish_squash() {
 		git checkout -q "$QS_BR_MAINLINE"
 	fi
 	publish_tag "$dev"
-	if [ -z "$remote" ] && ! publish_push; then
+	# why: a tag already on origin (resume after a partial run) must not skip the push of develop
+	if ! publish_push; then
 		die "push failed: $QS_BR_MAINLINE and $REL_TAG are ready locally and $REL_RELEASE is kept. Fix the push and run git publicar --version $REL_VERSION again (it resumes)"
 	fi
 	git branch -q -D "$REL_RELEASE"

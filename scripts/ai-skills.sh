@@ -70,7 +70,7 @@ add)
 	all="$(skills_in "$SRC")"
 	added=0
 	for want in "$@"; do
-		line="$(awk -F'\t' -v w="$want" '$1 == w' <<<"$all" | head -n1)"
+		line="$(awk -F'\t' -v w="$want" '$1 == w' <<<"$all" | sed -n 1p)"
 		[ -n "$line" ] || {
 			echo "[ai-skills] '$want' is not in $SRC_REPO (ai-skills.sh list $SRC_REPO)" >&2
 			continue

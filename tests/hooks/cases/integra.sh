@@ -17,7 +17,7 @@ parents_of() { git rev-list --parents -n1 "$1" | awk '{ print NF - 1 }'; }
 body_of() { git log -1 --format=%B "$1"; }
 
 # files_of REV: print only the "<status> <path>" lines of the Files: block of REV.
-files_of() { body_of "$1" | awk '$0 == "Files:" { on = 1; next } on && $0 == "" { exit } on'; }
+files_of() { body_of "$1" | awk '$0 == "Files:" { on = 1; next } on && $0 == "" { on = 0 } on'; }
 
 # gone BRANCH: succeed when BRANCH exists neither locally nor on origin.
 gone() {
@@ -140,6 +140,8 @@ git checkout -q "$V/ORIGINAL"
 out="$(git integra --yes -m "feat: version" 2>&1)" && fail "squash: version ORIGINAL integrated"
 grep -q 'git release' <<<"$out" && ok "squash: OT and version ORIGINALs refused, pointing to git release (I4)" ||
 	fail "squash: version refusal: $out"
+# why: integra pushes the ORIGINAL now; the hook case needs the OT ORIGINAL absent from origin
+git push -q origin ":refs/heads/$OT/ORIGINAL" 2>/dev/null || true
 out="$(.git/hooks/pre-rebase "$V/ORIGINAL" "$OT/ORIGINAL" 2>&1)" && fail "squash: pre-rebase let the OT ORIGINAL move"
 grep -q 'never rebase' <<<"$out" && ok "squash: pre-rebase still refuses to rebase the OT ORIGINAL" ||
 	fail "squash: OT pre-rebase: $out"
@@ -191,10 +193,10 @@ git integra --yes -m "feat(q): module q" >/dev/null 2>&1 || fail "squash2: integ
 [ "$(git log -1 --format='%(trailers:key=Norms,valueonly)' | sed '/^$/d')" = "none" ] &&
 	ok "squash: no Norms: in the commits gives 'Norms: none'" || fail "squash2: Norms none: $(body_of HEAD)"
 
-# declined deletion of a rebased branch: warn, print the safe command, never push by force silently
+# --keep (no deletion) of a rebased branch: warn, print the safe command, never push by force silently
 git checkout -q "$OT2/p"
 otip="$(git rev-parse "origin/$OT2/p")"
-out="$(git integra -m "feat(p): module p" 2>&1)" || fail "squash2: integra p: $out"
+out="$(git integra --keep -m "feat(p): module p" 2>&1)" || fail "squash2: integra p: $out"
 git rev-parse -q --verify "refs/heads/$OT2/p" >/dev/null && ! git merge-base --is-ancestor "origin/$OT2/p" "$OT2/p" &&
 	grep -q "WARNING.*rebased" <<<"$out" && grep -q "git push --force-with-lease origin $OT2/p" <<<"$out" &&
 	[ "$(git rev-parse "origin/$OT2/p")" = "$otip" ] && [ "$(git ls-remote origin "refs/heads/$OT2/p" | cut -f1)" = "$otip" ] &&
@@ -221,9 +223,9 @@ grep -q "WARNING.*$OT2/RF4/k" <<<"$out" && [ "$(git branch --show-current)" = "$
 git checkout -q "$OT2/ORIGINAL"
 printf 'l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\n' >same.txt && git add same.txt && git commit -q -m "chore: same.txt" || fail "squash2: same.txt"
 for s in s1 s2 s3; do git checkout -q "$OT2/ORIGINAL" && git nr "$s" >/dev/null || fail "squash2: nr $s"; done
-git checkout -q "$OT2/s1" && sed -i 's/^l1$/s1/' same.txt && git commit -qam "feat: s1 edits l1"
-git checkout -q "$OT2/s2" && sed -i 's/^l8$/s2/' same.txt && git commit -qam "feat: s2 edits l8"
-git checkout -q "$OT2/s3" && sed -i 's/^l1$/s3/' same.txt && git commit -qam "feat: s3 edits l1"
+git checkout -q "$OT2/s1" && sedi 's/^l1$/s1/' same.txt && git commit -qam "feat: s1 edits l1"
+git checkout -q "$OT2/s2" && sedi 's/^l8$/s2/' same.txt && git commit -qam "feat: s2 edits l8"
+git checkout -q "$OT2/s3" && sedi 's/^l1$/s3/' same.txt && git commit -qam "feat: s3 edits l1"
 git checkout -q "$OT2/s1" && git integra --yes -m "feat(s1): first" >/dev/null 2>&1 || fail "squash2: integra s1"
 git checkout -q "$OT2/s2" && git integra --yes -m "feat(s2): second" >/dev/null 2>&1 || fail "squash2: integra s2 (disjoint edits)"
 [ "$(sed -n '1p;8p' same.txt | tr '\n' ' ')" = "s1 s2 " ] && gone "$OT2/s2" &&

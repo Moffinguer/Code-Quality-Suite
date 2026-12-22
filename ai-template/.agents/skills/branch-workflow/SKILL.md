@@ -58,6 +58,7 @@ develop
 - OT RELEASE: `git release` inside an OT closes it (hidden ref `refs/ot/...`, subtree deleted).
 - version RELEASE: `git release --version <v>`, then `git publicar` into `develop`.
   `git changelog` previews; `git limpiar-unmerged` cleans the `unmerged/...` leftovers.
+  Every version keeps its tag and CHANGELOG section.
 - Delivery: `branches.delivery` (`auto`, `pr` or `push`) decides whether `git publicar` opens a pull request or pushes to `develop` directly. Checks, tags and hidden refs: `<SUITE>/docs/GIT-WORKFLOW.md`.
 - `git release`, `git publicar`, `git combinar`, `git changelog --escribir`: human only. Never
   edit `VERSION`, the `<version>` of pom.xml, CHANGELOG.md or the README badge by hand.

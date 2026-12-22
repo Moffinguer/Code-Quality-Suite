@@ -184,6 +184,8 @@ commands of its own.
 - A file that is not valid (bad JSON, wrong type, unknown level) blocks the commit and shows
   the line and column. Unknown languages and tools only warn.
 - `bash scripts/qs-run.sh --check <file>` reports findings without changing anything.
+- By default only the lines changed since `HEAD` are formatted and judged. `bash scripts/qs-run.sh --full <file>`
+  (or `QS_GATE_SCOPE=full`) judges the whole file: use it for a baseline cleanup or a FORMAT branch.
 - Each applied change is logged in `.git/quality-suite/quality-suite.log`.
 
 ### Where the complete list is

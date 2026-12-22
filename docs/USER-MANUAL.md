@@ -110,6 +110,42 @@ git instalar
 `git instalar` is idempotent: run it again whenever in doubt. Use it when a clone has no hooks
 or no aliases, or when `git actualizar-suite` could not re-point it.
 
+### 2.2.1 Pinned suite copy
+
+When the suite folder is a git checkout, `install.sh` does not point your repositories at it. It
+extracts the release tag named in `VERSION` into `$QS_HOME/suite/<version>/` (once per version;
+default `QS_HOME` is `~/.config/code-quality-suite`) and writes that folder as `QUALITY_SUITE_DIR`
+in each repository's `.git/hooks/quality-suite.env`. Switching branches in the suite checkout
+therefore never changes the hooks of your projects. A dirty tree installs the tag anyway with a
+warning; with no tag for `VERSION` it pins `HEAD` (folder `<version>-<sha>`) and refuses a dirty tree.
+`git actualizar-suite` moves every repository to the pinned copy of the new version. To work on
+the suite itself, point a repository at the working checkout: `./install.sh --dev <repo>` (or
+`QS_DEV_SUITE=1`).
+
+### 2.2.2 Shared AI home
+
+`install.sh` builds one folder per machine, `~/.code-quality-suite/shared`, with the skills, the
+Claude Code subagents and the OpenCode agents. Each repository links to it, item by item, instead
+of keeping its own copies. A new install replaces the shared files for every linked repository.
+`git ia --estado` shows each item as `link`, `copy`, `override`, `broken` or `missing`;
+`git ia --actualizar --reenlazar` repairs them. Your own files are never overwritten. `QS_SHARED=0`
+turns it off. Details: [GIT-COMMANDS.md, git ia](GIT-COMMANDS.md#git-ia) and
+[UPDATING.md](UPDATING.md#shared-ai-home-720).
+
+### 2.2.3 Installers
+
+Pending: written with the installers (`bootstrap.ps1`, `bootstrap.bat`, `bootstrap.command`).
+
+### 2.2.4 Support by OS
+
+| OS | Shell | Links into the shared home | Notes |
+| --- | --- | --- | --- |
+| Linux | bash (system) | symlinks | the reference platform |
+| Windows | Git Bash (Git for Windows) | symlink, else junction for folders, else copy | run from Git Bash; PowerShell alone is not supported |
+| macOS | bash 5 (`brew install bash`), first on PATH | symlinks | the bash 3.2 that ships with macOS is not supported |
+
+The gate runs its checks in Docker on all three systems: a Docker engine must be running.
+
 ### 2.3 Update the suite on this machine
 
 Unzip the new suite version, then:
@@ -440,9 +476,26 @@ name. The reference of each command is in [GIT-COMMANDS.md section 5](GIT-COMMAN
   git spike --llevar 7.1.1/188858/SPIKE 7.1.1/188858/login
   ```
 
+- **FORMAT (human).** A baseline cleanup: its commit and push gates judge whole files
+  (`QS_GATE_SCOPE=full`), not only the changed lines, so the formatter may touch any line of a
+  file. Other types keep the default scope (changed hunks).
+
 The commands above are described by the API reference of the suite ([../API.md](../API.md)
 section 4), which lists the aliases and their version. Check each one with `git ayuda <command>`
 before you rely on it in a script.
+
+#### Gate scope: changed hunks or whole files
+
+By default the gate formats and judges only the lines changed since `HEAD`, so old findings in a
+file you touch do not block you. Use the whole-file scope when a file must be made clean in one
+go, for example a baseline cleanup or a FORMAT branch:
+
+```bash
+bash scripts/qs-run.sh --full src/app.sh     # same as QS_GATE_SCOPE=full bash scripts/qs-run.sh src/app.sh
+```
+
+The whole-file scope is slower and reports every old finding of the file; keep it for cleanup
+work, not for an ordinary feature commit.
 
 ### 3.14 The merge flow (deprecated)
 

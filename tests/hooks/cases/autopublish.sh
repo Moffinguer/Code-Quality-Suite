@@ -68,7 +68,7 @@ git checkout -q 6.0.0/ot1/ORIGINAL
 git nr pb5 >/dev/null 2>&1
 grep -q '^PUSH prompt=0$' "$SPY" && grep -q 'refs/heads/6.0.0/ot1/pb5 ' "$SPY" && ok "PB5 pre-push saw the ref, GIT_TERMINAL_PROMPT=0" || fail "PB5 spy: $(cat "$SPY")"
 ! grep -rn -e '--no-verify' "$SUITE/scripts/git-rama.sh" "$SUITE"/scripts/rama/*.sh "$SUITE/scripts/git-testing.sh" "$SUITE/scripts/git-flow-lib.sh" |
-	grep -v '^[^:]*:[0-9]*:[[:space:]]*#' | grep -q 'git .*push' && ok "PB5 the scripts never push with --no-verify" || fail "PB5 --no-verify in a script"
+	grep -v '^[^:]*:[0-9]*:[[:space:]]*#' | grep 'git .*push' >/dev/null && ok "PB5 the scripts never push with --no-verify" || fail "PB5 --no-verify in a script"
 
 # --- PB2 off by environment and by policy
 : >"$SPY"
@@ -83,7 +83,7 @@ out="$(git nr off3 2>&1)"
 ! on_origin 6.0.0/ot1/off3 && ! grep -Eqi 'warn|stays local' <<<"$out" && ok "PB2 publish_on_create false: nothing on origin" || fail "PB2 policy: $out"
 git checkout -q 6.0.0/ot1/off3
 out="$(git subir 2>&1)" && published 6.0.0/ot1/off3 && ok "PB2 git subir publishes later with upstream" || fail "PB2 subir: $out"
-sed -i '/QS_BR_PUBLISH/d' .git/quality-suite/policy.env
+sedi '/QS_BR_PUBLISH/d' .git/quality-suite/policy.env
 git checkout -q 6.0.0/ot1/ORIGINAL
 
 # --- PB3 no remote
@@ -101,7 +101,7 @@ mv "$CASE_REPO.off" "$CASE_REPO.git"
 [ "$rc" = 0 ] && git rev-parse -q --verify refs/heads/6.0.0/ot1/offline >/dev/null && [ "$(git branch --show-current)" = 6.0.0/ot1/offline ] &&
 	grep -q 'WARN: 6.0.0/ot1/offline is not on origin' <<<"$out" && grep -q 'git subir' <<<"$out" &&
 	ok "PB4 offline: branch and checkout stay, WARN with git subir, exit 0" || fail "PB4 offline: rc=$rc $out"
-git arbol 6.0.0 2>/dev/null | grep 'ot1/offline' | grep -q '\[local\]' && ok "PB4 git arbol marks it [local]" || fail "PB4 arbol"
+git arbol 6.0.0 2>/dev/null | grep 'ot1/offline' | grep '\[local\]' >/dev/null && ok "PB4 git arbol marks it [local]" || fail "PB4 arbol"
 out="$(git subir 2>&1)" && published 6.0.0/ot1/offline && ok "PB4 git subir publishes it with upstream" || fail "PB4 subir: $out"
 git checkout -q 6.0.0/ot1/ORIGINAL
 : >"$FAILF"

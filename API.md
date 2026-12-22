@@ -102,7 +102,7 @@ terminal. Repository aliases are registered by `install.sh` (`configure_repo`); 
 | `clonar` | 4.2.1 | `git clonar <url> [folder]` | clone and set up (global) | [clonar](docs/GIT-COMMANDS.md#git-clonar) |
 | `iniciar` | 4.2.1 | `git iniciar [folder] [--sin-ia] [--remoto <url>]` | start a new project (global) | [iniciar](docs/GIT-COMMANDS.md#git-iniciar) |
 | `instalar` | 4.2.1 | `git instalar [repo]` | set up a clone already on disk (global) | [instalar](docs/GIT-COMMANDS.md#git-instalar) |
-| `ia` | 4.2.1 | `git ia [--actualizar]` | add or refresh the AI agent files (global) | [ia](docs/GIT-COMMANDS.md#git-ia) |
+| `ia` | 4.2.1 | `git ia [--actualizar [--reenlazar] \| --estado]` | add or refresh the AI agent files; links to the shared home (global) | [ia](docs/GIT-COMMANDS.md#git-ia) |
 | `ayuda` | 4.2.1 | `git ayuda [command]` | print the manual (global) | [ayuda](docs/GIT-COMMANDS.md#git-ayuda) |
 | `actualizar-suite` | 4.2.1 | `git actualizar-suite [--status \| --langs "..." \| --lazy \| --yes]` | update the suite on this machine (global) | [actualizar-suite](docs/GIT-COMMANDS.md#git-actualizar-suite) |
 | `testing` | 5.0.0-RC1 | `git testing crear \| estado \| repartir ...` | try several branches together in a sandbox | [testing](docs/GIT-COMMANDS.md#git-testing) |

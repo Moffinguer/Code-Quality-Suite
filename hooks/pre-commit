@@ -49,12 +49,14 @@ grep -qx '/.quality-rules.json' "$EXCL" 2>/dev/null || {
 # Special branch rules (branches.special, 6.0.0): paths of the type, changelog and badge only on
 # DOCS (refused here, before any tool runs), and the gate level of the type (QS_GATE_LEVEL).
 SP_LEVEL=""
+SP_SCOPE=""
 # why: qs_policy_load sets QS_BR_ENFORCE in this shell; the earlier subshell only checks the stamp
 # shellcheck disable=SC2031
 if qs_hook_flow_lib; then
 	SP_BRANCH="$(git branch --show-current 2>/dev/null || true)"
 	if [ -n "$SP_BRANCH" ] && [ "${QS_BR_ENFORCE:-block}" != off ]; then
 		SP_LEVEL="$(special_gate_level "$SP_BRANCH")"
+		SP_SCOPE="$(special_gate_scope "$SP_BRANCH")"
 		if ! special_in_progress; then
 			SP_FILES=()
 			while IFS= read -r -d '' f; do SP_FILES+=("$f"); done < <(git diff --cached --name-only -z --diff-filter=ACMRD)
@@ -106,19 +108,15 @@ git diff --cached --raw -z --diff-filter=ACMR | {
 
 # Partially staged files: set the unstaged edits aside so the check sees the commit content.
 PATCH="${STATE}/unstaged.patch"
+ASIDE=0 # why: 1 only once the edits are really set aside (a signal before that restores nothing)
 INDEX_TREE="$(git write-tree)"
-git diff --binary --no-color --no-ext-diff >"$PATCH" || true
-if [ -s "$PATCH" ]; then
-	cp "$PATCH" "${STATE}/unstaged.backup.patch" # why: a copy survives even a killed hook
-	git diff --name-only -z | xargs -0 git checkout -- 2>/dev/null || true
-fi
 # restore_unstaged: put the set-aside unstaged edits back after the check.
 # Arguments: none (uses PATCH, INDEX_TREE and STATE from the caller). Return value: 0 when
 # restored (or nothing was set aside), 1 when the edits overlap the formatter changes; in that
 # case the whole commit state is rolled back and the message tells the user what to do.
 # Errors: the patch and the formatter overlap prints a message to stderr; no exit is forced.
 restore_unstaged() {
-	[ -s "$PATCH" ] || return 0
+	[ "$ASIDE" = 1 ] && [ -s "$PATCH" ] || return 0
 	if git apply --whitespace=nowarn "$PATCH" 2>/dev/null; then
 		rm -f "$PATCH" "${STATE}/unstaged.backup.patch"
 		return 0
@@ -128,13 +126,24 @@ restore_unstaged() {
 	git read-tree "$INDEX_TREE"
 	git checkout -- . 2>/dev/null || true
 	git apply --whitespace=nowarn "$PATCH" && rm -f "$PATCH" "${STATE}/unstaged.backup.patch"
+	[ ! -s "${STATE}/unstaged.backup.patch" ] || echo "[quality-suite] Your unstaged edits are saved in ${STATE}/unstaged.backup.patch (git apply it)." >&2
 	echo "[quality-suite] The formatter changes overlap your unstaged edits; nothing was changed." >&2
 	echo "  Stage the whole file (git add) or set the rest aside (git stash --keep-index), then commit again." >&2
 	return 1
 }
 
-# why: whatever happens below, the user's unstaged edits come back
+# why: whatever happens below (success, gate failure, error, signal) the unstaged edits come back;
+# the traps are armed BEFORE the edits are set aside, so no exit path can lose them.
 trap 'restore_unstaged >/dev/null 2>&1 || true' EXIT
+trap 'restore_unstaged >/dev/null 2>&1 || true; exit 130' INT
+trap 'restore_unstaged >/dev/null 2>&1 || true; exit 143' TERM HUP
+
+git diff --binary --no-color --no-ext-diff >"$PATCH" || true
+if [ -s "$PATCH" ]; then
+	cp "$PATCH" "${STATE}/unstaged.backup.patch" # why: a copy survives even a killed hook
+	git diff --name-only -z | xargs -0 git checkout -- 2>/dev/null || true
+	ASIDE=1
+fi
 
 ENVF="$(qs_env_file "$ENV_FILE" "${STATE}/docker.env")"
 qs_docker_opts
@@ -143,7 +152,7 @@ rc=0
 docker run "${QS_DOCKER_OPTS[@]}" ${QS_GIT_OPTS[@]+"${QS_GIT_OPTS[@]}"} --env-file "$(qs_hostpath "$ENVF")" \
 	-e QUALITY_MODE=fix -e QS_PERSIST=1 -e QS_STATE=/qs-state -e QS_EXEC_FILES=/qs-state/exec-files.txt \
 	-e QS_FILES_FROM=/qs-state/files.lst -e QUALITY_LOG_FILE=/qs-state/quality-suite.log \
-	-e QS_BASE_REV=HEAD -e QS_GATE_LEVEL="$SP_LEVEL" -e QS_SCHEMA_REF="$(qs_schema_uri)" -e QS_BRANCH="$(git branch --show-current 2>/dev/null || true)" \
+	-e QS_BASE_REV=HEAD -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-${SP_SCOPE:-hunks}}" -e QS_GATE_LEVEL="$SP_LEVEL" -e QS_SCHEMA_REF="$(qs_schema_uri)" -e QS_BRANCH="$(git branch --show-current 2>/dev/null || true)" \
 	-v "$(qs_hostpath "$REPO_ROOT"):/workspace" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 	"$QUALITY_SUITE_IMAGE" run || rc=$?
 rm -f "$ENVF"
@@ -151,6 +160,24 @@ rm -f "$ENVF"
 # why: formatting and identifying marks (shebang/modeline) belong to this commit.
 git add --pathspec-from-file="$LIST" --pathspec-file-nul 2>/dev/null || true
 restore_unstaged || rc=1
+
+# why: a shebang file committed as 100644 does not run on Linux or macOS, and git on Windows
+# never sets the executable bit by itself. QS_EXEC_BITS=0 turns this off.
+# mark_executable: set the executable bit (index and working tree) on the staged files that start
+# with "#!" and are recorded as 100644. Arguments: none (reads LIST). Return value: 0; a file
+# that cannot be marked is left as it is.
+mark_executable() {
+	local f meta
+	while IFS= read -r -d '' f; do
+		meta="$(git --literal-pathspecs ls-files -s -- "$f")"
+		case "$meta" in "100644 "*) ;; *) continue ;; esac
+		[ "$(git cat-file blob ":$f" | head -c 2)" = "#!" ] || continue
+		git --literal-pathspecs update-index --chmod=+x -- "$f" || continue
+		chmod +x "$f" 2>/dev/null || true
+		echo "[quality-suite] $f: has a shebang, marked executable (100755)."
+	done <"$LIST"
+}
+if [ "$rc" -eq 0 ] && [ "${QS_EXEC_BITS:-1}" != 0 ]; then mark_executable; fi
 
 if [ "$rc" -ne 0 ]; then
 	qs_result pre-commit "${#STAGED[@]} file(s)" fix ERROR "commit aborted"

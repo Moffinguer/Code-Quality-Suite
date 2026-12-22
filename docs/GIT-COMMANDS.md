@@ -109,7 +109,7 @@ git add -A && git commit -m "chore: initial project skeleton"
 
 ### git ia
 
-- **Syntax:** `git ia [--actualizar]`
+- **Syntax:** `git ia [--actualizar [--reenlazar] | --estado] [repo]`
 - **Does:** adds the AI agent files: `AGENTS.md` (+ `CLAUDE.md`, `GEMINI.md`), skills in
   `.agents/skills` (copied to `.claude/skills`), Claude Code and OpenCode subagents, the hook that
   runs the gate after every agent edit, `knowledge/`. Writes the `.gitignore` block that keeps all
@@ -120,8 +120,38 @@ git add -A && git commit -m "chore: initial project skeleton"
   `AGENTS.md`, `CLAUDE.md`, `opencode.json`, `knowledge/` or `dev_documents/`. It also adds
   the four `dev_documents/` templates (Requirements, Functional_Design, Technical_Design, Tests)
   when missing; filled documents are never overwritten, not even by `--actualizar`.
+- **Shared home:** when `~/.code-quality-suite/shared` exists (built by `install.sh`, see
+  below), each skill folder and each agent file is a **link** into it instead of a copy.
+  - Items: one link per `.agents/skills/<skill>` folder, one per `.claude/agents/<f>.md` and one
+    per `.opencode/agents/<f>.md` file. Never the whole folder, so your own skills and agents
+    sit next to the suite's.
+  - Link kind: symlink first; on Windows a folder falls back to a junction, and a file (agent) to
+    a copy. `QS_LINK_MODE=symlink|junction|copy` forces one kind; a forced kind that fails leaves the
+    item unlinked, with no fallback to another kind.
+  - Linked files are read-only: editing one changes every repository that links it.
+  - `.claude/skills/` is always a plain copy, made by `ai-sync.sh` from `.agents/skills`, because
+    Claude Code reads only that folder.
+- **Override:** a real file or folder where a link is expected is yours. `git ia` never
+  overwrites it, not even with `--actualizar`. To take an item back, delete the override and run
+  `git ia`.
+- **`--estado`:** prints one line per item: `<state> <path>`, with state:
+  - `link`: a symlink or a junction into the shared home (a junction is printed as `link` too);
+  - `copy`: a plain copy identical to the shared item (no shared home in use, or a copy fallback);
+  - `override`: a real file or folder that differs from the shared item; never touched;
+  - `broken`: a link whose target no longer exists (the home moved or was deleted);
+  - `missing`: an item of the shared home that the repository does not have.
+  Without a shared home in use (`QS_SHARED=0`, or the home not built) it prints that every file is
+  a plain copy, and lists only the broken links.
+- **`--actualizar`:** links the `missing` and `broken` items, re-links `copy` items, and re-points
+  a link that points to another home. Links and overrides stay as they are.
+- **`--actualizar --reenlazar`:** also turns an **override** back into a link when it is an old
+  copy you never edited: every file of it matches a version the shared history has shipped. An
+  override that matches no shared version stays.
+- **`QS_SHARED=0`:** every item is a plain copy, as before the shared home. Set it for one command
+  (`QS_SHARED=0 git ia`), or for `install.sh` to skip building the home. There is no config key.
 - **Use it when:** after `git iniciar`/`git clonar` on a machine with agents, after a suite
-  update (`git actualizar-suite` runs `--actualizar` itself), or when agent files were committed.
+  update (`git actualizar-suite` runs `--actualizar` itself), when `--estado` shows `broken` or
+  `missing`, or when agent files were committed.
 - **Who:** human.
 
 ### git ayuda
@@ -133,6 +163,8 @@ git add -A && git commit -m "chore: initial project skeleton"
 ### git actualizar-suite
 
 - **Syntax:** `git actualizar-suite [--status | --langs "java python" | --lazy | --yes]`
+- **Pinned copy:** repositories are moved to the copy of the new version under `$QS_HOME/suite/`; for
+  the suite's own repository run `install.sh --dev` instead (points at the checkout).
 - **Does:** after unzipping a new suite version: removes every suite image, builds the new base,
   re-points every repository (hooks, aliases, AI files), runs the machine setup again, and applies
   the rules-file migration to each registered repository. The first commit in each repository
@@ -203,6 +235,20 @@ printf '6.22.7\n  188858\n    login\n    bank/\n      bugfix\n' | git es -n
   apart from the main tree.
 - **Who:** lead and systems-analyst (a version: human only).
 
+### git promover
+
+- **Syntax:** `git promover <ot> --version <v> [-n]` (alias `git promote`)
+- **Does:** moves the nightly OT tree `nightly/<ot>/...` to `<v>/<ot>/...`: every branch is
+  replayed on top of `<v>/ORIGINAL` (children on top of their moved parent, messages and authors
+  kept), then ONE atomic push creates the new names and deletes the old ones (never a force
+  push). Refused, with nothing changed, when the working tree is dirty, a branch of the tree is
+  checked out, the target exists, `<v>/ORIGINAL` is missing or a commit conflicts (rebase it by
+  hand inside nightly first). `-n` shows the plan only.
+- **Use it when:** an experiment of the nightly line (`nightly/ORIGINAL`, see GIT-WORKFLOW) must
+  reach `develop`: it travels through a version like any OT. `git release` / `git publicar`
+  refuse on `nightly/...` and point here.
+- **Who:** human or lead.
+
 ### git arbol
 
 - **Syntax:** `git arbol [prefix] [--limpiar [--yes]]`
@@ -256,6 +302,8 @@ origin) nothing else can be created in it. The commands below are described when
 
 - **Syntax:** `git formatear [paths]` (stub: not available yet; creates `<node>/FORMAT`)
 - **Who:** human only.
+- **Gate:** the commits and pushes of a FORMAT branch are judged on whole files
+  (`QS_GATE_SCOPE=full`); other branches judge the changed lines only.
 
 ### git spike
 
@@ -296,9 +344,10 @@ origin) nothing else can be created in it. The commands below are described when
 
 ### git integra
 
-- **Syntax:** `git integra [-m "<subject>" [-m "<body>"]] [--force] [--yes]`
+- **Syntax:** `git integra [-m "<subject>" [-m "<body>"]] [--force] [--keep] [--yes]`
 - **Does:** (flow squash) final branch -> its `ORIGINAL`: rebased onto it, then **one squash
-  commit**; the branch is then deleted locally and on origin (confirmation, `--yes` skips it).
+  commit**; the branch is then deleted locally and on origin, by default and without asking, in
+  one atomic push of the `ORIGINAL` and the deletion (`--keep` keeps it).
   `<F>/ORIGINAL` -> its parent `ORIGINAL` once all its children are in (`--force` skips that
   check): rebased onto the parent, then squashed into it. Refused for an OT `ORIGINAL` and a
   `<v>/ORIGINAL`: use `git release`. Refused for a `<F>/ORIGINAL` checked out in another worktree.
@@ -393,7 +442,9 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
   and `git release --reset --version <v> [--yes]`
 - **Does:**
   - **Inside `<v>/<ot>/...` (or `--ot`): the OT release.** Checks that every branch of the OT is
-    integrated (others are set aside as `unmerged/<name>`). Creates `<v>/<ot>/RELEASE` at the OT
+    integrated (others are set aside as `unmerged/<name>`); it lists the finals whose content is
+    already in the ORIGINAL as safe to delete (a kept final with a stale origin copy included) and
+    deletes them with the tree. Creates `<v>/<ot>/RELEASE` at the OT
     ORIGINAL tip with one `docs(changelog)` commit (one line per change, `(<hash>; <ot>)`), writes the
     hidden ref `refs/ot/<v>/<ot>` (`branches.ot_ref`, no tag) at the OT ORIGINAL tip, pushes RELEASE and the
     ref, deletes the OT subtree. Resumable.

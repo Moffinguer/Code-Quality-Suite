@@ -8,6 +8,9 @@
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
+. "$SCRIPT_DIR/scripts/require-bash.sh"
+qs_require_bash || exit 1
+# shellcheck disable=SC1091
 [ -f "$SCRIPT_DIR/bootstrap.config" ] && . "$SCRIPT_DIR/bootstrap.config"
 QUALITY_WORKSPACE="${QUALITY_WORKSPACE:-${CQS_WORKSPACE:-}}"
 
@@ -81,7 +84,7 @@ $end"
 }
 ensure_gitattributes
 
-"$SCRIPT_DIR/install.sh" "$REPO"
+bash "$SCRIPT_DIR/install.sh" "$REPO"
 
 # why: pre-install the tools of the languages already in the repository, so the first commit
 # is fast. Versions not found in the project are asked once (they end up in .quality-rules.json).

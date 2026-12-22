@@ -14,13 +14,13 @@ arbol_testing_sources() {
 	m="$(git log --first-parent -n1 --format=%H --grep='^Testing-Create: ' "$ref" 2>/dev/null || true)"
 	[ -n "$m" ] || return 0
 	git log -n1 --format=%B "$m" |
-		awk '/^Sources:$/ { on = 1; next } on && NF == 0 { exit } on { printf "%s%s", sep, $1; sep = ", " }'
+		awk '/^Sources:$/ { on = 1; next } on && NF == 0 { on = 0 } on { printf "%s%s", sep, $1; sep = ", " }'
 }
 
 # checked_out_anywhere <branch>: succeed when <branch> is checked out in any worktree, this one
 # included. Arguments: $1 branch. Returns: 0 checked out, 1 otherwise.
 checked_out_anywhere() {
-	git worktree list --porcelain | grep -qxF "branch refs/heads/$1"
+	git worktree list --porcelain | grep -xF "branch refs/heads/$1" >/dev/null
 }
 
 # limpiar_verdict <branch> <original>: decide whether git arbol --limpiar may delete a branch.
@@ -262,7 +262,7 @@ cmd_arbol() {
 # always a parent; every other node is a final branch. A root line 'develop' (the mainline) is
 # allowed and ignored.
 parse_structure() { # stdin -> "P|F<TAB>node" lines, ancestors first, in input order
-	tr -d '\r' | awk -v leaf="$QS_BR_LEAF" -v main="$QS_BR_MAINLINE" '
+	tr -d '\r' | awk -v leaf="$QS_BR_LEAF" -v main="$QS_BR_MAINLINE" -v nightly="$QS_BR_NIGHTLY" '
     # add(node, par): awk helper. Records the path and its prefixes once, in order, and marks the
     # ancestors as parents; par marks the node itself. Arguments: node path; par. Errors: none.
     function add(node, par,   n, k, a, p) {
@@ -285,6 +285,8 @@ parse_structure() { # stdin -> "P|F<TAB>node" lines, ancestors first, in input o
       while (sp > 0 && sind[sp] >= w) sp--
       # why: a tree may start at develop; it is the root, not a branch to create
       if (t == main || t == "main" || t == "master") { spath[++sp] = ""; sind[sp] = w; next }
+      # why: the nightly line is a root like develop, but its children are named under it
+      if (t == nightly) { spath[++sp] = nightly; sind[sp] = w; next }
       pp = (sp > 0) ? spath[sp] : ""
       if (t == "") { if (pp != "") isp[pp] = 1; next }
       # why: an indented line may repeat the full path (git arbol) or give only the rest
@@ -293,7 +295,7 @@ parse_structure() { # stdin -> "P|F<TAB>node" lines, ancestors first, in input o
       add(full, par)
       spath[++sp] = full; sind[sp] = w
     }
-    END { for (i = 1; i <= cnt; i++) print (isp[order[i]] ? "P" : "F") "\t" order[i] }'
+    END { for (i = 1; i <= cnt; i++) if (order[i] != nightly) print (isp[order[i]] ? "P" : "F") "\t" order[i] }'
 }
 
 # exists_branch NAME: tell whether NAME is a local branch or an origin branch.

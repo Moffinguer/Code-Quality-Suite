@@ -196,7 +196,7 @@ ot_change_in() {
 	pid="$(git diff "$c^" "$c" | git patch-id --stable | cut -d' ' -f1)"
 	[ -n "$pid" ] || return 0
 	if git log -p --no-merges --format='commit %H' "$rev" ${REL_CL_BASE:+"^$REL_CL_BASE"} -- |
-		git patch-id --stable | cut -d' ' -f1 | grep -qxF "$pid"; then
+		git patch-id --stable | cut -d' ' -f1 | grep -xF "$pid" >/dev/null; then
 		return 0
 	fi
 	idx="$(mktemp)"
@@ -349,6 +349,11 @@ ot_release_analyse() {
 		tb="$(branch_tip "$b")"
 		p="$(nearest_original "$b")"
 		tp="$(branch_tip "$p")"
+		if [ "$tb" = diverged ] && [ "$tp" != diverged ] && ! is_parent_branch "$b" && rel_stale_integrated "$b" "$p"; then
+			# why: a final kept after git integra has a stale origin copy; its content is in the ORIGINAL
+			REL_OK+=("$b"$'\t'"$p (stale copy, content already in it)")
+			continue
+		fi
 		if [ "$tb" = diverged ] || [ "$tp" = diverged ]; then
 			REL_ERRORS+=("$([ "$tb" = diverged ] && echo "$b" || echo "$p"): local and origin diverged; run git subir on it first")
 			continue
@@ -436,7 +441,7 @@ ot_ref_create() {
 # ot_release_report: the checks and the plan of the OT release (preview and before running).
 # Arguments: none; reads the REL_* variables. Returns: 0.
 ot_release_report() {
-	local entry b p new i=1
+	local entry b p new safe i=1
 	rel_print_report "$REL_TOP is consistent (local/origin), contains $REL_VTOP and has its own commits" "contained in "
 	for entry in ${REL_SPECIAL[@]+"${REL_SPECIAL[@]}"}; do
 		IFS=$'\t' read -r b p new <<<"$entry"
@@ -454,6 +459,14 @@ ot_release_report() {
 		echo "$i. delete ${#REL_SPECIAL[@]} special branch(es) (on_release = delete), with the restore line of each"
 		i=$((i + 1))
 	fi
+	safe="$(for entry in ${REL_OK[@]+"${REL_OK[@]}"}; do
+		b="${entry%%$'\t'*}"
+		is_parent_branch "$b" || is_testing_branch "$b" || printf ' %s' "$b"
+	done)"
+	if [ -n "$safe" ]; then
+		echo "$i. safe to delete (content already in its ORIGINAL), deleted with the tree:$safe"
+		i=$((i + 1))
+	fi
 	echo "$i. $REL_TOP -> $REL_RELEASE with one commit \"$(ot_changelog_subject)\" ($QS_BR_CHANGELOG); $QS_BR_VERSION_FILE and the README badge untouched"
 	i=$((i + 1))
 	[ -n "$REL_OT_REF" ] && echo "$i. hidden ref $REL_OT_REF on $REL_TOP ($([ "$REL_TIP" = diverged ] && echo diverged || git rev-parse --short "$REL_TIP"))" && i=$((i + 1))
@@ -463,14 +476,20 @@ ot_release_report() {
 	return 0
 }
 
-# ot_release_changes: the first-parent changes of the OT ORIGINAL since the version ORIGINAL,
-# oldest first, '- <short hash> <subject>'. Arguments: none. Returns: 0.
+# ot_release_changes: the changes of the OT ORIGINAL since the version ORIGINAL that the writer
+# will write (the engine's list, '- <text> (<hash>; <ot>)'); without the engine, the first-parent
+# commits, '- <short hash> <subject>'. Arguments: none. Returns: 0.
 ot_release_changes() {
 	echo "# OT release $REL_OT"
 	echo
 	echo "From \`$REL_TOP\` ($(git rev-parse --short "$REL_TIP")) since \`$REL_VTOP\` ($(git rev-parse --short "$REL_CL_BASE")):"
 	echo
-	git log --first-parent --no-merges --reverse --format='- %h %s' "$REL_TIP" "^$REL_CL_BASE" --
+	local notes
+	# why: the engine's own selection (it descends into merges) is what the writer will write
+	notes="$(ot_release_notes 2>/dev/null | grep '^- ' || true)"
+	if [ -n "$notes" ]; then
+		printf '%s\n' "$notes"
+	else git log --first-parent --no-merges --reverse --format='- %h %s' "$REL_TIP" "^$REL_CL_BASE" --; fi
 }
 
 # ot_changelog_preview: git changelog inside an OT (AC O1): the OT changes, the CHANGELOG.md section

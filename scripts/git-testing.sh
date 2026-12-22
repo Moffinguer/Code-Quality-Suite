@@ -116,7 +116,7 @@ tst_applied_in() {
 	range="$ref"
 	[ -z "$base" ] || range="$base..$ref"
 	if git log -p --no-merges --format='commit %H' "$range" 2>/dev/null |
-		git patch-id --stable | cut -d' ' -f1 | grep -qxF "$pid"; then
+		git patch-id --stable | cut -d' ' -f1 | grep -xF "$pid" >/dev/null; then
 		return 0
 	fi
 	idx="$(mktemp)"
@@ -192,7 +192,7 @@ tst_release_ok() {
 # Arguments: $1 branch. Returns: 0 and prints the work tree path when checked out; 1 otherwise.
 tst_worktree_of() {
 	local out
-	out="$(git worktree list --porcelain | awk -v b="refs/heads/$1" '/^worktree /{w=substr($0,10)} $0 == "branch " b { print w; exit }')"
+	out="$(git worktree list --porcelain | awk -v b="refs/heads/$1" '/^worktree /{w=substr($0,10)} $0 == "branch " b { print w }')"
 	[ -n "$out" ] || return 1
 	printf '%s' "$out"
 }
@@ -451,7 +451,7 @@ cmd_repartir() {
 	}
 	for m in ${maps[@]+"${maps[@]}"}; do
 		sha="$(git rev-parse -q --verify "${m%%=*}^{commit}" 2>/dev/null)" || tst_die "--map: unknown commit '${m%%=*}'"
-		printf '%s\n' "${commits[@]}" | grep -qxF "$sha" || tst_die "--map: ${m%%=*} is not a commit made on $tref"
+		printf '%s\n' "${commits[@]}" | grep -xF "$sha" >/dev/null || tst_die "--map: ${m%%=*} is not a commit made on $tref"
 		br="${m#*=}"
 		if [ "$br" = "$m" ] || ! best_ref "$br" >/dev/null; then tst_die "--map: unknown branch '$br'"; fi
 		resolved+=("$sha $br")

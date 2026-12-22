@@ -95,7 +95,7 @@ git commit -q -m "docs: readme" >/dev/null 2>&1 && ok "HR1 DOCS: docs/a.md and R
 on 6.0.0/ot1/a
 refused CHANGELOG.md "$CHANGELOG_TEXT" "docs: write the changelog"
 says "CHANGELOG.md"
-sed -i 's/(v1)/(v2)/' README.md
+sedi 's/(v1)/(v2)/' README.md
 git add README.md
 if git commit -q -m "docs: badge" >"$T/o" 2>&1; then fail "badge changed on a task"; fi
 grep -q "badge" "$T/o" || fail "badge refusal text: $(cat "$T/o")"
@@ -106,7 +106,7 @@ git commit -q -m "docs: a readme line" >/dev/null 2>&1 || fail "README line outs
 ok "HR2 a task cannot change CHANGELOG.md or the badge, a README line outside the markers is fine"
 on 6.0.0/DOCS
 accepted CHANGELOG.md "$CHANGELOG_TEXT" "docs: changelog"
-sed -i 's/(v1)/(v2)/' README.md
+sedi 's/(v1)/(v2)/' README.md
 git add README.md
 git commit -q -m "docs: badge" >"$T/o" 2>&1 && ok "HR2 DOCS may write both" || fail "badge on DOCS: $(cat "$T/o")"
 # a squash made by git integra (SQUASH_MSG) is not a person's commit

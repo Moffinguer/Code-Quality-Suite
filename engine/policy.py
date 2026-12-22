@@ -234,6 +234,8 @@ DEFAULTS: dict[str, Any] = {
         "mainline": "develop",
         "main": "main",  # production branch that git publicar --main and the main flow check move
         "protected": ["main", "master", "develop"],
+        # experiment line parallel to develop: 'nightly/ORIGINAL', '<nightly>/<ot>/...' (no version)
+        "nightly": "nightly",
         # level 1: the version, Semantic Versioning without build metadata (https://semver.org);
         # level 2: the OT (OT_RX)
         "levels": [
@@ -757,7 +759,7 @@ def _validate_branches(br):
         errors.append("branches.ot_ref: must be '' or start with refs/ot/ and contain {ot}")
     if not isinstance(br.get("model"), int) or isinstance(br.get("model"), bool):
         errors.append("branches.model: must be an integer")
-    for key in ("parent_leaf", "release_leaf", "archive_prefix", "testing_leaf"):
+    for key in ("parent_leaf", "release_leaf", "archive_prefix", "testing_leaf", "nightly"):
         if not re.fullmatch(r"[A-Za-z0-9_-]+", str(br.get(key, ""))):
             errors.append(f"branches.{key}: letters, digits, '-' or '_' only")
     if len({br.get("parent_leaf"), br.get("release_leaf")}) < 2:
@@ -857,6 +859,7 @@ def shell_env(data):
         "QS_BR_MAINLINE": br["mainline"],
         "QS_BR_MAIN": br["main"],
         "QS_BR_PROTECTED": " ".join(br["protected"]),
+        "QS_BR_NIGHTLY": br["nightly"],
         "QS_BR_SEGMENT": br["segment"],
         "QS_BR_LEAF_MERGE": br["leaf_merge"],
         "QS_BR_FLOW": br["flow"],

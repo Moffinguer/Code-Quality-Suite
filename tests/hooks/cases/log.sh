@@ -74,7 +74,7 @@ git checkout -q develop
 echo e >e.txt
 git add e.txt
 ED="$(mktemp)"
-printf '#!/bin/sh\nsed -i "1s/.*/feat: edited/" "$1"\n' >"$ED"
+printf '#!/bin/sh\nsed -i.bak "1s/.*/feat: edited/" "$1"\n' >"$ED"
 chmod +x "$ED"
 GIT_EDITOR="$ED" git commit -q
 m="$(msg)"

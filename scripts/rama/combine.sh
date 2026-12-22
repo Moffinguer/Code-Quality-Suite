@@ -15,8 +15,8 @@ CB_N=0 CB_M=0 CB_K=0 CB_J=0
 CB_ARCHIVE=() CB_ROLLBACK=0 CB_HEAD_REF="" CB_HEAD_SHA="" CB_PWD="" CB_PREV_TRAP=""
 # flow = squash: CB_UNION holds "<version><TAB><tip>" per combined RELEASE, oldest first (the
 # sections the new entry unites); CB_TAGS "<tag><TAB><object>" per local version tag that git
-# release put on a combined RELEASE tip (deleted with the branches: that version is never published)
-CB_UNION=() CB_TAGS=()
+# release put on a combined RELEASE tip (kept, never deleted, and pushed with the combined result)
+CB_UNION=() CB_TAGS=() CB_MKTAG=()
 
 # combine_union_notes [--write]: the CHANGELOG.md entry of the combined version with branches.flow
 # = squash: qs.py release-notes --union over the '## <v>' section of each combined RELEASE, read on
@@ -25,7 +25,19 @@ CB_UNION=() CB_TAGS=()
 # Arguments: extra options of release-notes (--write merges the entry into CHANGELOG.md); reads
 # REL_VERSION (the combined version) and REL_TAG. Returns: the exit status of the engine.
 combine_union_notes() {
-	rel_union_notes combine_union_inputs "$@"
+	local entry v tags=()
+	for entry in ${CB_UNION[@]+"${CB_UNION[@]}"}; do
+		v="${entry%%$'\t'*}"
+		[ "$v" = "$REL_VERSION" ] || tags+=("$(combine_absorbed_tag "$v")")
+	done
+	rel_union_notes combine_union_inputs ${tags[@]+--absorbed "${tags[@]}"} "$@"
+}
+
+# combine_absorbed_tag <version>: the release tag of an absorbed version (qs.release.<v>.tag, else the
+# tag template), the one git release put on its RELEASE tip.
+# Arguments: $1 the version. Output: the tag, no newline. Returns: 0.
+combine_absorbed_tag() {
+	git config "qs.release.$1.tag" 2>/dev/null || render_tag "$1/$QS_BR_LEAF"
 }
 
 # combine_union_inputs <root> <dir>: write the inputs of combine_union_notes into <dir>: the '## <v>'
@@ -44,13 +56,28 @@ combine_union_inputs() {
 
 # combine_source_tags <branch> <tip>: with branches.flow = squash, add to CB_TAGS the local tag git
 # release put on the tip of a combined '<v>/RELEASE' (qs.release.<v>.tag, else the tag template),
-# when it points at <tip>. Arguments: $1 the RELEASE branch; $2 its tip. Returns: 0.
+# when it points at <tip>. The tag is kept: it and its changelog reference say where that work was
+# done. Arguments: $1 the RELEASE branch; $2 its tip. Returns: 0; ends the script through die when
+# origin has that tag on another commit (nothing is changed yet).
 combine_source_tags() {
-	local v tag
+	local v tag remote src
 	[ "${QS_BR_FLOW:-merge}" = squash ] || return 0
 	v="$(branch_version "$1")"
 	tag="$(git config "qs.release.$v.tag" 2>/dev/null || render_tag "$v/$QS_BR_LEAF")"
-	exists_ref "refs/tags/$tag" && [ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$2" ] || return 0
+	if ! exists_ref "refs/tags/$tag"; then
+		# why: a version made keeps its tag; recreate it from the archived RELEASE, else the tip
+		src="$2"
+		exists_ref "refs/archive/$v/RELEASE" && src="$(git rev-parse "refs/archive/$v/RELEASE^{commit}")"
+		git rev-parse -q --verify "$src^{commit}" >/dev/null || die "tag $tag of $v is missing and neither refs/archive/$v/RELEASE nor its RELEASE tip exists; nothing was changed"
+		CB_MKTAG+=("$tag"$'\t'"$src")
+		CB_TAGS+=("$tag"$'\t'"$src")
+		return 0
+	fi
+	[ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$2" ] || return 0
+	if has_origin; then
+		remote="$(git ls-remote origin "refs/tags/$tag^{}" "refs/tags/$tag" 2>/dev/null | awk 'END { print $1 }')"
+		[ -z "$remote" ] || [ "$remote" = "$2" ] || die "tag $tag is on another commit on origin ($remote); nothing was changed"
+	fi
 	CB_TAGS+=("$tag"$'\t'"$(git rev-parse "refs/tags/$tag")")
 }
 
@@ -163,6 +190,28 @@ combine_normalize() {
 	rm -f "$idx"
 }
 
+# combine_strip_section <tree> <version>: the tree with the '## <version>' section of the changelog
+# removed (flow = squash). The squash of an absorbed RELEASE then replays only what its OTs did to
+# the rest of the file (a three-way merge by cherry-pick); the combined '## <v>' entry is rebuilt
+# from the sections by combine_union_notes.
+# Arguments: $1 a tree id; $2 the version of the RELEASE. Output: the tree id (the same when the
+# flow is not squash or the file is absent). Exit status: 0; non-zero when git fails.
+combine_strip_section() {
+	local idx="$CB_GD/combine.idx" blob
+	if [ "${QS_BR_FLOW:-merge}" != squash ] || [ -z "${QS_BR_CHANGELOG:-}" ] || ! git cat-file -e "$1:$QS_BR_CHANGELOG" 2>/dev/null; then
+		printf '%s\n' "$1"
+		return 0
+	fi
+	blob="$(git show "$1:$QS_BR_CHANGELOG" | awk -v v="$2" '
+		/^## / { skip = (index($0, "## [" v "]") == 1 || index($0, "## " v " ") == 1 || $0 == "## " v "\r" || $0 == "## " v) }
+		!skip { print }' | git hash-object -w --stdin)"
+	rm -f "$idx"
+	git_idx "$idx" read-tree "$1"
+	git_idx "$idx" update-index --cacheinfo "100644,$blob,$QS_BR_CHANGELOG"
+	git_idx "$idx" write-tree
+	rm -f "$idx"
+}
+
 # combine_take_mainline <tree> <ours> <merge base> <path>...: the merged tree with each conflicted
 # path solved for develop: a three-way file merge that keeps develop's side of the conflicting
 # hunks (git merge-file --theirs) and the other edits of <ours>; develop's file as it is when a
@@ -176,7 +225,7 @@ combine_take_mainline() {
 	rm -f "$t.idx"
 	git_idx "$t.idx" read-tree "$tree"
 	for f in "$@"; do
-		mode="$(git ls-tree --full-tree "$CB_BASE" -- "$f" | awk '{ print $1; exit }')"
+		mode="$(git ls-tree --full-tree "$CB_BASE" -- "$f" | awk '{ print $1 }')"
 		if [ -z "$mode" ]; then
 			git_idx "$t.idx" update-index --force-remove -- "$f"
 			continue
@@ -413,7 +462,7 @@ combine_message() {
 # Exit status: 0; ends the script through die when no free name is left.
 combine_archive_plan() {
 	local b new
-	REL_PLANNED=$'\n' CB_ARCHIVE=() CB_TAGS=()
+	REL_PLANNED=$'\n' CB_ARCHIVE=() CB_TAGS=() CB_MKTAG=()
 	while [ "$#" -ge 2 ]; do
 		b="$1"
 		new="$(archive_name "$b")" || die "no free name to set '$b' aside; nothing was changed"
@@ -426,14 +475,13 @@ combine_archive_plan() {
 		fi
 		shift 2
 	done
-	for b in ${CB_TAGS[@]+"${CB_TAGS[@]}"}; do echo "  local:  tag ${b%%$'\t'*} deleted (that version is published as part of the combined one)"; done
+	for b in ${CB_TAGS[@]+"${CB_TAGS[@]}"}; do echo "  tag:    ${b%%$'\t'*} kept on its RELEASE tip$(has_origin && echo " (pushed with the combined release)")"; done
 	echo "  local:  $REL_RELEASE $(if exists_ref "refs/heads/$REL_RELEASE"; then echo "moves to the combined result"; else echo "created"; fi)"
 	if has_origin; then echo "  origin: $REL_RELEASE pushed; all origin changes in one atomic push, at the end"; fi
 }
 
 # combine_apply <result>: move the local branches in one transaction (git update-ref --stdin):
-# REL_RELEASE to the result, each CB_ARCHIVE entry renamed, each CB_TAGS tag deleted (flow =
-# squash: the local tags of the combined versions), then check out REL_RELEASE. HEAD is
+# REL_RELEASE to the result, each CB_ARCHIVE entry renamed, then check out REL_RELEASE. HEAD is
 # detached first; the undo file (combine.undo) is written before any branch moves, and while
 # CB_ROLLBACK is 1 a failure puts every branch and HEAD back (combine_cleanup, from the EXIT
 # trap; if a branch moved meanwhile and the undo is rejected, HEAD stays detached with a warning).
@@ -441,6 +489,10 @@ combine_archive_plan() {
 # with nothing changed.
 combine_apply() {
 	local res="$1" tx="$CB_GD/combine.tx" undo="$CB_GD/combine.undo" old entry b new t
+	for entry in ${CB_MKTAG[@]+"${CB_MKTAG[@]}"}; do
+		IFS=$'\t' read -r b t <<<"$entry"
+		git tag -a -m "Release $b (recreated by git combinar)" "$b" "$t" || die "could not recreate tag $b; nothing was changed"
+	done
 	: >"$tx"
 	: >"$undo.new"
 	for entry in ${CB_ARCHIVE[@]+"${CB_ARCHIVE[@]}"}; do
@@ -452,11 +504,6 @@ combine_apply() {
 			printf 'delete refs/heads/%s %s\n' "$b" "$old" >>"$tx"
 			printf 'create refs/heads/%s %s\n' "$b" "$old" >>"$undo.new"
 		fi
-	done
-	for entry in ${CB_TAGS[@]+"${CB_TAGS[@]}"}; do
-		IFS=$'\t' read -r b t <<<"$entry"
-		printf 'delete refs/tags/%s %s\n' "$b" "$t" >>"$tx"
-		printf 'create refs/tags/%s %s\n' "$b" "$t" >>"$undo.new"
 	done
 	if exists_ref "refs/heads/$REL_RELEASE"; then
 		old="$(git rev-parse "refs/heads/$REL_RELEASE")"
@@ -497,6 +544,9 @@ combine_push() {
 	if exists_ref "refs/remotes/origin/$REL_RELEASE"; then
 		lease+=("--force-with-lease=refs/heads/$REL_RELEASE:$(git rev-parse "refs/remotes/origin/$REL_RELEASE")")
 	fi
+	for entry in ${CB_TAGS[@]+"${CB_TAGS[@]}"}; do
+		args+=("refs/tags/${entry%%$'\t'*}:refs/tags/${entry%%$'\t'*}")
+	done
 	for entry in ${CB_ARCHIVE[@]+"${CB_ARCHIVE[@]}"}; do
 		IFS=$'\t' read -r b new t <<<"$entry"
 		exists_ref "refs/remotes/origin/$b" || continue
@@ -700,7 +750,7 @@ cmd_combinar() {
 			btree="$(combine_normalize "$CB_OUT" "$only")"
 			say "$r: copied from an earlier tree at $(git rev-parse --short "$c"); only what it added since is squashed"
 		fi
-		ntree="$(combine_normalize "${up[$r]}" "$only")"
+		ntree="$(combine_strip_section "$(combine_normalize "${up[$r]}" "$only")" "$(branch_version "$r")")"
 		combine_counts "$t" ${done_tips[@]+"${done_tips[@]}"}
 		if [ -n "${orig[$r]}" ]; then
 			sq="Squashes: ${orig[$r]//$'\n'/$'\n'Squashes: }"$'\n'"Squashes: $r $t"

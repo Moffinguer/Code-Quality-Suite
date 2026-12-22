@@ -45,7 +45,7 @@ qs_policy_defaults() {
 	QS_COMMIT_CHARSET=ascii QS_COMMIT_TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 	QS_COMMIT_SUBJECT_MAX=50 QS_COMMIT_CONVENTIONAL=1 QS_COMMIT_FILES=block
 	QS_COMMIT_FORBIDDEN_COAUTHORS='Claude|Anthropic|GPT|OpenAI|Copilot|Gemini|Aider|Codex|*@anthropic.com|*@openai.com'
-	QS_BR_ENFORCE=block QS_BR_LEAF=ORIGINAL QS_BR_MAINLINE=develop QS_BR_MAIN=main QS_BR_PROTECTED='main master develop'
+	QS_BR_ENFORCE=block QS_BR_LEAF=ORIGINAL QS_BR_MAINLINE=develop QS_BR_MAIN=main QS_BR_PROTECTED='main master develop' QS_BR_NIGHTLY=nightly
 	QS_BR_SEGMENT='^[A-Za-z0-9][A-Za-z0-9_-]*$' QS_BR_LEAF_MERGE=merge QS_BR_REQUIRE_CHILDREN=1
 	QS_BR_FLOW=squash QS_BR_DELIVERY=auto QS_BR_OT_REF='refs/ot/{version}/{ot}' QS_BR_TESTING=TESTING QS_BR_PUBLISH=1
 	QS_BR_TAG='{version}' QS_BR_TAG_LEVEL=1 QS_BR_LEVELS=2 QS_BR_ALLOW=0
@@ -272,9 +272,14 @@ _br_level_re() {
 	local v="QS_BR_LEVEL_$1"
 	printf '%s' "${!v:-$QS_BR_SEGMENT}"
 }
-# is_mainline BRANCH: whether BRANCH is protected or the mainline. Returns: 0 yes, 1 no.
+# is_mainline BRANCH: whether BRANCH is protected, the mainline or the base of the nightly line. Returns: 0 yes, 1 no.
 is_mainline() {
-	case " $QS_BR_PROTECTED $QS_BR_MAINLINE " in *" $1 "*) return 0 ;; esac
+	case " $QS_BR_PROTECTED $QS_BR_MAINLINE ${QS_BR_NIGHTLY:-nightly}/$QS_BR_LEAF " in *" $1 "*) return 0 ;; esac
+	return 1
+}
+# is_nightly BRANCH: whether BRANCH is the nightly line itself or lives under it. Returns: 0 yes, 1 no.
+is_nightly() {
+	case "$1" in "${QS_BR_NIGHTLY:-nightly}" | "${QS_BR_NIGHTLY:-nightly}"/*) return 0 ;; esac
 	return 1
 }
 # is_parent_branch BRANCH: whether BRANCH is a folder ORIGINAL (not the bare leaf). Returns: 0 yes, 1 no.
@@ -394,11 +399,18 @@ parent_branch() {
 	fi
 }
 
+# is_agent_branch <branch>: 0 for the LOCAL-only agent worktree class agent/<version>-<ot>-<final>.
+# Arguments: $1 branch. Returns: 0 when it matches, 1 otherwise. Never pushed (hooks/pre-push).
+is_agent_branch() {
+	printf '%s' "$1" | grep -qE -- '^agent/[0-9]+\.[0-9]+\.[0-9]+-[A-Za-z0-9_]+-[A-Za-z0-9_.-]+$'
+}
+
 # valid_branch_name <branch>: 0 if it follows the model (prints the reason otherwise).
 valid_branch_name() {
 	local b="$1" i=0 seg rx n last
 	qs_policy_load
 	is_mainline "$b" && return 0
+	is_agent_branch "$b" && return 0
 	{ is_release_branch "$b" || is_ot_release_branch "$b" || is_archived_branch "$b"; } && return 0
 	for ((i = 1; i <= ${QS_BR_ALLOW:-0}; i++)); do
 		rx="QS_BR_ALLOW_$i"
@@ -439,6 +451,8 @@ valid_branch_name() {
 			echo "'$QS_BR_LEAF' can only be the last segment"
 			return 1
 		fi
+		# why: the nightly line replaces the version as first segment (that exact name only)
+		[ "$i" -eq 1 ] && [ "$seg" = "${QS_BR_NIGHTLY:-nightly}" ] && continue
 		rx="$(_br_level_re "$i")"
 		printf '%s' "$seg" | grep -qE -- "$rx" || {
 			echo "segment $i '$seg' does not match $rx"
@@ -511,12 +525,18 @@ configure_repo() {
 	git config rerere.enabled true
 	git config rerere.autoupdate true
 	git config fetch.prune true # why: deleted/renamed branches would block 'a/b' -> 'a/b/ORIGINAL'
+	# why: 'git blame' skips the FORMAT squash commits listed there; git refuses a missing file,
+	# so it is set when the file exists (git formatear sets it when it writes the first sha)
+	if [ -f "$(git rev-parse --show-toplevel 2>/dev/null)/.git-blame-ignore-revs" ]; then
+		git config blame.ignoreRevsFile .git-blame-ignore-revs
+	fi
 	# why: git aliases (the team asked for plain git commands); short and long names
 	for a in np:nueva-padre nueva-padre:nueva-padre nr:nueva-final nueva-final:nueva-final \
 		convertir-padre:convertir-padre integra:integra subir:subir arbol:arbol \
 		estructura:estructura es:estructura changelog:changelog release:release \
 		publicar:publicar repo-files:repo-files ficheros-repo:repo-files \
-		nueva-version:nueva-version nv:nueva-version combinar:combinar; do
+		nueva-version:nueva-version nv:nueva-version combinar:combinar \
+		promover:promover promote:promover; do
 		git config "alias.${a%%:*}" "!bash '$suite/scripts/git-rama.sh' ${a#*:}"
 		claimed="$claimed${a%%:*} "
 	done
@@ -659,7 +679,7 @@ squash_commit() {
 	local sha
 	while IFS= read -r sha; do
 		[ -n "$sha" ] || continue
-		if git log -n1 --format=%B "$sha" | grep -qxF "Refs: $1 -> $2"; then
+		if git log -n1 --format=%B "$sha" | grep -xF "Refs: $1 -> $2" >/dev/null; then
 			git rev-parse --short "$sha"
 			return 0
 		fi
@@ -669,14 +689,18 @@ squash_commit() {
 
 # children_pending <original> [<deleted>...]: print, space separated, the direct children of
 # <original> that are not integrated into it (branch_integrated) and are not in the list of
-# branches that the caller deletes in this very run (git arbol --limpiar).
+# branches that the caller deletes in this very run (git arbol --limpiar). Children of a special
+# type that is never integrated (integrates never or apply) are not pending.
 # Arguments: $1 the '<F>/ORIGINAL' branch, then the branches being deleted. Returns: 0; prints
 # nothing when every child is in.
 children_pending() {
-	local p="$1" c out="" d skip
+	local p="$1" c out="" d skip k
 	shift
 	while IFS= read -r c; do
 		[ -n "$c" ] || continue
+		# why: SPIKE, REVIEW, CHECKPOINT... never go up, so they must not block their node
+		k="$(special_kind "$c")"
+		case "${k:+$(special_prop "$k" INTEGRATES)}" in never | apply) continue ;; esac
 		skip=0
 		for d in "$@"; do [ "$d" != "$c" ] || skip=1; done
 		[ "$skip" = 1 ] || branch_integrated "$c" "$p" || out="$out $c"
@@ -876,7 +900,7 @@ testing_leak_in_range() {
 	while IFS= read -r t; do
 		m="$(testing_marker_of "$t")" || continue
 		hit="$(comm -12 <(git rev-list -n 2000 "${TST_RANGE[@]}" 2>/dev/null | sort) \
-			<(git rev-list --first-parent --no-merges -n 2000 "$m..$t" 2>/dev/null | sort) | head -n1)"
+			<(git rev-list --first-parent --no-merges -n 2000 "$m..$t" 2>/dev/null | sort) | sed -n 1p)"
 		if [ -n "$hit" ]; then
 			printf '%s' "$hit"
 			return 0
@@ -967,7 +991,7 @@ testing_copy_in_range() {
 			body="$(git log -n1 --format=%B "$c")"
 			for t in $cand; do
 				grep -qF "(cherry picked from commit $t)" <<<"$body" && continue
-				git config --get-regexp '^qs\.testing\..*\.distributed$' 2>/dev/null | grep -q " $t " && continue
+				git config --get-regexp '^qs\.testing\..*\.distributed$' 2>/dev/null | grep " $t " >/dev/null && continue
 				printf '%s %s' "$c" "$t"
 				rc=0
 				break 2
@@ -1008,7 +1032,7 @@ testing_squash_hit() {
 		own="$own $(git rev-list --first-parent --no-merges "$m..$t" 2>/dev/null | tr '\n' ' ')"
 	done < <(testing_local_refs)
 	while IFS= read -r sha; do
-		if git log -n1 --format=%B "$sha" 2>/dev/null | grep -q '^Testing-Create: ' ||
+		if git log -n1 --format=%B "$sha" 2>/dev/null | grep '^Testing-Create: ' >/dev/null ||
 			grep -qw "$sha" <<<"$own"; then
 			hit="$sha"
 			break
@@ -1106,7 +1130,7 @@ JSON_AWK='
 pom_artifacts() {
 	local f out="|"
 	while IFS= read -r f; do
-		out+="$(git show "$1:$f" 2>/dev/null | awk -v mode=art "$POM_AWK" | head -1)|"
+		out+="$(git show "$1:$f" 2>/dev/null | awk -v mode=art "$POM_AWK" | sed -n 1p)|"
 	done < <(git ls-tree -r --name-only "$1" 2>/dev/null | grep -E '(^|/)pom\.xml$' || true)
 	printf '%s' "$out"
 }
@@ -1125,7 +1149,7 @@ flow_history() {
 	[ -n "$ref" ] || return 0
 	while read -r h parents; do
 		[ -n "$h" ] || continue
-		git log -n1 --format=%B "$h" | grep -qE -- "^Refs: .* -> $b\$" || continue
+		git log -n1 --format=%B "$h" | grep -E -- "^Refs: .* -> $b\$" >/dev/null || continue
 		# shellcheck disable=SC2086 # why: parents is a list of object ids
 		set -- $parents
 		if [ "$#" -ge 2 ]; then echo merge; else echo squash; fi

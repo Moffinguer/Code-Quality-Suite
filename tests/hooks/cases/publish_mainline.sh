@@ -90,7 +90,7 @@ grep -q 'pre-rebase' <<<"$out" && [ "$(git rev-parse 9.2.0/RELEASE)" = "$(git re
 
 # --- M2/M3: one version lands as ONE commit; the tag on it; RELEASE deleted -------------------
 out="$(git publicar --version 9.2.0 --yes 2>&1)" || fail "publicar 9.2.0: $out"
-landed_one 9.2.0 "$start" && git show develop:CHANGELOG.md | grep -q '^- Add module a (' &&
+landed_one 9.2.0 "$start" && git show develop:CHANGELOG.md | grep '^- Add module a (' >/dev/null &&
 	[ "$(git show develop:VERSION)" = 9.2.0 ] && [ "$(git branch --show-current)" = develop ] &&
 	ok "M2/M3: 9.2.0 lands as one single-parent commit (tree, Commits/Files/Refs); tag 9.2.0 on it, pushed; RELEASE deleted" ||
 	fail "M2 9.2.0: $out / $(git log -1 --format=%B develop)"
@@ -213,9 +213,9 @@ cl="$(git show 8.3.0/RELEASE:CHANGELOG.md)"
 	grep -q '^- Add module g (' <<<"$cl" && grep -q '^- Repair module h (' <<<"$cl" &&
 	git rev-parse -q --verify refs/heads/unmerged/8.1.0/RELEASE >/dev/null &&
 	git rev-parse -q --verify refs/heads/unmerged/8.2.0/RELEASE >/dev/null &&
-	! git rev-parse -q --verify refs/tags/8.1.0 >/dev/null && ! git rev-parse -q --verify refs/tags/8.2.0 >/dev/null &&
+	git rev-parse -q --verify refs/tags/8.1.0 >/dev/null && git rev-parse -q --verify refs/tags/8.2.0 >/dev/null &&
 	[ "$(git log --format=%B "develop..8.3.0/RELEASE" --grep='^chore(combine)' | grep -c '^Files:$')" = 2 ] &&
-	ok "M5: combinar unites the 8.1.0 and 8.2.0 sections into 8.3.0 (sources removed), Files: in each squash, source tags dropped" ||
+	ok "M5: combinar unites the 8.1.0 and 8.2.0 sections into 8.3.0 (sources removed), Files: in each squash, source tags kept" ||
 	fail "M5 combinar: $out / $cl"
 out="$(git publicar --version 8.3.0 --yes 2>&1)" || fail "M5: publicar 8.3.0: $out"
 body="$(git log -1 --format=%B develop)"
@@ -253,7 +253,7 @@ POM='<?xml version="1.0" encoding="UTF-8"?>
 plumb_commit both develop pom.xml "$POM" "build: add pom.xml" >/dev/null
 released_version 6.1.0 p p.txt 'from p' "feat(p): add module p" "2020-01-01T10:00:00"
 out="$(git publicar --version 6.1.0 --yes 2>&1)" || fail "publicar 6.1.0: $out"
-git show develop:README.md | grep -q 'qs:version.*6\.1\.0' && git show develop:pom.xml | grep -q '<version>6\.1\.0</version>' ||
+git show develop:README.md | grep 'qs:version.*6\.1\.0' >/dev/null && git show develop:pom.xml | grep '<version>6\.1\.0</version>' >/dev/null ||
 	fail "fixture: develop has no 6.1.0 badge or pom version: $(git show develop:README.md) $(git show develop:pom.xml)"
 released_version 6.2.0 q q.txt 'from q' "feat(q): add module q" "2020-02-01T10:00:00"
 # why: develop edits the line right after the badge and the line right after the project version,
@@ -318,7 +318,7 @@ git checkout -q --ours README.md
 git add README.md
 out="$(git subir 2>&1)" || fail "git subir resume: $out"
 [ "$(git branch --show-current)" = 6.3.0/RELEASE ] && git merge-base --is-ancestor develop 6.3.0/RELEASE &&
-	[ "$(git show 6.3.0/RELEASE:README.md | head -1)" = '# sandbox (develop)' ] &&
+	[ "$(git show 6.3.0/RELEASE:README.md | sed -n 1p)" = '# sandbox (develop)' ] &&
 	grep -q 'qs:version.*6\.3\.0' <<<"$(git show 6.3.0/RELEASE:README.md)" &&
 	[ "$(git ls-remote --heads origin refs/heads/6.3.0/RELEASE | cut -f1)" = "$(git rev-parse 6.3.0/RELEASE)" ] &&
 	ok "git subir on a RELEASE resumes its stopped rebase (solved by hand), keeps the RELEASE badge, pushes" ||

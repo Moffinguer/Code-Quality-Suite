@@ -19,7 +19,7 @@ integrate_keep() {
 	git checkout -q "$RF/ORIGINAL" && git nr "$1" >/dev/null || fail "nr $1"
 	case_commit "$2" "V = 1" "feat: add $1"
 	git push -q origin "$RF/$1" 2>/dev/null || fail "push $1"
-	git integra -m "feat: integrate $1" -m "why $1" >/dev/null 2>&1 </dev/null || fail "integra $1"
+	git integra --keep -m "feat: integrate $1" -m "why $1" >/dev/null 2>&1 </dev/null || fail "integra $1"
 	git rev-parse -q --verify "refs/heads/$RF/$1" >/dev/null || fail "$1 should be kept"
 	QUALITY_SKIP_PARENT_CHECK=1 git push -q --force-with-lease origin "$RF/$1" 2>/dev/null || fail "repush $1"
 }
