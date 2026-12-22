@@ -1,5 +1,40 @@
 # Changelog
 
+## [8.0.0] - 2026-12-22
+
+### Changed
+
+- Share publish and test code ([ec8cf64](https://github.com/Moffinguer/Code-Quality-Suite/commit/ec8cf645c7274e4d92698967dd337b1855102425); github)
+- Settings on the forge layer ([521ca54](https://github.com/Moffinguer/Code-Quality-Suite/commit/521ca540b10cf9e8948d5982c8de36af1584dcfe); github)
+- Forge layer on qs-common ([6ab826e](https://github.com/Moffinguer/Code-Quality-Suite/commit/6ab826ecca2abee0622f6027bdfdcd0a5905e38b); github)
+
+### Added
+
+- --completar and --main CLI ([326e108](https://github.com/Moffinguer/Code-Quality-Suite/commit/326e10822ed76e1ca48257622c15325b1d546a97); github)
+- GitHub Actions workflows ([bc5fa48](https://github.com/Moffinguer/Code-Quality-Suite/commit/bc5fa48483aa5b82215b19e0af795b5edbc8a347); github)
+- Flow checks ([6cd7624](https://github.com/Moffinguer/Code-Quality-Suite/commit/6cd762493797803637fac78ecd266d8192be6285); github)
+- Delivery, drift and weekly docs ([1c7a80e](https://github.com/Moffinguer/Code-Quality-Suite/commit/1c7a80e5a74eda8317cdad6b9af1da86449a3590); github)
+- Complete the pull request ([7737667](https://github.com/Moffinguer/Code-Quality-Suite/commit/773766766cab078b05590b772bc20d3243c5273b); github)
+- Develop row through a PR ([a6a53c8](https://github.com/Moffinguer/Code-Quality-Suite/commit/a6a53c88611ae6ee9e08bfd908146692e974dd64); github)
+- Gh rules for opencode agents ([1238c7e](https://github.com/Moffinguer/Code-Quality-Suite/commit/1238c7ebd3677bdd728f7194d51b2a0d265e0833); github)
+- Move main to a tagged release ([3589b56](https://github.com/Moffinguer/Code-Quality-Suite/commit/3589b56cd26a84ad5943e947591757ca4d97c4ce); github)
+- Pr delivery step 1 ([0c243e4](https://github.com/Moffinguer/Code-Quality-Suite/commit/0c243e4ce5025d7b91197df612714492377caa17); github)
+- Delivery dispatch ([9a0b432](https://github.com/Moffinguer/Code-Quality-Suite/commit/9a0b4328d764984a7c92ed8b6e594b753342f72f); github)
+- Gh deny and allow lists ([e714e5f](https://github.com/Moffinguer/Code-Quality-Suite/commit/e714e5fcc38967cc9766bff96af833a5e02865d4); github)
+- Pull request layer ([f2c80d2](https://github.com/Moffinguer/Code-Quality-Suite/commit/f2c80d2e718e8209b6749b3385d950eb27f9dba3); github)
+- Branches.delivery key and defaults ([67f0563](https://github.com/Moffinguer/Code-Quality-Suite/commit/67f056337a3b70fc63cba9db57030500eda12181); github)
+- Repository settings as code ([3e7db2a](https://github.com/Moffinguer/Code-Quality-Suite/commit/3e7db2a9c9f112f380a9ac4185af7f3db65da4aa); github)
+- Forge layer and delivery mode ([29b1039](https://github.com/Moffinguer/Code-Quality-Suite/commit/29b10399994dcbb24a2d7ddc31f6f03a78f8f144); github)
+- Ci-rules skill and template ([1046264](https://github.com/Moffinguer/Code-Quality-Suite/commit/1046264ae725df765af07f27cffff7511ccd4c6c); github)
+- Tracked CI rules and drift check ([193d847](https://github.com/Moffinguer/Code-Quality-Suite/commit/193d8474adfdfeb174fe4f227d98f7f2d114fd15); github)
+
+### Fixed
+
+- Blame only files named in full ([1e63197](https://github.com/Moffinguer/Code-Quality-Suite/commit/1e631976354cd8458fd9888eab53d11dbccf36fc); github)
+- Do not judge mode-only changes ([8360546](https://github.com/Moffinguer/Code-Quality-Suite/commit/8360546d632a7d2c7f54ff7a7a3d6408276440b9); github)
+- Forge python, races and delivery ([7e70426](https://github.com/Moffinguer/Code-Quality-Suite/commit/7e704268439686a8267a003091a5c78491c6c3d4); github)
+- G2 judges with the newer develop ([0799b43](https://github.com/Moffinguer/Code-Quality-Suite/commit/0799b43db9f090edca28078b811beca2a5535f5a); github)
+
 ## [7.2.0] - 2026-12-22
 
 ### Changed
