@@ -7,7 +7,9 @@ the git global config and QS_HOME point to temp folders, so the tests never read
 the user's real git config or ~/.config/code-quality-suite.
 """
 
+import contextlib
 import copy
+import io
 import json
 import os
 import re
@@ -168,6 +170,18 @@ class DefaultsTest(unittest.TestCase):
         self.assertEqual(policy.get({}, "data_class"), "internal")
         self.assertIn("QS_DATA_CLASS='internal'\n", policy.shell_env({}))
         self.assertIn("QS_DATA_CLASS='regulated'\n", policy.shell_env({"data_class": "regulated"}))
+
+    def test_shell_env_command(self):
+        """`shell-env <file>` prints the policy; a file that is not an object is an error."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "rules.json")
+            for text, code in (('{"branches": {"allow": ["^bot/"]}}', 0), ("[]", 1), ("{", 1)):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    self.assertEqual(policy._main(["shell-env", path]), code)
+                self.assertEqual("QS_BR_ALLOW_1='^bot/'\n" in out.getvalue(), code == 0)
 
     def test_data_class_values(self):
         """The three data classes are valid; any other value is one error."""

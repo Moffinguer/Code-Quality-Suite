@@ -1756,8 +1756,30 @@ def rules_upgrade(repo):
     return 0
 
 
+def _shell_env_file(path):
+    """Print the shell_env lines of a rules file (host-side, no engine image needed).
+
+    Args:
+        path: the rules file.
+
+    Returns:
+        int: 0 on success; 1 when the file cannot be read or is not a JSON object (nothing is
+        printed on stdout).
+    """
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if not isinstance(data, dict):
+            raise ValueError("not a JSON object")
+    except (OSError, ValueError) as err:
+        print(f"[quality-suite] ERROR {path}: {err}", file=sys.stderr)
+        return 1
+    sys.stdout.write(shell_env(data))
+    return 0
+
+
 def _main(argv):
-    """Command line: `migrate <file>` or `rules-upgrade <repo>`.
+    """Command line: `migrate <file>`, `rules-upgrade <repo>` or `shell-env <file>`.
 
     Args:
         argv: the arguments after the program name.
@@ -1769,6 +1791,8 @@ def _main(argv):
         return _migrate_file(argv[1])
     if len(argv) == 2 and argv[0] == "rules-upgrade":
         return rules_upgrade(argv[1])
+    if len(argv) == 2 and argv[0] == "shell-env":
+        return _shell_env_file(argv[1])
     return 2
 
 

@@ -242,8 +242,23 @@ qs_suite_stamp_check() {
 	return 0
 }
 
+# Apply the policy of a rules file through the host python, over what is already loaded.
+# why: CI has no .quality-rules.json and no suite image, only the file it names in QS_RULES_FILE
+# Arguments: $1 the rules file. Returns: always 0. Errors: a warning on stderr when the file cannot
+# be read; the variables stay as they were.
+qs_policy_from_file() {
+	local py out
+	if py="$(qs_python)" &&
+		out="$("$py" "$(qs_native_path "${QUALITY_SUITE_DIR:-}/engine/policy.py")" shell-env "$(qs_native_path "$1")")"; then
+		eval "${out//$'\r'/}"
+	else
+		echo "[quality-suite] WARN: rules file not read: $1" >&2
+	fi
+}
+
 # Load the commit/branch policy into QS_* variables. The engine writes <state>/policy.env on
 # every run; when the rules file is newer (edited since), it is regenerated with the image.
+# QS_RULES_FILE, when it names a file (CI), is applied on top.
 qs_policy_load() {
 	[ "${QS_POLICY_LOADED:-0}" = 1 ] && return 0
 	qs_policy_defaults
@@ -271,6 +286,7 @@ qs_policy_load() {
 	fi
 	# shellcheck disable=SC1090
 	[ -f "$pol" ] && . "$pol"
+	[ -z "${QS_RULES_FILE:-}" ] || [ ! -f "$QS_RULES_FILE" ] || qs_policy_from_file "$QS_RULES_FILE"
 	QS_POLICY_LOADED=1
 }
 
