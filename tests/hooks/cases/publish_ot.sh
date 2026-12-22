@@ -18,10 +18,10 @@ ot_state() { case_state refs/heads refs/tags refs/ot; }
 # with commit-tree (no hook runs), as 'git testing crear' records it: 'Sources:' with SOURCE and
 # its sha, then the trailer 'Testing-Create: LEVEL/ORIGINAL <BASE sha>'. Prints nothing.
 testing_marker() {
-	local level="$1" base src="$3" m
+	local level="$1" base source="$3" m
 	base="$(git rev-parse "$2")"
 	m="$(printf 'chore(testing): create\n\nSources:\n%s %s\n\nTesting-Create: %s/ORIGINAL %s\n' \
-		"$src" "$(git rev-parse "$src")" "$level" "$base" | git commit-tree "$base^{tree}" -p "$base")"
+		"$source" "$(git rev-parse "$source")" "$level" "$base" | git commit-tree "$base^{tree}" -p "$base")"
 	git update-ref "refs/heads/$level/TESTING" "$m"
 }
 
