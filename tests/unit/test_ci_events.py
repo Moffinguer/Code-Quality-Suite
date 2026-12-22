@@ -251,7 +251,7 @@ class CallerWorkflowTest(unittest.TestCase):
         self.assertIn("!= 'schedule'", jobs["flow"]["if"])
         self.assertNotIn("weekly", jobs["flow"]["with"])
         steps = jobs["plan"]["steps"]
-        weekly = [s for s in steps if s.get("id") == "weekly"][0]
+        weekly = next(s for s in steps if s.get("id") == "weekly")
         self.assertEqual(weekly["if"], "github.event_name == 'schedule'")
         self.assertIn("branches", weekly["run"])
         self.assertIn("develop", weekly["run"])
