@@ -19,6 +19,7 @@ ROLE_CATEGORY = {
     "lint": "analysis",
     "deep": "analysis",
 }
+DETECT_CHUNK = 256  # files classified per batch by detect_languages
 LEVELS = ["off", "syntax", "format", "standard", "strict"]
 ROLE_LEVEL = {
     "syntax": "syntax",
@@ -319,3 +320,84 @@ def classify(reg, root, rels, excludes, extra_ext=None):  # noqa: C901, PLR0912,
             if checks and all(checks):
                 c.subtypes.append(st["id"])
     return results
+
+
+def _cheap_lang(reg, root, rel, extra_ext):
+    """Decide a file's language from its path (and modeline) alone, or None if unsure.
+
+    Mirrors the order of classify (globs, modeline, exact name, extension) but never runs
+    file(1), content probes or subtype checks. Ambiguous extensions use
+    the content probes; no match at all gives None.
+
+    Args:
+        reg: the Registry.
+        root: the repository root.
+        rel: the repo-relative path.
+        extra_ext: {extension: language id} from the rules file.
+
+    Returns:
+        str | None: the language id, or None when classify must decide.
+    """
+    for pattern, lid in reg.globs:
+        if _match_glob(rel, pattern):
+            return lid
+    if reg.modelines:
+        lines = _head(os.path.join(root, rel)).splitlines()
+        mm = MODELINE.search("\n".join(lines[:2] + lines[-3:]))
+        if mm:
+            mode = next(g for g in mm.groups() if g).lower()
+            if mode in reg.modelines:
+                return reg.modelines[mode]
+    base = os.path.basename(rel)
+    if base in reg.by_name:
+        return reg.by_name[base][0]
+    low = base.lower()
+    for k, v in extra_ext.items():
+        if low.endswith(k.lower()):
+            return v
+    exts = sorted((e for e in reg.by_ext if low.endswith(e)), key=len, reverse=True)
+    if not exts:
+        return None
+    cands = reg.by_ext[exts[0]]
+    return cands[0] if len(cands) == 1 else _probe(reg, cands, _head(os.path.join(root, rel)))[0]
+
+
+def detect_languages(reg, root, rels, excludes, extra_ext=None):
+    """Find which languages (and subtypes) exist among the files, skipping redundant ones.
+
+    Same result as classifying every file and collecting `lang` and `subtypes` of the
+    non-skipped ones, but a file whose language is already known from its path and whose
+    subtypes were all seen is dropped before file(1) and content sniffing run.
+    Per-file classification (classify) is unchanged and still used for gate file lists.
+
+    Args:
+        reg: the Registry.
+        root: the repository root.
+        rels: repo-relative paths.
+        excludes: exclude globs, as for classify.
+        extra_ext: {extension: language id} from the rules file.
+
+    Returns:
+        dict: {language id: set of subtype ids seen}.
+    """
+    extra_ext = extra_ext or {}
+    found = {}
+    pending = []
+
+    def flush():
+        """Classify the pending files, merge them into found and empty the list."""
+        for c in classify(reg, root, pending, excludes, extra_ext):
+            if not c.skip:
+                found.setdefault(c.lang, set()).update(c.subtypes)
+        del pending[:]
+
+    for rel in rels:
+        lid = _cheap_lang(reg, root, rel, extra_ext)
+        if lid in found and found[lid] >= {s["id"] for s in reg.languages[lid].get("subtypes", [])}:
+            continue
+        pending.append(rel)
+        if len(pending) >= DETECT_CHUNK:
+            flush()
+    if pending:
+        flush()
+    return found
