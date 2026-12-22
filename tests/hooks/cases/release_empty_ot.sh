@@ -34,7 +34,7 @@ mk_ot c CHANGELOG.md $'# Changelog\n\nolder note carried by OT c' plumb
 mk_ot d d.py 'D = 1'
 git checkout -q develop
 out="$(git release --version "$V" --yes 2>&1)" || fail "version release failed: $out"
-git show "$V/RELEASE:CHANGELOG.md" | grep -q 'older note carried by OT c' &&
+git show "$V/RELEASE:CHANGELOG.md" | grep 'older note carried by OT c' >/dev/null &&
 	[ "$(git show "$V/RELEASE:d.py")" = 'D = 1' ] &&
 	ok "E1: the changelog-only OT is kept in the version release" || fail "E1: $out"
 

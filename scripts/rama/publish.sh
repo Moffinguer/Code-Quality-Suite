@@ -167,7 +167,7 @@ publish_changelog_merge() {
 publish_changelog_carry() {
 	local gd t c f="${QS_BR_CHANGELOG:-}" s rc=0
 	[ "${QS_BR_FLOW:-merge}" = squash ] && [ -n "$f" ] || return 1
-	git diff --name-only --diff-filter=U | grep -qxF -- "$f" || return 1
+	git diff --name-only --diff-filter=U | grep -xF -- "$f" >/dev/null || return 1
 	c="$(git rev-parse -q --verify REBASE_HEAD 2>/dev/null)" || return 1
 	git rev-parse -q --verify "$c^" >/dev/null || return 1
 	gd="$(git rev-parse --absolute-git-dir)/quality-suite"

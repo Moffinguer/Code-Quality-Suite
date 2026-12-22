@@ -78,7 +78,7 @@ cmd_promover() {
 		nb="$ver/${b#"$src"/}"
 		valid_branch_name "$nb" >/dev/null || die "'$nb' is not a valid branch name"
 		taken "$ver/$ot" && die "'$ver/$ot' already exists (as a branch or a folder of branches)"
-		git worktree list --porcelain | grep -qx "branch refs/heads/$b" && die "'$b' is checked out (a worktree): switch away first"
+		git worktree list --porcelain | grep -x "branch refs/heads/$b" >/dev/null && die "'$b' is checked out (a worktree): switch away first"
 	done
 	# why: everything is computed in memory first, so a conflict leaves the repository untouched
 	for b in "${names[@]}"; do
