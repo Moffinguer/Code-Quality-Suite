@@ -106,7 +106,7 @@ git add -A && git commit -m "chore: initial project skeleton"
 
 ### git ia
 
-- **Syntax:** `git ia [--actualizar]`
+- **Syntax:** `git ia [--actualizar [--reenlazar] | --estado] [repo]`
 - **Does:** adds the AI agent files: `AGENTS.md` (+ `CLAUDE.md`, `GEMINI.md`), skills in
   `.agents/skills` (copied to `.claude/skills`), Claude Code and OpenCode subagents, the hook that
   runs the gate after every agent edit, `knowledge/`. Writes the `.gitignore` block that keeps all
@@ -117,8 +117,38 @@ git add -A && git commit -m "chore: initial project skeleton"
   `AGENTS.md`, `CLAUDE.md`, `opencode.json`, `knowledge/` or `dev_documents/`. It also adds
   the four `dev_documents/` templates (Requirements, Functional_Design, Technical_Design, Tests)
   when missing; filled documents are never overwritten, not even by `--actualizar`.
+- **Shared home:** when `~/.code-quality-suite/shared` exists (built by `install.sh`, see
+  below), each skill folder and each agent file is a **link** into it instead of a copy.
+  - Items: one link per `.agents/skills/<skill>` folder, one per `.claude/agents/<f>.md` and one
+    per `.opencode/agents/<f>.md` file. Never the whole folder, so your own skills and agents
+    sit next to the suite's.
+  - Link kind: symlink first; on Windows a folder falls back to a junction, and a file (agent) to
+    a copy. `QS_LINK_MODE=symlink|junction|copy` forces one kind; a forced kind that fails leaves the
+    item unlinked, with no fallback to another kind.
+  - Linked files are read-only: editing one changes every repository that links it.
+  - `.claude/skills/` is always a plain copy, made by `ai-sync.sh` from `.agents/skills`, because
+    Claude Code reads only that folder.
+- **Override:** a real file or folder where a link is expected is yours. `git ia` never
+  overwrites it, not even with `--actualizar`. To take an item back, delete the override and run
+  `git ia`.
+- **`--estado`:** prints one line per item: `<state> <path>`, with state:
+  - `link`: a symlink or a junction into the shared home (a junction is printed as `link` too);
+  - `copy`: a plain copy identical to the shared item (no shared home in use, or a copy fallback);
+  - `override`: a real file or folder that differs from the shared item; never touched;
+  - `broken`: a link whose target no longer exists (the home moved or was deleted);
+  - `missing`: an item of the shared home that the repository does not have.
+  Without a shared home in use (`QS_SHARED=0`, or the home not built) it prints that every file is
+  a plain copy, and lists only the broken links.
+- **`--actualizar`:** links the `missing` and `broken` items, re-links `copy` items, and re-points
+  a link that points to another home. Links and overrides stay as they are.
+- **`--actualizar --reenlazar`:** also turns an **override** back into a link when it is an old
+  copy you never edited: every file of it matches a version the shared history has shipped. An
+  override that matches no shared version stays.
+- **`QS_SHARED=0`:** every item is a plain copy, as before the shared home. Set it for one command
+  (`QS_SHARED=0 git ia`), or for `install.sh` to skip building the home. There is no config key.
 - **Use it when:** after `git iniciar`/`git clonar` on a machine with agents, after a suite
-  update (`git actualizar-suite` runs `--actualizar` itself), or when agent files were committed.
+  update (`git actualizar-suite` runs `--actualizar` itself), when `--estado` shows `broken` or
+  `missing`, or when agent files were committed.
 - **Who:** human.
 
 ### git ayuda
