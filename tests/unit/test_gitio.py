@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "engine"))
-import gitio  # noqa: E402 - needs the engine folder on the path
+import gitio
 
 PY = [sys.executable, "-c"]
 
