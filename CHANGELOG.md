@@ -314,9 +314,13 @@ _First release recorded in this changelog. No tag: predates the repository histo
 - Add quality levels that never clash: off, syntax, format, standard, strict (docs/QUALITY-RULES.md)
 - Add identifying marks: shebangs for scripts and modelines for ambiguous files (engine/runner.py)
 
+[7.2.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.2.0
+[7.1.1]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.1.1
 [7.1.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.1.0
+[7.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.0.0
 [6.1.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/6.1.0
 [6.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/6.0.0
+[5.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/5.0.0
 [5.0.0-RC1]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/5.0.0-RC1
 [4.2.1]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/4.2.1
 [4.2.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/4.2.0
@@ -328,6 +332,3 @@ _First release recorded in this changelog. No tag: predates the repository histo
 [4.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/4.0.0
 [3.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/3.0.0
 [2.6.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/2.6.0
-[5.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/5.0.0
-[7.0.0]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.0.0
-[7.1.1]: https://github.com/Moffinguer/Code-Quality-Suite/releases/tag/7.1.1
