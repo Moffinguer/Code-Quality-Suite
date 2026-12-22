@@ -21,6 +21,9 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION="$(cat "${SCRIPT_DIR}/VERSION" 2>/dev/null || echo latest)"
 IMAGE="${QUALITY_SUITE_IMAGE:-code-quality-suite:${VERSION}}"
+# shellcheck disable=SC1091
+. "${SCRIPT_DIR}/scripts/require-bash.sh"
+qs_require_bash || exit 1
 
 # QS_SKIP_IMAGE=1: hooks only (qs-update.sh re-points repositories without building anything)
 if [ "${QS_SKIP_IMAGE:-0}" != 1 ]; then

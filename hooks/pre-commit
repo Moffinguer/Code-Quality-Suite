@@ -152,6 +152,24 @@ rm -f "$ENVF"
 git add --pathspec-from-file="$LIST" --pathspec-file-nul 2>/dev/null || true
 restore_unstaged || rc=1
 
+# why: a shebang file committed as 100644 does not run on Linux or macOS, and git on Windows
+# never sets the executable bit by itself. QS_EXEC_BITS=0 turns this off.
+# mark_executable: set the executable bit (index and working tree) on the staged files that start
+# with "#!" and are recorded as 100644. Arguments: none (reads LIST). Return value: 0; a file
+# that cannot be marked is left as it is.
+mark_executable() {
+	local f meta
+	while IFS= read -r -d '' f; do
+		meta="$(git --literal-pathspecs ls-files -s -- "$f")"
+		case "$meta" in "100644 "*) ;; *) continue ;; esac
+		[ "$(git cat-file blob ":$f" | head -c 2)" = "#!" ] || continue
+		git --literal-pathspecs update-index --chmod=+x -- "$f" || continue
+		chmod +x "$f" 2>/dev/null || true
+		echo "[quality-suite] $f: has a shebang, marked executable (100755)."
+	done <"$LIST"
+}
+if [ "$rc" -eq 0 ] && [ "${QS_EXEC_BITS:-1}" != 0 ]; then mark_executable; fi
+
 if [ "$rc" -ne 0 ]; then
 	qs_result pre-commit "${#STAGED[@]} file(s)" fix ERROR "commit aborted"
 	echo "[quality-suite] Analysis found problems. Commit aborted (details: ${QUALITY_LOG_FILE})."

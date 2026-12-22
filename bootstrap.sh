@@ -8,6 +8,9 @@
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
+. "$SCRIPT_DIR/scripts/require-bash.sh"
+qs_require_bash || exit 1
+# shellcheck disable=SC1091
 [ -f "$SCRIPT_DIR/bootstrap.config" ] && . "$SCRIPT_DIR/bootstrap.config"
 QUALITY_WORKSPACE="${QUALITY_WORKSPACE:-${CQS_WORKSPACE:-}}"
 

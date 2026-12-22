@@ -17,6 +17,9 @@ set -euo pipefail
 QUALITY_SUITE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 unset QUALITY_SUITE_IMAGE # why: always this folder's version, never a value from the caller
 # shellcheck disable=SC1091
+. "$QUALITY_SUITE_DIR/scripts/require-bash.sh"
+qs_require_bash || exit 1
+# shellcheck disable=SC1091
 . "$QUALITY_SUITE_DIR/scripts/qs-docker-lib.sh"
 trap qs_lock_release EXIT
 YES=0 LAZY=0 STATUS=0 LANGS=""

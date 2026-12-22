@@ -21,6 +21,9 @@ if [ "${1:-}" = "--on-clone" ]; then
 	shift
 fi
 SUITE_DIR="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+# shellcheck disable=SC1091
+. "$SUITE_DIR/scripts/require-bash.sh"
+qs_require_bash || exit 1
 TPL="${CQS_TEMPLATE_DIR:-$HOME/.config/git/cqs-template}"
 
 # why: a global alias works outside any repository (repo-local aliases do not exist before
