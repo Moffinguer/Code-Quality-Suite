@@ -1,6 +1,6 @@
 # Code Quality Suite
 
-<!-- qs:version --><a href="CHANGELOG.md"><img alt="version 7.1.1" src="https://img.shields.io/badge/version-7.1.1-blue"></a><!-- /qs:version -->
+<!-- qs:version --><a href="CHANGELOG.md"><img alt="version 7.2.0" src="https://img.shields.io/badge/version-7.2.0-blue"></a><!-- /qs:version -->
 
 Deterministic quality gate for your repositories: on every **commit** and **push** it checks
 the encoding, formats and analyses the code, and **blocks** the operation when it does not meet
