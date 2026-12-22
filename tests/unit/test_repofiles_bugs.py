@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "engine"))
-import repofiles  # noqa: E402 - needs the engine folder on the path
+import repofiles
 
 NAME = "KNOWN_BUGS.md"
 ROW = "| 2026-11-23 | `git x` | it breaks | open |\n"
