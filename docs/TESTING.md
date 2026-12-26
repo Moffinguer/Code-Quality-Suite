@@ -1,22 +1,22 @@
-# Pruebas al hacer push
+# Testing on push
 
-Las pruebas se ejecutan solo en una operación delicada (el push), mediante `scripts/run-tests.sh`,
-que invoca el hook pre-push. Se ejecutan en el host (necesitan la cadena de herramientas del
-proyecto) y cualquier fallo bloquea el push.
+Tests run only on a delicate operation (push), via `scripts/run-tests.sh`, invoked
+by the pre-push hook. They run on the host (they need the project toolchain) and any
+failure blocks the push.
 
-## Precedencia
+## Precedence
 
-1. **Fichero de reglas**: `"tests": {"commands": [...]}` en `.quality-rules.json` (el motor los
-   exporta a `.git/quality-suite/tests.txt` para el hook).
-2. **`.quality-tests` explícito** en la raíz del repositorio (un comando por línea, `#` =
-   comentario). Si existe, se ejecutan esos comandos: no se adivina nada.
-3. **Autodetección** (opt-in: `"tests": {"autodetect": true}` o `QUALITY_TESTS_AUTODETECT=1`): la
-   primera coincidencia entre `pom.xml` → `mvn -B test`, Gradle → `./gradlew test`,
-   `package.json` con un script de test → `npm test`, `Cargo.toml` → `cargo test`, `go.mod` →
-   `go test ./...`, `Makefile` con un objetivo `test:` → `make test`.
-4. **Nada** definido → se omiten las pruebas (sin pruebas, sin bloqueo).
+1. **Rules file**: `"tests": {"commands": [...]}` in `.quality-rules.json` (the engine
+   exports them to `.git/quality-suite/tests.txt` for the hook).
+2. **Explicit** `.quality-tests` at the repo root (one command per line, `#` =
+   comment). If present, those commands run — nothing is guessed.
+3. **Autodetect** (opt-in: `"tests": {"autodetect": true}` or `QUALITY_TESTS_AUTODETECT=1`): the first match of
+   `pom.xml` → `mvn -B test`, Gradle → `./gradlew test`, `package.json` with a test
+   script → `npm test`, `Cargo.toml` → `cargo test`, `go.mod` → `go test ./...`,
+   `Makefile` with a `test:` target → `make test`.
+4. **Nothing** defined → tests are skipped (no tests, no block).
 
-## Ejemplo de `.quality-tests`
+## Example `.quality-tests`
 
 ```text
 mvn -B test
@@ -24,12 +24,11 @@ mvn -B test
 # pytest -q
 ```
 
-Copia `.quality-tests.example` a `.quality-tests` y edítalo. Cada comando se ejecuta desde la
-raíz del repositorio; los resultados se registran con el sistema de logging (`comp=tests`).
+Copy `.quality-tests.example` to `.quality-tests` and edit. Each command runs from
+the repo root; results are logged via the logging system (`comp=tests`).
 
-## Notas
+## Notes
 
-- Es independiente de `QUALITY_HEAVY_CMD` (un único comando arbitrario previo al push); pueden
-  convivir. Las pruebas se ejecutan antes de la etapa pesada.
-- La selección de pruebas por expresión regular no está implementada; define los comandos exactos
-  que quieras.
+- This is separate from `QUALITY_HEAVY_CMD` (a single arbitrary pre-push command);
+  both can coexist. Tests run before the heavy stage.
+- Regex-based test selection is not implemented; define the exact commands you want.

@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
 # =============================================================================
-# link-agent-files.sh — genera los ficheros por-herramienta desde un unico
-# AGENTS.md, para no mantener 5 copias. Fuente de verdad: AGENTS.md.
-#   Uso: ./link-agent-files.sh [ruta-al-repo]
+# link-agent-files.sh — write the per-tool files from one AGENTS.md, so that
+# there are not 5 copies to maintain. Source of truth: AGENTS.md.
+#   Usage: ./link-agent-files.sh [path-to-repo]
 # =============================================================================
 set -euo pipefail
-ROOT="${1:-$(pwd)}"; cd "$ROOT"
-[ -f AGENTS.md ] || { echo "No hay AGENTS.md en $ROOT" >&2; exit 1; }
+ROOT="${1:-$(pwd)}"
+cd "$ROOT"
+[ -f AGENTS.md ] || {
+	echo "No AGENTS.md in $ROOT" >&2
+	exit 1
+}
 
-# Claude Code: import (no duplica contenido).
+# Claude Code: an import (no duplicated content).
 if [ ! -e CLAUDE.md ]; then printf '@AGENTS.md\n' > CLAUDE.md; echo "  CLAUDE.md -> @AGENTS.md"; fi
 
-# Gemini CLI: symlink en Linux/Mac, copia en Windows.
+# Gemini CLI: symlink on Linux/Mac, copy on Windows.
 if [ ! -e GEMINI.md ]; then
-  ln -s AGENTS.md GEMINI.md 2>/dev/null && echo "  GEMINI.md -> symlink" \
-    || { cp AGENTS.md GEMINI.md; echo "  GEMINI.md -> copia"; }
+	if ln -s AGENTS.md GEMINI.md 2>/dev/null; then
+		echo "  GEMINI.md -> symlink"
+	else
+		cp AGENTS.md GEMINI.md
+		echo "  GEMINI.md -> copy"
+	fi
 fi
 
-echo "Listo. Edita solo AGENTS.md; Cursor/Copilot/Codex/Cline ya lo leen nativo."
+echo "Done. Edit only AGENTS.md; Cursor/Copilot/Codex/Cline read it natively."

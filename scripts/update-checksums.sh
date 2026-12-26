@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
-# update-checksums.sh — calcula los SHA-256 de las herramientas para FIJARLOS
-# en el build (proteccion supply-chain). Imprime lineas --build-arg listas.
+# update-checksums.sh — print the SHA-256 of the tools, to pin them in the build
+# (supply-chain protection), as ready --build-arg lines.
 #
-# Uso:  ./scripts/update-checksums.sh
-#       (respeta las mismas variables de version que el Dockerfile)
+# Usage: ./scripts/update-checksums.sh
+#        (reads the same version variables as the Dockerfile)
 # =============================================================================
 set -euo pipefail
 
@@ -31,7 +31,7 @@ echo "CHECKSTYLE_SHA256=$(sha "https://github.com/checkstyle/checkstyle/releases
 echo "PMD_SHA256=$(sha "https://github.com/pmd/pmd/releases/download/pmd_releases%2F${PMD_VERSION}/pmd-dist-${PMD_VERSION}-bin.zip")"
 echo "HADOLINT_SHA256=$(sha "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-Linux-${harch}")"
 echo
-echo "# Ejemplo de build con checksums fijados:"
+echo "# Example of a build with pinned checksums:"
 # shellcheck disable=SC1003 # why: the trailing backslash is printed literally (line continuation of the example)
 echo '#   docker build \'
 # shellcheck disable=SC1003 # why: the trailing backslash is printed literally (line continuation of the example)

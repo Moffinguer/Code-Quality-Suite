@@ -199,9 +199,10 @@ class DocsLintRules(unittest.TestCase):
 class DocsLint(unittest.TestCase):
     """The tracked documents of this repository."""
 
-    def test_root_files_are_english(self):
-        """The standard root files are in English, the common language of developers."""
-        for name in sorted(os.listdir(ROOT)):
+    def test_documents_are_english(self):
+        """The standard root files and the manuals are in English, the language of developers."""
+        manuals = [os.path.join("docs", name) for name in os.listdir(os.path.join(ROOT, "docs"))]
+        for name in sorted(os.listdir(ROOT) + manuals):
             if name.endswith(".md"):
                 with open(os.path.join(ROOT, name), encoding="utf-8") as handle:
                     words = re.findall(r"[a-záéíóúñ]+", handle.read().lower())

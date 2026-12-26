@@ -1,43 +1,42 @@
-# Inventario de modelos por categoría (ago 2026)
+# Model inventory by category (Aug 2026)
 
-> En desarrollo: el desarrollo con agentes de IA solo está probado y configurado con Claude Code.
-> OpenCode y otros modelos, la pasarela de modelos y la base de datos de ai-stack aún no son
-> funcionales.
+> Work in progress: AI-agent development is only tested and configured with Claude Code.
+> OpenCode and other models, the model gateway and the ai-stack database are not functional yet.
 
-Clasificados según lo pedido: **solo gratuitos**, **gratuitos y de pago (freemium)**, **solo de
-pago** y **locales**. Las cifras son orientativas: cambian casi cada mes.
+Classified as requested: **free only**, **free and paid (freemium)**, **paid
+only**, and **local**. Figures are indicative -- they change almost monthly.
 
-> IMPORTANTE: "modelos" != "agentes". No hay 185 modelos buenos distintos. Hay un POOL
-> seleccionado (abajo) y muchos AGENTES que lo reutilizan. La proporción es la composición del
-> pool de cada nivel, no 185 modelos únicos.
+> IMPORTANT: "models" != "agents". There are not 185 distinct good models. You have
+> a curated POOL (below) and many AGENTS that reuse it. The proportion is the pool
+> composition of each level, not 185 unique models.
 
-## 1. SOLO GRATUITOS (pesos abiertos en niveles gratuitos; sin versión de pago propia)
+## 1. FREE ONLY (open weights via free tiers; no own paid version)
 
-| Modelo | Proveedor(es) gratuito(s) | Notas |
+| Model | Free provider(s) | Notes |
 | ------- | ------------------ | ------- |
-| GPT-OSS 120B / 20B | Groq, Cerebras, GitHub | pesos abiertos de OpenAI, rápido |
-| Llama 3.3 70B / 4 Scout | Groq, OpenRouter | ~320 tok/s en Groq |
-| Qwen3 32B / Qwen3-Coder | Groq, OpenRouter :free | programación |
-| Qwen3 235B | Cerebras | grande y rápido en el nivel gratuito |
-| GLM-4.7-Flash | Z.ai | sin límite publicado |
-| Gemma 3 27B, DeepSeek-R1 | OpenRouter :free | rotar |
-| gpt-4o-mini | GitHub Models | nivel gratuito de GitHub |
+| GPT-OSS 120B / 20B | Groq, Cerebras, GitHub | OpenAI open weights, fast |
+| Llama 3.3 70B / 4 Scout | Groq, OpenRouter | ~320 tok/s on Groq |
+| Qwen3 32B / Qwen3-Coder | Groq, OpenRouter :free | Coding |
+| Qwen3 235B | Cerebras | Large and fast on free |
+| GLM-4.7-Flash | Z.ai | No published cap |
+| Gemma 3 27B, DeepSeek-R1 | OpenRouter :free | Rotate |
+| gpt-4o-mini | GitHub Models | GitHub free tier |
 
-Fuentes gratuitas: Groq, Cerebras, OpenRouter (~24 `:free`), GitHub Models, Cloudflare,
+Free sources: Groq, Cerebras, OpenRouter (~24 `:free`), GitHub Models, Cloudflare,
 NVIDIA NIM, Z.ai, Pollinations, Kilo, LLM7.
 
-## 2. GRATUITOS Y DE PAGO (freemium: nivel gratuito + API de pago del mismo proveedor)
+## 2. FREE AND PAID (freemium: free tier + paid API from the same provider)
 
-| Familia | Gratuito | De pago | Prefijo de LiteLLM |
+| Family | Free | Paid | LiteLLM prefix |
 | -------- | ------ | ------ | ---------------- |
-| **Gemini** | Flash / Flash-Lite | Pro ($2/$12), Flash de pago | `gemini/` |
-| **Mistral** | Experiment (Codestral, Devstral, Large) | API de pago | `mistral/` |
-| **DeepSeek** | subvención ~5M tokens | V4 Flash $0.14/$0.28 (el más barato) | `deepseek/` |
-| **Groq / Cerebras** | nivel gratuito | nivel de desarrollo/de pago | `groq/` `cerebras/` |
+| **Gemini** | Flash / Flash-Lite | Pro ($2/$12), paid Flash | `gemini/` |
+| **Mistral** | Experiment (Codestral, Devstral, Large) | Paid API | `mistral/` |
+| **DeepSeek** | Grant ~5M tokens | V4 Flash $0.14/$0.28 (cheapest) | `deepseek/` |
+| **Groq / Cerebras** | Free tier | Dev/paid tier | `groq/` `cerebras/` |
 
-## 3. SOLO DE PAGO (frontera propietaria; sin API gratuita)
+## 3. PAID ONLY (proprietary frontier; no free API)
 
-| Modelo | Precio entrada/salida por MTok | Prefijo |
+| Model | Price in/out per MTok | Prefix |
 | ------- | ----------------------- | -------- |
 | Claude Opus 5 / 4.8 | $5 / $25 | `anthropic/` |
 | Claude Sonnet 5 | $2-3 / $15 | `anthropic/` |
@@ -46,56 +45,56 @@ NVIDIA NIM, Z.ai, Pollinations, Kilo, LLM7.
 | GPT-5 mini / nano | $0.25/$2 · $0.05/$0.40 | `openai/` |
 | Gemini 3.1 Pro | $2 / $12 | `gemini/` |
 | Grok 4.x | $0.20 / $0.50 - $3/$15 | `xai/` |
-| DeepSeek V4 Flash | $0.14 / $0.28 (el más barato) | `deepseek/` |
-| GLM-5.2 · Kimi K3 · MiniMax M3 | bajo, pesos abiertos | varios |
+| DeepSeek V4 Flash | $0.14 / $0.28 (cheapest) | `deepseek/` |
+| GLM-5.2 · Kimi K3 · MiniMax M3 | low, open weights | various |
 
-## 4. LOCALES (Ollama) - sin coste ni límite de API; el límite es tu hardware
+## 4. LOCAL (Ollama) - no cost or API limit; limit = your hardware
 
-**Consumo doméstico (una GPU / Mac):**
+**Consumer (single GPU / Mac):**
 
-| Modelo | VRAM (Q4) | Uso |
+| Model | VRAM (Q4) | Use |
 | ------- | ----------- | ----- |
-| Qwen3-Coder 30B | ~19 GB (GPU de 24 GB) | el mejor programador local (256K de contexto) |
-| Qwen3.6 27B | ~17 GB | el mejor denso general y de programación |
-| Devstral 24B | ~14 GB | **Agéntico** (46.8% en SWE-Bench) |
-| GPT-OSS 20B | 16 GB | buen todoterreno |
-| Codestral 22B | ~14 GB | autocompletado (FIM) |
-| DeepSeek-Coder-V2 16B | 16 GB | económico |
-| Qwen3 8B / Llama 3.1 8B | ~5-6 GB | 8 GB de RAM |
+| Qwen3-Coder 30B | ~19 GB (24 GB GPU) | Best local coder (256K ctx) |
+| Qwen3.6 27B | ~17 GB | Best dense general+coding |
+| Devstral 24B | ~14 GB | **Agentic** (46.8% SWE-Bench) |
+| GPT-OSS 20B | 16 GB | Good all-rounder |
+| Codestral 22B | ~14 GB | Autocomplete (FIM) |
+| DeepSeek-Coder-V2 16B | 16 GB | Budget |
+| Qwen3 8B / Llama 3.1 8B | ~5-6 GB | 8 GB of RAM |
 
-**Clase servidor (pesos abiertos, pero 80 GB+ / varias GPU):** DeepSeek V4-Pro, GLM-5.2,
-Kimi K2.6/K3, Qwen3-Coder 480B. Frontera abierta, pero de facto solo por API salvo que tengas
-hardware de centro de datos.
+**Server-class (open weights but 80 GB+ / multi-GPU):** DeepSeek V4-Pro, GLM-5.2,
+Kimi K2.6/K3, Qwen3-Coder 480B. Open frontier, but de facto API-only unless you
+have datacenter hardware.
 
-## Correspondencia con tus 5 niveles (proporción 1 de pago : 2 gratuitos : 1 freemium : 1 local)
+## Mapping to your 5 levels (proportion 1 paid : 2 free : 1 freemium : 1 local)
 
-| Nivel | Agentes | De pago | Gratuitos | Freemium | Local |
+| Level | Agents | Paid | Free | Freemium | Local |
 | ------- | -------: | -----: | -----: | ---------: | ------: |
-| Orquestador | 5 | 1 | 2 | 1 | 1 |
-| Analistas | 10 | 2 | 4 | 2 | 2 |
-| QA / Pruebas | 50 | 10 | 20 | 10 | 10 |
-| Desarrolladores | 40 | 8 | 16 | 8 | 8 |
-| Becarios | 80 | 16 | 32 | 16 | 16 |
+| Orchestrator | 5 | 1 | 2 | 1 | 1 |
+| Analysts | 10 | 2 | 4 | 2 | 2 |
+| QA / Testing | 50 | 10 | 20 | 10 | 10 |
+| Developers | 40 | 8 | 16 | 8 | 8 |
+| Interns | 80 | 16 | 32 | 16 | 16 |
 
-> Recuerda: son **agentes** que reutilizan el pool, no modelos únicos.
+> Remember: these are **agents** reusing the pool, not unique models.
 
-## Nota: la proporción uniforme NO es óptima en coste
+## Note: the uniform proportion is NOT cost-optimal
 
-Poner **16 becarios de pago** en código repetitivo contradice el criterio de "primero gratuito"
-que construimos: gastas dinero en lo trivial. La jugada racional en coste es concentrar el pago
-en la CIMA (donde decide la calidad) y dejar la base casi toda gratuita y local:
+Putting **16 paid interns** on boilerplate contradicts the free-first criterion we
+built: you spend money on the trivial. The cost-rational move is to concentrate
+paid at the TOP (where quality decides) and leave the bottom almost all free+local:
 
-| Nivel | De pago | Freemium | Gratuito | Local |
+| Level | Paid | Freemium | Free | Local |
 | ------- | -----: | ---------: | -----: | ------: |
-| Orquestador | 40% | 20% | 20% | 20% |
-| Analistas | 20% | 30% | 30% | 20% |
-| QA / Pruebas | 5% | 25% | 40% | 30% |
-| Desarrolladores | 10% | 20% | 40% | 30% |
-| Becarios | 0-5% | 15% | 40% | 40% |
+| Orchestrator | 40% | 20% | 20% | 20% |
+| Analysts | 20% | 30% | 30% | 20% |
+| QA / Testing | 5% | 25% | 40% | 30% |
+| Developers | 10% | 20% | 40% | 30% |
+| Interns | 0-5% | 15% | 40% | 40% |
 
-Es decisión tuya; la base de datos admite ambas (solo hacen falta `quality_tier` + el coste por
-modelo y `min_quality_tier` por rol).
+Your call; the DB supports either (just `quality_tier` + per-model cost and
+`min_quality_tier` per role).
 
-## Fuentes vivas
+## Live sources
 
 freellm.net · models.dev · cheahjs/free-llm-api-resources · morphllm.com/best-ollama-models

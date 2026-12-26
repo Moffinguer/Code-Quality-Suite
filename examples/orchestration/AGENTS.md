@@ -1,27 +1,32 @@
-# AGENTS.md — directrices del proyecto para agentes de IA
+# AGENTS.md - project rules for AI agents
 
-> Estandar AGENTS.md: lo leen Cline, Kilo Code, Copilot y otros. Es la "memoria
-> compartida": cualquier agente/modelo que retome el trabajo lee esto primero.
+> AGENTS.md standard: Cline, Kilo Code, Copilot and others read it. Shared memory: every agent
+> reads this first.
 
-## Contexto del proyecto
-- Qué es, para quién, y el objetivo actual (1-2 frases).
+## Project
+
+- What it is, for whom, current goal (1-2 sentences).
 - Stack: Java <version>, Maven, <frameworks>.
 
-## Reglas de oro (innegociables)
-- Todo cambio pasa la suite de calidad (formato + Checkstyle + PMD + XML/MD/Docker).
-- No se hace commit con `--no-verify`. La calidad no es negociable.
-- Los tests de contrato los define una persona o un modo distinto al que implementa.
-- Nunca inventes APIs: si dudas de una firma, búscala en el código.
+## Hard rules
 
-## Convenciones
-- Nomenclatura, estructura de paquetes, manejo de errores, logging: <resumir>.
-- XML/Markdown se autoformatean; no pelees con el formateador.
+- Every change passes the quality suite (format + Checkstyle + PMD + XML/MD/Docker).
+- Never commit with `--no-verify`.
+- Contract tests: written by a person or by a mode that does not implement.
+- Never invent APIs. In doubt, find the signature in the code.
 
-## Cómo trabajar por bloques
-- Divide cada tarea en subtareas pequeñas y verificables (una responsabilidad c/u).
-- Al terminar un bloque: ejecuta la suite, resume lo hecho, y pasa el resumen.
-- Modelo barato para tareas mecánicas; modelo potente para diseño/algoritmia.
+## Conventions
 
-## Dónde está la verdad
-- Especificación/decisiones: `docs/spec/` y `docs/adr/`.
-- Este fichero manda sobre cualquier suposición del agente.
+- Names, packages, errors, logging: <summary>.
+- XML and Markdown are formatted automatically. Do not fight the formatter.
+
+## Work in blocks
+
+- Split each task into small checkable parts, one responsibility each.
+- Block done: run the suite, write a summary, pass it on.
+- Cheap model for mechanical work. Strong model for design and algorithms.
+
+## Source of truth
+
+- Spec and decisions: `docs/spec/` and `docs/adr/`.
+- This file wins over any assumption of the agent.

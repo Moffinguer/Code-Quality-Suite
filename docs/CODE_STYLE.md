@@ -1,29 +1,27 @@
-# Estilo de código y documentación
+# Code & documentation style
 
-Comentarios mínimos, en inglés, fáciles de localizar con `grep`.
+Minimal comments, English only, easy to retrieve with `grep`.
 
-## Principios
+## Principles
 
-- Comenta solo cuando el código NO se explica por sí mismo. Primero los nombres y la estructura;
-  los comentarios son la excepción, no la regla.
-- Explica el POR QUÉ (decisiones no evidentes), nunca narres el QUÉ que el código ya dice.
-- El código, los comentarios, los docstrings y los mensajes de log van en inglés. Los
-  ficheros estándar de la raíz (README, INSTALL...) también: es la lengua común de quien desarrolla.
-  Los manuales de `docs/` van en español.
+- Comment only when the code does NOT explain itself. Names and structure come
+  first; comments are the exception, not the rule.
+- Explain the WHY (non-obvious decisions), never narrate WHAT the code already says.
+- Everything in English: comments, docstrings, log messages, docs.
 
-## Anclas localizables con grep
+## Greppable anchors
 
-| Ancla | Significado | Búscala con |
+| Anchor | Meaning | Find with |
 | -------- | --------- | ----------- |
-| Primera línea de comentario de un fichero | propósito del fichero en una línea | `grep -rn '^# [a-z-]*\.'` |
-| `why:` | razón de una decisión no evidente | `grep -rn 'why:'` |
-| Docstrings de Python | contrato del módulo o la función | `grep -rn 'def \|"""'` |
+| First comment line of a file | one-line purpose of the file | `grep -rn '^# [a-z-]*\.'` |
+| `why:` | rationale for a non-obvious decision | `grep -rn 'why:'` |
+| Python docstrings | module/function contract | `grep -rn 'def \|"""'` |
 
-## Por lenguaje
+## Per language
 
-- **Bash**: cabecera del fichero = una línea `# <name> - <purpose>`. Una función lleva una sola
-  línea encima SOLO si su nombre no basta. Decisiones no evidentes: `# why: ...`.
-- **Python**: docstring de módulo + docstrings en las funciones no triviales. Sin narración en
-  línea.
-- **SQL**: un comentario `--` de una línea sobre una tabla solo si su propósito no es evidente.
-- **Dockerfile/YAML**: cabeceras de sección de una línea; `# why:` para los pasos no evidentes.
+- **Bash**: file header = one line `# <name> - <purpose>`. A function gets a single
+  line above it ONLY if its name is not enough. Non-obvious choices: `# why: ...`.
+- **Python**: module docstring + docstrings on non-trivial functions. No inline
+  narration.
+- **SQL**: a one-line `--` comment above a table only if its purpose is not obvious.
+- **Dockerfile/YAML**: one-line section headers; `# why:` for non-obvious steps.

@@ -22,8 +22,8 @@ environment and the tests are in [DEVELOPMENT.md](DEVELOPMENT.md).
    python3 tests/unit/test_engine.py && bash tests/hooks/run.sh && python3 tools/gen.py --check
    ```
 
-6. **English** in code, comments and the standard root files (this one, README...); minimal
-   comments, `why:` for decisions ([docs/CODE_STYLE.md](docs/CODE_STYLE.md)).
+6. **English** in code, comments and documentation; minimal comments, `why:` for decisions
+   ([docs/CODE_STYLE.md](docs/CODE_STYLE.md)).
 7. **UTF-8** files, LF line endings.
 
 ## Commits

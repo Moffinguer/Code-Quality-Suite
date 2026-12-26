@@ -1,17 +1,17 @@
-# El fichero de reglas: `.quality-rules.json`
+# The rules file: `.quality-rules.json`
 
-Un fichero editable en la raíz del repositorio decide qué comprueba cada herramienta. Git lo
-ignora (`.git/info/exclude`), así que cada clon puede ajustarlo; súbelo al repositorio a propósito
-si el equipo debe compartirlo (la CI aplica entonces exactamente las mismas reglas).
+One editable file at the repository root decides what every tool checks. It is git-ignored
+(`.git/info/exclude`), so each clone can tune it; commit it on purpose if the team should
+share it (CI then applies exactly the same rules).
 
-## Cómo configurar
+## How to configure
 
-Edita el fichero con cualquier editor. Un editor que cargue el esquema JSON
-(`schema/quality-rules.schema.json`) completa las claves y marca los valores erróneos. Cada clave
-que omitas conserva su valor por defecto, así que basta un fichero corto. Las claves marcadas
-*(5.0.0-RC1 o 6.0.0)* son las que añadieron esas versiones.
+Edit the file with any editor. An editor that loads the JSON Schema
+(`schema/quality-rules.schema.json`) completes keys and flags wrong values. Every key you
+leave out keeps its default, so a short file is enough. Keys marked
+*(5.0.0-RC1 or 6.0.0)* are the ones added by those versions.
 
-### Empezar con un fichero mínimo
+### Start from a minimal file
 
 ```json
 {
@@ -19,15 +19,15 @@ que omitas conserva su valor por defecto, así que basta un fichero corto. Las c
 }
 ```
 
-El primer commit lo completa con el esqueleto (exclusiones, comprobaciones del repositorio,
-pruebas). El primer commit de cada lenguaje añade su sección con las reglas base de la imagen.
-Tus valores se conservan; la suite solo mantiene `detected_version`.
+The first commit completes it with the skeleton (excludes, repository checks, tests). The
+first commit of each language adds its section with the base rules of the image. Your values
+are kept; only `detected_version` is maintained by the suite.
 
-### Cambiar el nivel
+### Change the level
 
-Usa `strict` en un proyecto nuevo y `syntax` en código heredado que aún no debes tocar. Un
-lenguaje concreto puede tener su propio nivel; `off` lo omite por completo. La tabla de niveles
-está en [Niveles](#niveles).
+Use `strict` for a new project, `syntax` for legacy code you must not touch yet. A single
+language can have its own level; `off` skips it completely. The table of levels is in
+[Levels](#levels).
 
 ```json
 {
@@ -38,11 +38,10 @@ está en [Niveles](#niveles).
 }
 ```
 
-### Desactivar o activar una herramienta
+### Turn one tool off, or on
 
-Cada bloque de herramienta tiene `enabled`. Ponlo en `false` para que esa herramienta deje de
-ejecutarse. Las herramientas desactivadas por defecto (opt-in) se ejecutan cuando pones
-`enabled` en `true`.
+Every tool block has `enabled`. Set it to `false` to stop one tool from running. Tools that
+are off by default (opt-in) run once you set `enabled` to `true`.
 
 ```json
 {
@@ -57,12 +56,11 @@ ejecutarse. Las herramientas desactivadas por defecto (opt-in) se ejecutan cuand
 }
 ```
 
-### Excluir rutas
+### Exclude paths
 
-`exclude` admite patrones glob para las rutas que la suite deja fuera. Para que un fichero
-generado se siga comprobando en sintaxis pero nunca se reescriba, usa en su lugar la marca de
-generado descrita en
-[Ficheros grandes y ficheros generados](#ficheros-grandes-y-ficheros-generados-qs-large-file).
+`exclude` takes glob patterns for the paths the suite leaves out. To keep a generated file
+checked for syntax but never rewritten, use the generated mark described in
+[Large files and generated files](#large-files-and-generated-files-qs-large-file) instead.
 
 ```json
 {
@@ -70,11 +68,10 @@ generado descrita en
 }
 ```
 
-### Fijar la versión de un lenguaje
+### Set a language version
 
-`"auto"` detecta la versión a partir del proyecto (pom.xml, pyproject.toml, ...). Un valor fijo
-la fija. El valor gobierna el analizador y las herramientas que se citan en
-[Versiones](#versiones).
+`"auto"` detects the version from the project (pom.xml, pyproject.toml, ...). A fixed value
+pins it. The value drives the parser and the tools listed in [Versions](#versions).
 
 ```json
 {
@@ -85,10 +82,10 @@ la fija. El valor gobierna el analizador y las herramientas que se citan en
 }
 ```
 
-### Leer un fichero en otro juego de caracteres
+### Read a file in another charset
 
-Usa `by_glob` para los ficheros que no son UTF-8. Gana el primer glob que coincide. Los ficheros
-en otro juego de caracteres nunca se reformatean, así que los bytes quedan tal cual.
+Use `by_glob` for the files that are not UTF-8. The first matching glob wins. Files in another
+charset are never reformatted, so the bytes stay as they are.
 
 ```json
 {
@@ -100,11 +97,10 @@ en otro juego de caracteres nunca se reformatean, así que los bytes quedan tal 
 }
 ```
 
-### Tipos de commit y longitud del asunto
+### Commit types and subject length
 
-La comprobación del mensaje de commit lee `commit`. Deja `charset` en `ascii` salvo que el equipo
-acuerde otra cosa. Subir `subject_max` es una decisión del equipo: el valor por defecto, 50, es
-la norma del equipo.
+The commit message check reads `commit`. Keep `charset` as `ascii` unless the team agrees
+otherwise. Raising `subject_max` is a team decision: the default 50 is the team norm.
 
 ```json
 {
@@ -116,10 +112,10 @@ la norma del equipo.
 }
 ```
 
-### Bloque de ficheros del commit *(5.0.0-RC1 o 6.0.0)*
+### Commit files block *(5.0.0-RC1 or 6.0.0)*
 
-`commit.files` fija cómo se comprueba el bloque `Files:` de cada mensaje de commit: `block`
-(por defecto), `warn` u `off`.
+`commit.files` sets how the `Files:` block of every commit message is checked: `block`
+(default), `warn` or `off`.
 
 ```json
 {
@@ -129,12 +125,12 @@ la norma del equipo.
 }
 ```
 
-### Flujo de ramas y versión del pom
+### Branch flow and pom version
 
-`branches.flow` *(5.0.0-RC1 o 6.0.0)* es `squash` (por defecto, modelo 5.x) o `merge` (obsoleto).
-Compruébalo antes de integrar: el flujo del fichero debe coincidir con el del ORIGINAL de
-destino. `branches.pom_version` indica cómo sigue `pom.xml` al árbol de versiones (`update`,
-`snapshot`, `check` u `off`).
+`branches.flow` *(5.0.0-RC1 or 6.0.0)* is `squash` (default, 5.x model) or `merge` (deprecated).
+Check it before you integrate: the flow of the file must match the flow of the target
+ORIGINAL. `branches.pom_version` says how `pom.xml` follows the version tree (`update`,
+`snapshot`, `check` or `off`).
 
 ```json
 {
@@ -145,17 +141,16 @@ destino. `branches.pom_version` indica cómo sigue `pom.xml` al árbol de versio
 }
 ```
 
-### Claves de ramas añadidas en 5.0.0-RC1 o 6.0.0
+### Branch keys added in 5.0.0-RC1 or 6.0.0
 
-Estas claves dan forma a los nombres y a las ramas especiales. Los valores por defecto sirven
-para la mayoría de los equipos.
+These keys shape the names and the special branches. The defaults are right for most teams.
 
-- `branches.testing_leaf` *(5.0.0-RC1 o 6.0.0)*: hoja reservada del entorno de pruebas TESTING,
-  por defecto `TESTING`.
-- `branches.ot_tag` *(5.0.0-RC1 o 6.0.0)*: etiqueta anotada en el ORIGINAL de la OT al publicar
-  la OT; debe contener `{ot}`. Una cadena vacía la desactiva.
-- `branches.special` *(5.0.0-RC1 o 6.0.0)*: un objeto por rama especial (MIGRATION, DOCS,
-  ...). Pon una rama especial en `false` para desactivarla.
+- `branches.testing_leaf` *(5.0.0-RC1 or 6.0.0)*: reserved leaf of the TESTING sandbox,
+  default `TESTING`.
+- `branches.ot_tag` *(5.0.0-RC1 or 6.0.0)*: annotated tag on the OT ORIGINAL at the OT
+  release; it must contain `{ot}`. An empty string turns it off.
+- `branches.special` *(5.0.0-RC1 or 6.0.0)*: one object per special branch (MIGRATION, DOCS,
+  ...). Set a special branch to `false` to disable it.
 
 ```json
 {
@@ -169,11 +164,11 @@ para la mayoría de los equipos.
 }
 ```
 
-### Comando de pruebas al hacer push
+### Test command on push
 
-`tests.commands` lista los comandos de pruebas que ejecuta el push (se exportan a
-`.git/quality-suite/tests.txt`). Pon `autodetect` en `true` solo cuando el proyecto no tenga
-comandos propios.
+`tests.commands` lists the test commands the push runs (exported to
+`.git/quality-suite/tests.txt`). Set `autodetect` to `true` only when the project has no
+commands of its own.
 
 ```json
 {
@@ -184,48 +179,46 @@ comandos propios.
 }
 ```
 
-### Comprobar el cambio
+### Check your change
 
-- Un fichero no válido (JSON incorrecto, tipo erróneo, nivel desconocido) bloquea el commit y
-  muestra la línea y la columna. Los lenguajes y herramientas desconocidos solo avisan.
-- `bash scripts/qs-run.sh --check <file>` informa de los hallazgos sin cambiar nada.
-- Por defecto solo se formatean y juzgan las líneas cambiadas desde `HEAD`. `bash scripts/qs-run.sh --full <file>`
-  (o `QS_GATE_SCOPE=full`) juzga el fichero entero: úsalo para una limpieza de base o una rama FORMAT.
-- Cada cambio aplicado se registra en `.git/quality-suite/quality-suite.log`.
+- A file that is not valid (bad JSON, wrong type, unknown level) blocks the commit and shows
+  the line and column. Unknown languages and tools only warn.
+- `bash scripts/qs-run.sh --check <file>` reports findings without changing anything.
+- By default only the lines changed since `HEAD` are formatted and judged. `bash scripts/qs-run.sh --full <file>`
+  (or `QS_GATE_SCOPE=full`) judges the whole file: use it for a baseline cleanup or a FORMAT branch.
+- Each applied change is logged in `.git/quality-suite/quality-suite.log`.
 
-### Dónde está la lista completa
+### Where the complete list is
 
-El esquema JSON `schema/quality-rules.schema.json` (generado) contiene todas las claves, sus
-valores permitidos y su valor por defecto. Los ids de lenguajes y herramientas están en
-`docs/LANGUAGES.md`; las claves de ramas se describen en `docs/GIT-WORKFLOW.md`.
+The JSON Schema `schema/quality-rules.schema.json` (generated) holds every key, its allowed
+values and its default. Language and tool ids are in `docs/LANGUAGES.md`; the branch keys
+are described in `docs/GIT-WORKFLOW.md`.
 
-La sección `docs` (en minúsculas, con `docs.language`) fija el idioma de la documentación; no es
-el tipo especial `DOCS` de `branches.special`.
+The `docs` section (lower case, with `docs.language`) sets the language of the documents the suite
+generates; it is not the special type `DOCS` of `branches.special`.
 
-## Ciclo de vida
+## Lifecycle
 
-1. El primer commit lo crea como esqueleto: nivel, exclusiones, comprobaciones de todo el
-   repositorio, pruebas.
-2. La primera vez que se hace commit de un lenguaje, la suite añade su sección con las **reglas
-   base de la imagen** (las mismas que aplicaba la v1: Checkstyle, PMD, clang-format, perltidy,
-   SQLFluff, Prettier, markdownlint, hadolint...). No se añade nada más hasta que aparece un
-   lenguaje nuevo.
-3. Tú lo editas. Tus valores nunca se sobrescriben; la suite solo mantiene `detected_version`.
-4. En cada commit la suite lo compara con la última instantánea aplicada
-   (`.git/quality-suite/rules.applied.json`), registra cada cambio y regenera los ficheros de
-   configuración nativos (`.git/quality-suite/generated/<lang>/<tool>/…`, para inspección). Esas
-   configuraciones son las que reciben las herramientas, así que el cambio se aplica en el mismo
-   commit.
+1. The first commit creates it as a skeleton: level, excludes, repository-wide checks, tests.
+2. The first time a language is committed, the suite adds its section with the **base rules
+   of the image** (the same rules v1 applied: Checkstyle, PMD, clang-format, perltidy, SQLFluff,
+   Prettier, markdownlint, hadolint...). Nothing else is added until a new language appears.
+3. You edit it. Your values are never overwritten; only `detected_version` is maintained by
+   the suite.
+4. On each commit the suite diffs it against the last applied snapshot
+   (`.git/quality-suite/rules.applied.json`), logs every change and regenerates the native
+   config files (`.git/quality-suite/generated/<lang>/<tool>/…`, for inspection). Those configs
+   are what the tools receive, so the change is applied in the same commit.
 
 ```text
 2026-10-04T21:43:39Z INFO comp=rules file=.quality-rules.json action=change status=SUCCESS msg="modified languages.python.formatting.ruff-format.rules.line-length: 100 -> 120"
 2026-10-04T21:43:39Z INFO comp=rules file=.quality-rules.json action=apply status=SUCCESS msg="1 change(s) applied; native configs regenerated in .git/quality-suite/generated"
 ```
 
-Un fichero no válido (JSON incorrecto, tipos erróneos, nivel desconocido) bloquea el commit con
-la línea y la columna; los lenguajes y herramientas desconocidos solo avisan.
+An invalid file (bad JSON, wrong types, unknown level) blocks the commit with the line and
+column; unknown languages/tools only warn.
 
-## Estructura
+## Layout
 
 ```jsonc
 {
@@ -254,34 +247,31 @@ la línea y la columna; los lenguajes y herramientas desconocidos solo avisan.
 }
 ```
 
-Bloque de herramienta: `enabled`, `level` (nivel mínimo de esa herramienta), `args` (argumentos
-extra de la línea de comandos), `autofix` (linters: aplicar correcciones seguras durante el
-commit), `rules` (la configuración de la herramienta).
+Tool block: `enabled`, `level` (minimum level for this tool), `args` (extra CLI arguments),
+`autofix` (linters: apply safe fixes during the commit), `rules` (the tool's settings).
 
-Categorías: `syntax` (analizadores), `formatting` (marca identificativa + el formateador),
-`analysis` (linters y analizadores profundos). Los ids de lenguajes y herramientas están en
-`docs/LANGUAGES.md`; el esquema JSON da a los editores la autocompletación y las reglas por
-defecto de cada herramienta.
+Categories: `syntax` (parsers), `formatting` (identifying mark + the formatter), `analysis`
+(linters and deep analysers). Language ids and tool ids are listed in `docs/LANGUAGES.md`;
+the JSON Schema gives editors completion and the default rules of each tool.
 
-## Clase de datos (`data_class`)
+## Data class (`data_class`)
 
-Clave de primer nivel (no es una sección). La clase de datos del repositorio:
+Top-level key (not a section). The data class of the repository:
 
-| Valor | Significado |
+| Value | Meaning |
 | --- | --- |
-| `public` | datos y código públicos: cualquier modelo o endpoint puede verlos |
-| `internal` | por defecto: el código y los datos propios del equipo |
-| `regulated` | datos regulados: `git cuarentena` (QUARANTINE) rechaza el repositorio, y sus datos nunca van a niveles gratuitos de modelos ni a endpoints de terceros que entrenan con los prompts |
+| `public` | public data and code: any model or endpoint may see it |
+| `internal` | default: the team's own code and data |
+| `regulated` | regulated data: `git cuarentena` (QUARANTINE) refuses the repository, and its data never goes to free model tiers or third-party endpoints that train on prompts |
 
-Los valores no válidos bloquean el commit. Los hooks lo leen del entorno de política como
-`QS_DATA_CLASS`, igual que las demás claves.
+Invalid values block the commit. The hooks read it from the policy environment as
+`QS_DATA_CLASS`, like the other keys.
 
-## Codificación (`encoding`)
+## Encoding (`encoding`)
 
-Todo fichero de texto compartido debe usar un único juego de caracteres (por defecto **UTF-8
-sin BOM**). La comprobación se ejecuta sobre cada fichero modificado **antes que cualquier
-herramienta**: si una falla, el commit se detiene en el acto, no se formatea ni se analiza nada y
-la consola lista los ficheros afectados:
+Every shared text file must use one charset (default **UTF-8 without BOM**). The check runs on
+every changed file **before any tool**: when one fails, the commit stops at once, nothing is
+formatted or analysed, and the console lists the affected files:
 
 <!-- qs-allow-mojibake-begin: the examples below show damaged text on purpose -->
 ```text
@@ -293,254 +283,246 @@ la consola lista los ficheros afectados:
 [quality-suite] Repair: git encoding --fix <file>   (or reopen it in VS Code with the right encoding, then 'Save with Encoding' -> UTF-8)
 ```
 
-Qué detecta:
+What it finds:
 
-| Problema | Causa típica | Se muestra como |
+| Problem | Typical cause | Shown as |
 | --- | --- | --- |
-| UTF-8 no válido | el fichero se guardó como Windows-1252 / ANSI | la línea y la palabra, decodificadas como Windows-1252 |
-| codificaciones mezcladas | un fichero UTF-8 abierto como Windows-1252, con texto nuevo escrito y guardado en Windows-1252 | las líneas en Windows-1252 |
-| doble codificación (mojibake) | un fichero UTF-8 abierto como Windows-1252 y guardado como UTF-8: `ó` -> `Ã³`, `’` -> `â€™` | la palabra dañada y la correcta |
-| caracteres de reemplazo `�` | un fichero Windows-1252 abierto como UTF-8 y guardado: se pierden los acentos | la línea (y el original, de la versión anterior) |
-| acentos convertidos en `?` | guardado en un juego de caracteres sin esas letras | la línea y el original |
-| BOM, UTF-16 | ajustes del editor | la corrección |
+| not valid UTF-8 | the file was saved as Windows-1252 / ANSI | the line and the word, decoded as Windows-1252 |
+| mixed encodings | a UTF-8 file opened as Windows-1252, new text typed and saved in Windows-1252 | the lines in Windows-1252 |
+| double encoding (mojibake) | a UTF-8 file opened as Windows-1252 and saved as UTF-8: `ó` -> `Ã³`, `’` -> `â€™` | the damaged word and the right one |
+| replacement characters `�` | a Windows-1252 file opened as UTF-8 and saved: the accents are lost | the line (and the original, from the previous version) |
+| accents turned into `?` | saved in a charset without those letters | the line and the original |
+| BOM, UTF-16 | editor settings | the fix |
 <!-- qs-allow-mojibake-end -->
 
-El daño que **ya está en la versión anterior** del fichero (`HEAD` en un commit, la rama remota
-en un push) en una línea que no has tocado es solo un aviso: no estás obligado a reparar
-ficheros antiguos para hacer commit de un cambio junto a ellos.
+Damage that is **already in the previous version** of the file (`HEAD` for a commit, the remote
+branch for a push) on a line you did not touch is only a warning: you are not forced to repair
+old files to commit a change next to them.
 
-**Reparación.** `git encoding` comprueba los ficheros que has cambiado (en el área de preparación,
-modificados o nuevos); `git encoding --fix [file...]` los repara en su sitio: los bytes
-Windows-1252 pasan a UTF-8, el texto con doble codificación se decodifica de nuevo y las líneas
-cuyos acentos pasaron a `?` o `�` los recuperan de la versión <!-- qs-allow-mojibake -->
-anterior. Lo que no puede reparar se lista. Revisa con `git diff` antes de hacer commit.
+**Repair.** `git encoding` checks the files you changed (staged, modified or new); `git encoding
+--fix [file...]` repairs them in place: Windows-1252 bytes become UTF-8, double-encoded text is
+decoded back, and lines whose accents became `?` or `�` take them back from the previous <!-- qs-allow-mojibake -->
+version. What it cannot repair is listed. Review with `git diff` before committing.
 
-**VS Code**, para que no vuelva a ocurrir (Configuración, JSON):
+**VS Code**, so it does not happen again (Settings, JSON):
 
 ```json
 { "files.encoding": "utf8", "files.autoGuessEncoding": false }
 ```
 
-Para un fichero ya dañado: el nombre de la codificación en la barra de estado -> *Reopen with
-Encoding* -> aquella en la que se guardó realmente (Windows 1252 para ANSI) -> comprueba los
-acentos -> *Save with Encoding* -> UTF-8.
+For a file already damaged: the encoding name in the status bar -> *Reopen with Encoding* ->
+the one it was really saved in (Windows 1252 for ANSI) -> check the accents -> *Save with
+Encoding* -> UTF-8.
 
-| Clave | Por defecto | Significado |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `true` | `false` desactiva la comprobación |
+| `enabled` | `true` | `false` turns the check off |
 | `charset` | `utf-8` | `utf-8`, `ascii`, `iso-8859-1`, `iso-8859-15`, `windows-1252`, `utf-16` ... |
-| `bom` | `forbid` | `forbid`, `allow` o `require` (BOM de UTF-8) |
-| `by_language` | `{"powershell": {"bom": "allow"}}` | id de lenguaje -> juego de caracteres, o `{charset, bom}` |
-| `by_glob` | `{}` | glob de ruta -> juego de caracteres, o `{charset, bom}`; la primera coincidencia gana a `by_language` |
-| `mojibake` | `block` | `block`, `warn` u `off`: texto dañado por guardarlo en la codificación equivocada |
-| `mojibake_ignore` | `[]` | globs de ruta que nunca se comprueban en busca de mojibake (ficheros de prueba que lo contienen a propósito) |
+| `bom` | `forbid` | `forbid`, `allow` or `require` (UTF-8 BOM) |
+| `by_language` | `{"powershell": {"bom": "allow"}}` | language id -> charset, or `{charset, bom}` |
+| `by_glob` | `{}` | path glob -> charset, or `{charset, bom}`; first match wins over `by_language` |
+| `mojibake` | `block` | `block`, `warn` or `off`: text damaged by a save in the wrong encoding |
+| `mojibake_ignore` | `[]` | path globs never checked for mojibake (fixtures that contain it on purpose) |
 
-Una sola línea que deba contener ese texto a propósito puede llevar la marca
-`qs-allow-mojibake` (en un comentario); `qs-allow-mojibake-begin` ... `qs-allow-mojibake-end`
-exime las líneas que quedan entre ambas.
+A single line that must contain such text on purpose can carry the marker `qs-allow-mojibake`
+(in a comment); `qs-allow-mojibake-begin` ... `qs-allow-mojibake-end` exempts the lines between
+them.
 
-Ejemplo heredado (`.properties` de Java que deben seguir en ISO-8859-1):
-`"by_glob": {"src/main/resources/**/*.properties": "iso-8859-1"}`. Los ficheros declarados en un
-juego de caracteres distinto de UTF-8 que contienen bytes no ASCII nunca se formatean (los
-formateadores asumen UTF-8 y los corromperían); los linters sí se ejecutan, y `{charset}` pasa el
-juego de caracteres declarado a las herramientas que lo aceptan (PMD `--encoding`).
+Legacy example (Java `.properties` that must stay ISO-8859-1):
+`"by_glob": {"src/main/resources/**/*.properties": "iso-8859-1"}`. Files declared in a
+charset other than UTF-8 that contain non-ASCII bytes are never formatted (formatters assume
+UTF-8 and would corrupt them); linters still run, and `{charset}` passes the declared
+charset to tools that accept it (PMD `--encoding`).
 
-## Mensajes de commit (`commit`)
+## Commit messages (`commit`)
 
-| Clave | Por defecto | Significado |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `charset` | `ascii` | `ascii`: sin acentos, eñes, diéresis ni otros caracteres no ASCII; `utf-8`; `any` |
-| `types` | tipos de Conventional Commits | valores `<type>` permitidos |
-| `subject_max` | `50` | longitud máxima del asunto |
-| `conventional` | `true` | `false` omite la comprobación del formato Conventional Commits |
-| `forbidden_coauthors` | Claude, Anthropic, GPT, OpenAI, Copilot, Gemini, Aider, Codex, `*@anthropic.com`, `*@openai.com` | globs de nombre o correo (sin distinguir mayúsculas) rechazados como coautores |
+| `charset` | `ascii` | `ascii`: no accents, n-tilde, diaeresis or other non-ASCII characters; `utf-8`; `any` |
+| `types` | Conventional Commits types | allowed `<type>` values |
+| `subject_max` | `50` | maximum subject length |
+| `conventional` | `true` | `false` skips the Conventional Commits format check |
+| `forbidden_coauthors` | Claude, Anthropic, GPT, OpenAI, Copilot, Gemini, Aider, Codex, `*@anthropic.com`, `*@openai.com` | names or e-mail globs (case-insensitive) refused as co-authors |
 
-Un mensaje rechazado imprime las líneas que fallan y una sugerencia en ASCII
-(`feat: anadir validacion` para `feat: añadir validación`).
+A rejected message prints the offending lines and an ASCII suggestion
+(`feat: anadir validacion` for `feat: añadir validación`).
 
-## Ramas (`branches`)
+## Branches (`branches`)
 
-El modelo de ramas y sus claves se describen en `docs/GIT-WORKFLOW.md` (incluidas las claves de
-release `release_leaf`, `archive_prefix`, `version_file`, `changelog_file`, `readme_file`,
-`pom_version`, `tag_url`, `commit_url`, y `build_cmd`, la compilación completa que ejecuta un push
-de MIGRATION) y `publish_on_create` (por defecto `true`: toda rama que crea un comando de la
-suite se sube a origin con `-u`; con `false`, o `QS_PUBLISH=0` para un solo comando, se deja a
-`git subir`). `delivery` (`auto` | `pr` | `push`, por defecto `auto`) dice cómo llega a la forja un
-ORIGINAL integrado; se exporta como `QS_BR_DELIVERY`.
+The branch model and its keys are described in `docs/GIT-WORKFLOW.md` (including the release
+keys `release_leaf`, `archive_prefix`, `version_file`, `changelog_file`, `readme_file`,
+`pom_version`, `tag_url`, `commit_url`, and `build_cmd`, the full build a MIGRATION push runs)
+and `publish_on_create` (default `true`: every branch a suite
+command creates is pushed to origin with `-u`; `false`, or `QS_PUBLISH=0` for one command, leaves
+it to `git subir`). `delivery` (`auto` | `pr` | `push`, default `auto`) says how an integrated
+ORIGINAL reaches the forge; it is exported as `QS_BR_DELIVERY`.
 
-### Ramas especiales (`branches.special`)
+### Special branches (`branches.special`)
 
-Una tabla indica qué tipos de rama reservados existen y qué reglas tiene cada uno. Los valores
-por defecto (6.0.0) están en `engine/policy.py`; el esquema JSON lista cada propiedad. Un
-proyecto sobrescribe una propiedad (`"TESTS": {"paths": ["qa/**"]}`: las demás propiedades
-conservan su valor por defecto) o desactiva un tipo entero (`"FORMAT": false`): un tipo
-desactivado no está reservado y una rama con ese nombre es una rama ordinaria. TESTING
-(`branches.testing_leaf`) no está en la tabla.
+One table says which reserved branch types exist and what rules each one has. The defaults
+(6.0.0) are in `engine/policy.py`; the JSON schema lists every property. A project overrides
+one property (`"TESTS": {"paths": ["qa/**"]}`: the other properties keep their defaults) or
+disables a whole type (`"FORMAT": false`): a disabled type is not reserved, a branch with that
+name is an ordinary branch. TESTING (`branches.testing_leaf`) is not in the table.
 
-| Tipo | Dónde (`at`) | Integra | Orden | Notas |
+| Type | Where (`at`) | Integrates | Order | Notes |
 | --- | --- | --- | --- | --- |
-| `MIGRATION` | versión | squash | primero, bloquea la versión | commits de compilación, sin `feat`; compilación completa al hacer push |
-| `DOCS` | versión, sin hijas | squash | última | commits de docs y chore, rutas `@docs`; el único lugar para CHANGELOG.md y el badge |
-| `REFACTOR` | nodo | squash | última | commits de refactor, nivel de puerta `strict` |
-| `FORMAT` | nodo, sin hijas | squash, nunca se rebasa | sola | commits `style` |
-| `TESTS` | nodo | squash | cualquiera | commits de test y chore, rutas `@tests` |
-| `SPIKE` | nodo | `apply` (se extraen los commits) | cualquiera | se borra en el release |
-| `ATTEMPT-<n>` | tarea | `choose` (solo la elección del intento) | cualquiera | cuenta en el changelog de la tarea |
-| `REVIEW-<task>` | tarea | `apply` | cualquiera | se borra en el release |
-| `QUARANTINE-<task>` | tarea | `apply` | cualquiera | trailer `Generated-by`, nivel de puerta `strict` |
-| `CHECKPOINT-<task>` | tarea, sin hijas | nunca | cualquiera | nunca se sube, nivel de puerta `format` |
+| `MIGRATION` | version | squash | first, locks the version | build commits, no `feat`; full build on push |
+| `DOCS` | version, no children | squash | last | docs and chore commits, paths `@docs`; the only place for CHANGELOG.md and the badge |
+| `REFACTOR` | node | squash | last | refactor commits, gate level `strict` |
+| `FORMAT` | node, no children | squash, never rebased | alone | `style` commits |
+| `TESTS` | node | squash | any | test and chore commits, paths `@tests` |
+| `SPIKE` | node | `apply` (commits are taken out) | any | deleted at the release |
+| `ATTEMPT-<n>` | task | `choose` (only the attempt choice) | any | counts in the task changelog |
+| `REVIEW-<task>` | task | `apply` | any | deleted at the release |
+| `QUARANTINE-<task>` | task | `apply` | any | `Generated-by` trailer, gate level `strict` |
+| `CHECKPOINT-<task>` | task, no children | never | any | never pushed, gate level `format` |
 
-Propiedades de una entrada:
+Properties of an entry:
 
-| Propiedad | Valores | Significado |
+| Property | Values | Meaning |
 | --- | --- | --- |
-| `at` | `version`, `node`, `task` | dónde puede vivir la rama |
-| `children` | bool | puede convertirse en `<X>/ORIGINAL` con hijas |
+| `at` | `version`, `node`, `task` | where the branch may live |
+| `children` | bool | may become `<X>/ORIGINAL` with children |
 | `suffix` | `none`, `n`, `task` | `ATTEMPT-<n>`, `REVIEW-<task>` |
-| `integrates` | `squash`, `never`, `choose`, `apply` | cómo trata la integración a la rama |
-| `order` | `any`, `first`, `last`, `alone` | cuándo se integra entre sus hermanas |
-| `rebase` | bool | `false` en FORMAT: se regenera, nunca se rebasa |
-| `types` | lista de tipos de Conventional Commits, `["*"]` = todos, `[]` = sin commits propios | tipos de commit permitidos |
-| `paths` | lista de globs y `@repo-files`, `@docs`, `@tests`; `[]` = cualquiera | rutas permitidas |
-| `level` | `off`, `syntax`, `format`, `standard`, `strict` o `null` | nivel de la puerta para la rama |
-| `push` | `normal`, `never` | CHECKPOINT nunca se sube |
-| `push_checks` | `default`, `full` | `full`: compilación completa y pruebas al hacer push |
-| `trailers` | lista | trailers que debe llevar cada commit propio |
-| `locks` | bool | mientras exista no se puede crear ninguna otra rama de la versión |
-| `on_release` | `required`, `optional`, `delete`, `set_aside` | qué hace con ella el release de la versión |
-| `changelog` | `none`, `changed`, `task` | cómo aparece en el changelog |
+| `integrates` | `squash`, `never`, `choose`, `apply` | how the integration treats the branch |
+| `order` | `any`, `first`, `last`, `alone` | when it integrates among its siblings |
+| `rebase` | bool | `false` for FORMAT: regenerated, never rebased |
+| `types` | list of Conventional Commits types, `["*"]` = all, `[]` = no own commits | allowed commit types |
+| `paths` | list of globs and `@repo-files`, `@docs`, `@tests`; `[]` = any | allowed paths |
+| `level` | `off`, `syntax`, `format`, `standard`, `strict` or `null` | gate level for the branch |
+| `push` | `normal`, `never` | CHECKPOINT never pushes |
+| `push_checks` | `default`, `full` | `full`: full build and tests on push |
+| `trailers` | list | trailers every own commit must carry |
+| `locks` | bool | while it exists no other branch of the version may be created |
+| `on_release` | `required`, `optional`, `delete`, `set_aside` | what the version release does with it |
+| `changelog` | `none`, `changed`, `task` | how it appears in the changelog |
 
-No configurables (la validación rechaza otro valor): `FORMAT.rebase` (`false`),
-`ATTEMPT.integrates` (`choose`), `CHECKPOINT.push` (`never`). También se rechazan: un tipo
-desconocido (`HOTFIX`), una propiedad desconocida, un valor erróneo y un tipo con el mismo
-nombre que `parent_leaf`, `release_leaf` o `testing_leaf` (sin distinguir mayúsculas).
+Not configurable (the validation refuses another value): `FORMAT.rebase` (`false`),
+`ATTEMPT.integrates` (`choose`), `CHECKPOINT.push` (`never`). Also refused: an unknown type
+(`HOTFIX`), an unknown property, a bad value and a type named like `parent_leaf`,
+`release_leaf` or `testing_leaf` (ignoring case).
 
-`DOCS.on_release` es `required` en los ficheros nuevos (DOCS escribe el changelog). Un fichero
-escrito por la 5.x recibe `optional` cuando la suite lo migra (`branches.model` 6), de modo que
-el escritor de changelog de la 5.x siga funcionando hasta que el proyecto ponga `required`
-(véase `docs/UPDATING.md`). Los hooks y los scripts leen la tabla como `QS_SP_NAMES` (tipos
-activados) y `QS_SP_<TYPE>_<PROP>` desde `policy.env` (booleanos `1`/`0`, listas unidas con `|`).
+`DOCS.on_release` is `required` in new files (DOCS writes the changelog). A file written by
+5.x gets `optional` when the suite migrates it (`branches.model` 6), so the 5.x changelog
+writer keeps working until the project sets `required` (see `docs/UPDATING.md`). The hooks and
+scripts read the table as `QS_SP_NAMES` (enabled types) and `QS_SP_<TYPE>_<PROP>` from
+`policy.env` (booleans `1`/`0`, lists joined with `|`).
 
-## Ficheros del repositorio (`qs-repo-files`)
+## Repository files (`qs-repo-files`)
 
-Una comprobación integrada de las comprobaciones del repositorio (`global`, siempre activa)
-valida los ficheros estándar cuando cambian: `VERSION` (semver, = la versión de la rama, =
-`pom.xml`), `CHANGELOG.md` (Common Changelog), el badge de versión del README (= el último
-release), `CITATION.cff` (claves obligatorias), `CODEOWNERS` (propietarios), `LICENSE` (marcas
-de plantilla), y avisa mientras un fichero generado conserve marcas `qs:fill`. Detalles:
-`docs/REPO-FILES.md`.
+A built-in check of the repository checks (`global`, always on) validates the standard files
+when they change: `VERSION` (semver, = the version of the branch, = `pom.xml`), `CHANGELOG.md`
+(Common Changelog), the README version badge (= the last release), `CITATION.cff` (required
+keys), `CODEOWNERS` (owners), `LICENSE` (template placeholders), and warns while a generated
+file still has `qs:fill` markers. Details: `docs/REPO-FILES.md`.
 
-## Ficheros grandes y ficheros generados (`qs-large-file`)
+## Large files and generated files (`qs-large-file`)
 
-`qs-large-file` rechaza los ficheros que superan `max_kb` (por defecto 512 KB). Los ficheros
-generados quedan exentos mediante una marca versionada para todo el repositorio: define el
-atributo git `qs-generated` (o `linguist-generated`) en `.gitattributes`, por ejemplo
-`schema/quality-rules.schema.json qs-generated`. La comprobación lo lee con `git check-attr`; si
-git no puede responder (por ejemplo dentro de un contenedor), se analiza directamente el
-`.gitattributes` de la raíz (un patrón sin `/` coincide con el nombre base a cualquier
-profundidad, un patrón con `/` se ancla a la raíz, `*` no cruza `/`, `**` sí). Las macros, los
-patrones entrecomillados y los `.gitattributes` de subdirectorios no se admiten ahí y fallan
-cerrando: el fichero no queda exento. Un `-qs-generated` explícito gana a `linguist-generated`.
-Cualquier otro fichero sigue sujeto al límite. No subas `max_kb` en el `.quality-rules.json`
-personal por este motivo.
+`qs-large-file` rejects files over `max_kb` (default 512 KB). Generated files are exempt through
+a tracked, repo-wide mark: set the git attribute `qs-generated` (or `linguist-generated`) in
+`.gitattributes`, for example `schema/quality-rules.schema.json qs-generated`. The check reads
+it with `git check-attr`; if git cannot answer (for example inside a container), the root
+`.gitattributes` is parsed directly (a pattern without `/` matches the basename at any depth,
+a pattern with `/` is anchored to the root, `*` does not cross `/`, `**` does). Macros, quoted
+patterns and subdirectory `.gitattributes` files are not supported there and fail closed: the
+file is not exempt. An explicit `-qs-generated` wins over `linguist-generated`. Every other
+file stays subject to the limit. Do not raise `max_kb` in the personal `.quality-rules.json` for this.
 
-La misma marca también omite para ese fichero los pasos de marca identificativa, formato, lint y
-análisis profundo, de modo que los formateadores nunca reescriben la salida de un generador (lo
-que haría fallar `tools/gen.py --check`). Las comprobaciones de sintaxis y la búsqueda de
-secretos (`gitleaks`, `qs-private-key`) siguen cubriendo los ficheros generados.
+The same mark also skips the marker, format, lint and deep steps for that file, so formatters
+never rewrite generator output (which would make `tools/gen.py --check` fail). Syntax checks
+and secret scanning (`gitleaks`, `qs-private-key`) still cover generated files.
 
-La marca es una decisión de confianza: desactiva el formato y el lint de ese fichero, así que un
-cambio en `.gitattributes` se revisa como código (`/.gitattributes` tiene una entrada en
-CODEOWNERS).
+The mark is a trust decision: it switches off format and lint for that file, so a change
+to `.gitattributes` is reviewed like code (`/.gitattributes` has a CODEOWNERS entry).
 
-## Niveles
+## Levels
 
-| Nivel | Ejecuta | Uso típico |
+| Level | Runs | Typical use |
 | --- | --- | --- |
-| `off` | nada | código de terceros incluido o generado |
-| `syntax` | solo analizadores | código heredado que no debes tocar |
-| `format` | + shebang/modeline + formateador | |
-| `standard` | + linters (por defecto) | |
-| `strict` | + análisis profundo: comprobadores de tipos, seguridad, erratas, complejidad, editorconfig | proyectos nuevos |
+| `off` | nothing | vendored or generated code |
+| `syntax` | parsers only | legacy code you must not touch |
+| `format` | + shebang/modeline + formatter | |
+| `standard` | + linters (default) | |
+| `strict` | + deep: type checkers, security, typos, complexity, editorconfig | new projects |
 
-Un lenguaje se ejecuta con su propio `level`; si no lo tiene, con `QUALITY_LEVEL` del entorno; y
-si tampoco, con el `level` de primer nivel. El `level` de una herramienta es el nivel mínimo en
-el que esa herramienta se ejecuta (por ejemplo `"mypy": {"level": "standard"}` ejecuta una
-herramienta profunda en `standard`, como hacía la v1).
+A language runs at its own `level`, else `QUALITY_LEVEL` from the environment, else the top-level
+`level`. A tool's `level` is the minimum level at which that tool runs (for example
+`"mypy": {"level": "standard"}` runs a deep tool at `standard`, as v1 did).
 
-## Versiones
+## Versions
 
-`"version": "auto"` la detecta en cada commit a partir del proyecto (pom.xml, build.gradle,
+`"version": "auto"` detects it on every commit from the project (pom.xml, build.gradle,
 pyproject.toml, composer.json, go.mod, Cargo.toml, .ruby-version, CMakeLists.txt,
-Package.swift, pubspec.yaml…) y la registra en `detected_version`. Un valor fijo la fija.
-Precedencia: `version` en este fichero > variable heredada en `.git/hooks/quality-suite.env`
+Package.swift, pubspec.yaml…) and records it in `detected_version`. A fixed value pins it.
+Precedence: `version` in this file > legacy variable in `.git/hooks/quality-suite.env`
 (`PMD_JAVA_VERSION`, `SQL_DIALECT`, `LUA_VERSION`, `RUST_EDITION`, `PHP_VERSION`,
-`GO_VERSION`, `PYTHON_VERSION`, `QS_*_VERSION`) > detección > valor por defecto. Una variable
-heredada se copia en `version` la primera vez que se añade el lenguaje.
+`GO_VERSION`, `PYTHON_VERSION`, `QS_*_VERSION`) > detection > default. A legacy variable is
+copied into `version` the first time the language is added.
 
-Qué gobierna la versión: PMD `--use-version`, Ruff `target-version` y el analizador de Python,
+What the version drives: PMD `--use-version`, Ruff `target-version` and the Python parser,
 mypy `python_version`, PHPStan `phpVersion`, RuboCop `TargetRubyVersion`, rustfmt `--edition`,
-golangci-lint `run.go`, StyLua `syntax` y luacheck `--std`, el dialecto de scalafmt, SwiftFormat
-`--swiftversion`, `dart format --language-version`, cppcheck `--std`, GHDL `--std`, el dialecto
-SQL de SQLFluff. Un valor que pongas en `rules` siempre gana al derivado de la versión.
+golangci-lint `run.go`, StyLua `syntax` and luacheck `--std`, scalafmt dialect, SwiftFormat
+`--swiftversion`, `dart format --language-version`, cppcheck `--std`, GHDL `--std`, the SQL
+dialect of SQLFluff. A value you set in `rules` always wins over the version-derived one.
 
-## Cómo se convierten las `rules` en configuración nativa
+## How `rules` become native configuration
 
-| Configuración de la herramienta | Estrategia | Notas |
+| Tool config | Strategy | Notes |
 | --- | --- | --- |
-| JSON/JSONC, YAML, TOML, INI, opciones de perltidy | fichero base **fusionado** con tus reglas | los diccionarios se fusionan, las listas se reemplazan |
-| Checkstyle | `{"Module": {"prop": "v"}}`, `false` quita, `true` añade | se tratan los módulos de nivel Checker |
+| JSON/JSONC, YAML, TOML, INI, perltidy flags | base file **merged** with your rules | dicts merge, lists replace |
+| Checkstyle | `{"Module": {"prop": "v"}}`, `false` removes, `true` adds | Checker-level modules handled |
 | PMD | `{"category/java/x.xml": bool, "category/java/x.xml/Rule": false or {props}}` | |
-| ESLint (`eslint.config.mjs`) | las reglas son una capa sobre la base de la imagen | `$config` para claves de configuración extra |
-| PHP CS Fixer | `{"@PSR12": true, "rule": {...}}` fusionado en la configuración base | |
-| herramientas guiadas por opciones (shfmt, ShellCheck, cppcheck, gersemi…) | las reglas pasan a ser opciones de línea de comandos | `"-i": 2`, `"--severity": "warning"` |
-| configuraciones compartidas (Ruff, RuboCop, SQLFluff, djLint, markdownlint, vsg, groovy, dotenv) | el linter **hereda** las reglas del formateador | la longitud de línea se fija una sola vez |
+| ESLint (`eslint.config.mjs`) | rules are an overlay on the image base | `$config` for extra config keys |
+| PHP CS Fixer | `{"@PSR12": true, "rule": {...}}` merged into the base config | |
+| flag-driven tools (shfmt, ShellCheck, cppcheck, gersemi…) | rules become CLI flags | `"-i": 2`, `"--severity": "warning"` |
+| shared configs (Ruff, RuboCop, SQLFluff, djLint, markdownlint, vsg, groovy, dotenv) | the linter **inherits** the formatter's rules | set line length once |
 
-Quitar una clave devuelve el valor por defecto de la imagen; para desactivar una regla,
-ponla explícitamente (`false`, `null`, `"off"`, `"disable"`, lo que use la herramienta).
+Removing a key falls back to the image default; to switch a rule off, set it explicitly
+(`false`, `null`, `"off"`, `"disable"`, whatever the tool uses).
 
-## Marcas identificativas
+## Identifying marks
 
-`formatting.qs-marker.rules` contiene el shebang (`"shebang": "#!/usr/bin/env bash"`,
-`"always": true` para shell) o la modeline que se usa en las extensiones ambiguas
-(`"modeline": "% -*- mode: matlab -*-"`). Los scripts reciben el shebang cuando son ejecutables
-en git o no tienen extensión; los scripts de shell, siempre. El cambio se añade al commit.
+`formatting.qs-marker.rules` holds the shebang (`"shebang": "#!/usr/bin/env bash"`,
+`"always": true` for shell) or the modeline used for ambiguous extensions
+(`"modeline": "% -*- mode: matlab -*-"`). Scripts get the shebang when they are executable
+in git or have no extension; shell scripts always. The change is staged into the commit.
 
-## Ejemplos
+## Examples
 
 ```jsonc
-// Python: 120 columnas para el formateador Y el linter (el linter lo hereda)
+// Python: 120 columns for formatter AND linter (the linter inherits it)
 "python": { "formatting": { "ruff-format": { "rules": { "line-length": 120 } } } }
 
-// Java: fijar el nivel del lenguaje y relajar un límite de Checkstyle
+// Java: pin the language level and relax one Checkstyle limit
 "java": { "version": "17", "analysis": { "checkstyle": { "rules": { "MethodLength": { "max": "120" } } } } }
 
-// SQL: PostgreSQL en lugar de Oracle
+// SQL: PostgreSQL instead of Oracle
 "sql": { "version": "postgres" }
 
-// XML: validar contra un esquema del repositorio (XML_SCHEMA de la v1)
+// XML: validate against a schema of the repository (v1 XML_SCHEMA)
 "xml": { "analysis": { "xmllint-schema": { "rules": { "schema": "schemas/app.xsd" } } } }
 
-// Dockerfile: probar el formateador opt-in
+// Dockerfile: try the opt-in formatter
 "dockerfile": { "formatting": { "dockerfmt": { "enabled": true } } }
 
-// Módulo heredado: solo sintaxis
+// Legacy module: syntax only
 "perl": { "level": "syntax" }
 
-// Asociar una extensión extra a un lenguaje
+// Map an extra extension to a language
 "jsp": { "extensions": [".jspx2"] }
 
-// Pruebas al hacer push (tienen prioridad sobre .quality-tests)
+// Tests on push (precedence over .quality-tests)
 "tests": { "commands": ["mvn -B -q test"], "autodetect": false }
 ```
 
-## Dónde está cada cosa
+## Where things are
 
-| Ruta | Qué es |
+| Path | What |
 | --- | --- |
-| `.quality-rules.json` | las reglas (esto es lo que editas) |
-| `.git/quality-suite/rules.applied.json` | instantánea de las últimas reglas aplicadas |
-| `.git/quality-suite/generated/` | configuraciones nativas generadas a partir de las reglas |
-| `.git/quality-suite/quality-suite.log` | SUCCESS/ERROR por fichero y herramienta + cambios de reglas |
-| `.git/quality-suite/tests.txt` | comandos de pruebas exportados para el hook de push |
-| `schema/quality-rules.schema.json` | esquema JSON (autocompletado, validación, valores por defecto) |
+| `.quality-rules.json` | the rules (you edit this) |
+| `.git/quality-suite/rules.applied.json` | snapshot of the last applied rules |
+| `.git/quality-suite/generated/` | native configs generated from the rules |
+| `.git/quality-suite/quality-suite.log` | per-file, per-tool SUCCESS/ERROR + rule changes |
+| `.git/quality-suite/tests.txt` | test commands exported for the push hook |
+| `schema/quality-rules.schema.json` | JSON Schema (completion, validation, defaults) |

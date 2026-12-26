@@ -27,7 +27,7 @@ _qs_sha256() {
 }
 
 # _qs_shared_stage SUITE STAGE: write the files of the manifest into the empty folder STAGE.
-# Arguments: $1 suite folder (reads ai-template, docs/en/GIT-COMMANDS.md, scripts/ai-sync.sh;
+# Arguments: $1 suite folder (reads ai-template, docs/GIT-COMMANDS.md, scripts/ai-sync.sh;
 # <SUITE> becomes this path); $2 an existing empty folder. Return value: 0; non-zero when a step
 # fails.
 _qs_shared_stage() {
@@ -44,7 +44,7 @@ _qs_shared_stage() {
 	{
 		printf -- '---\nname: git-commands\n'
 		printf 'description: Manual of every git command of this repository (np, nr, nv, es, subir, integra, arbol, changelog, release, publicar, combinar, encoding, repo-files, iniciar, instalar, ia, ayuda): syntax, when to use each and which role runs it (the Who line of each command). Read it before running any git command here.\n---\n\n'
-		sed -e 's/ *<!--[^>]*-->//g' "$suite/docs/en/GIT-COMMANDS.md"
+		sed -e 's/ *<!--[^>]*-->//g' "$suite/docs/GIT-COMMANDS.md"
 	} >"$stage/.agents/skills/git-commands/SKILL.md"
 	# OpenCode agents: ai-sync derives them from .claude/agents; its skills copy is not kept
 	# why: ai-sync writes the OpenCode agents only where opencode.json exists; it is removed after

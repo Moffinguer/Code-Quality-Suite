@@ -1,10 +1,10 @@
-# Config de hadolint para el lint de Dockerfiles del proyecto.
-# failure-threshold: nivel minimo que hace fallar (error|warning|info|style).
+# hadolint configuration for the Dockerfiles of the project.
+# failure-threshold: lowest level that fails (error|warning|info|style).
 failure-threshold: warning
 ignored:
-  # Descomenta reglas que no apliquen a tu caso, p.ej.:
-  # - DL3008   # no exigir version fija en paquetes apt
-  # - DL3059   # multiples RUN consecutivos
+# Uncomment the rules that do not apply to you, for example:
+# - DL3008   # do not require pinned apt packages
+# - DL3059   # several RUN in a row
 trustedRegistries:
   - docker.io
   - ghcr.io

@@ -1,28 +1,28 @@
-# Gateway LiteLLM: un unico endpoint OpenAI-compatible por delante de varios
-# modelos (potente / barato / local / privado) con fallback automatico.
-# Ajusta los identificadores de modelo a los actuales de tu proveedor.
+# LiteLLM gateway: one OpenAI-compatible endpoint in front of several models
+# (strong / cheap / local / private) with automatic fallback.
+# Set the model ids to the current ones of your provider.
 model_list:
-  - model_name: strong                       # tareas dificiles
+  - model_name: strong # hard tasks
     litellm_params:
       model: anthropic/claude-opus-4-8
       api_key: os.environ/ANTHROPIC_API_KEY
-  - model_name: cheap                        # tareas simples / cuando se agota lo caro
+  - model_name: cheap # simple tasks / when the strong one runs out
     litellm_params:
       model: anthropic/claude-haiku-4-5
       api_key: os.environ/ANTHROPIC_API_KEY
-  - model_name: local                        # modelo local via Ollama
+  - model_name: local # local model through Ollama
     litellm_params:
       model: ollama/qwen2.5-coder:14b
       api_base: http://host.docker.internal:11434
-  - model_name: private                      # tu servidor privado (compatible OpenAI)
+  - model_name: private # your private server (OpenAI compatible)
     litellm_params:
-      model: openai/mi-modelo
-      api_base: https://mi-servidor-privado.example/v1
+      model: openai/my-model
+      api_base: https://my-private-server.example/v1
       api_key: os.environ/PRIVATE_API_KEY
 
 router_settings:
   routing_strategy: simple-shuffle
-  # Si "strong" falla o se agota -> baja a cheap, luego a local:
+  # When "strong" fails or runs out: cheap, then local:
   fallbacks:
     - strong: [cheap, local]
     - cheap: [local]

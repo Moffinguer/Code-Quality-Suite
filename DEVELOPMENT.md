@@ -87,7 +87,7 @@ clean nothing.
 
 ## 6. Conventions
 
-- Code and the standard root files in English; minimal comments, `why:` for non-obvious decisions
+- Code and documentation in English; minimal comments, `why:` for non-obvious decisions
   ([docs/CODE_STYLE.md](docs/CODE_STYLE.md)).
 - Shell: `set -euo pipefail`, quote everything, Git Bash compatible (no GNU-only flags without a
   fallback), paths through `qs_hostpath` before docker.

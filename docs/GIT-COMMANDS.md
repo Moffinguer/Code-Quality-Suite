@@ -1,61 +1,56 @@
-# Comandos git - el manual
+# Git commands - the manual
 
-Cada comando del flujo de code-quality-suite es un alias de git. Esta página es el manual: qué
-hace cada uno, cuándo usarlo y quién lo ejecuta. `git ayuda` la imprime; `git ayuda <command>`
-imprime un solo comando. Los agentes de IA reciben su versión en inglés
-([en/GIT-COMMANDS.md](en/GIT-COMMANDS.md)) como la skill `git-commands`.
+Every command of the code-quality-suite workflow is a git alias. This page is the manual: what
+each one does, when to use it, and who runs it. `git ayuda` prints it; `git ayuda <command>`
+prints one command. AI agents get it as the `git-commands` skill.
 
-**Who** indica quién ejecuta un comando: *cualquiera* (personas y agentes), *lead* (la sesión del
-agente principal o una persona), *humano* (lo decide una persona; los agentes lo proponen y se
-detienen).
+**Who** says who runs a command: *anyone* (people and agents), *lead* (the main agent session or
+a person), *human* (a person decides it; agents propose it and stop).
 
 ## 1. Once per machine: the only script you run by hand
-
-Una vez por máquina: es el único script que se ejecuta a mano.
 
 ```bash
 bash /c/dev/code-quality-suite/git-integration/setup-global.sh
 ```
 
-Define los alias globales de abajo (funcionan en cualquier carpeta) y la variable `QS_SUITE` con
-la carpeta de la suite (en `~/.bashrc` para Git Bash y, en Windows, también para PowerShell y
-cmd). Vuelve a ejecutarlo si mueves la suite; `git actualizar-suite` lo ejecuta por ti después de
-una actualización.
+It defines the global aliases below (they work in any folder) and the variable `QS_SUITE` with
+the suite folder (in `~/.bashrc` for Git Bash and, on Windows, for PowerShell and cmd too). Run it
+again after moving the suite; `git actualizar-suite` runs it for you after an update.
 
-## 2. Qué comando usar y cuándo
+## 2. Which command when
 
-| Quiero... | Comando |
+| I want to... | Command |
 | --- | --- |
-| empezar un proyecto nuevo en esta carpeta | `git iniciar` |
-| clonar un proyecto y configurarlo | `git clonar <url>` |
-| configurar un clon que ya tengo | `git instalar` |
-| añadir o refrescar los ficheros de agentes de IA | `git ia` / `git ia --actualizar` |
-| ver este manual | `git ayuda [command]` |
-| empezar la siguiente versión | `git np patch` (o `minor`, `major`, o `git np 6.22.7`) desde `develop` |
-| abrir una orden de trabajo (OT) dentro de una versión | `git np <ot>` desde `<version>/ORIGINAL` |
-| empezar mi tarea | `git nr <name>` desde el `ORIGINAL` de la OT |
-| planificar un árbol entero de una vez | `git es` (stdin), `git es -n` para previsualizar |
-| dar hijas a una rama final | `git convertir-padre` |
-| poner mi rama al día y subirla | `git subir` |
-| entregar mi rama terminada a su padre (squash) | `git integra` |
-| cerrar una OT | `git release` dentro de la OT |
-| probar varias ramas juntas | `git testing crear <branch...>` |
-| ver cómo está todo | `git arbol`, `git testing estado` |
-| borrar ramas archivadas que ya están en develop | `git limpiar-unmerged -n`, después sin `-n` |
-| comprobar o reparar la codificación de mis cambios | `git encoding` / `git encoding --fix` |
-| documentar un bug encontrado en una versión publicada | `git bug-conocido "<where>" "<symptom>"` |
-| una copia de pruebas de una versión (SNAPSHOT, rc) | `git nv <version> --from <branch>` |
-| ver qué contendrá una release | `git changelog` |
-| cerrar una versión (preparar la release para revisión) | `git release` en `<version>/ORIGINAL` |
-| publicar la release revisada en `develop` | `git publicar` |
-| terminar una release por pull request (delivery `pr`) | `git publicar --version <v> --completar` (humano) |
-| mover `main` a una versión publicada | `git publicar --main [<tag>]` (humano) |
-| configurar los ajustes del repositorio en GitHub | `git configurar-github` (humano) |
-| juntar varias releases preparadas en una | `git combinar` |
-| crear los ficheros estándar que faltan (README...) | `git repo-files` |
-| actualizar la suite en esta máquina | `git actualizar-suite` |
+| start a new project in this folder | `git iniciar` |
+| clone a project and set it up | `git clonar <url>` |
+| set up a clone I already have | `git instalar` |
+| add or refresh the AI agent files | `git ia` / `git ia --actualizar` |
+| see this manual | `git ayuda [command]` |
+| start the next version | `git np patch` (or `minor`, `major`, or `git np 6.22.7`) from `develop` |
+| open a work order (OT) under a version | `git np <ot>` from `<version>/ORIGINAL` |
+| start my task | `git nr <name>` from the OT's `ORIGINAL` |
+| plan a whole tree at once | `git es` (stdin), `git es -n` to preview |
+| give a final branch children | `git convertir-padre` |
+| bring my branch up to date and push it | `git subir` |
+| hand my finished branch to its parent (squash) | `git integra` |
+| close an OT | `git release` inside the OT |
+| try several branches together | `git testing crear <branch...>` |
+| see where everything stands | `git arbol`, `git testing estado` |
+| delete archived branches already in develop | `git limpiar-unmerged -n`, then without `-n` |
+| check / repair the encoding of my changes | `git encoding` / `git encoding --fix` |
+| document a bug found in a released version | `git bug-conocido "<where>" "<symptom>"` |
+| a test copy of a version (SNAPSHOT, rc) | `git nv <version> --from <branch>` |
+| see what a release will contain | `git changelog` |
+| close a version (prepare the release for review) | `git release` on `<version>/ORIGINAL` |
+| publish the reviewed release into `develop` | `git publicar` |
+| finish a pull-request release (delivery `pr`) | `git publicar --version <v> --completar` (human) |
+| move `main` to a released version | `git publicar --main [<tag>]` (human) |
+| set up the GitHub repository settings | `git configurar-github` (human) |
+| join several prepared releases into one | `git combinar` |
+| create the missing standard files (README...) | `git repo-files` |
+| update the suite on this machine | `git actualizar-suite` |
 
-## 3. El modelo de ramas en un minuto
+## 3. Branch model in one minute
 
 ```text
 develop
@@ -66,31 +61,27 @@ develop
          └─ 6.22.6/188858/bank/bugfix
 ```
 
-- Una rama con hijas acaba en `ORIGINAL`; cualquier otra es final. `ORIGINAL` y `RELEASE` (y
-  `TESTING`, con el flujo squash) son hojas reservadas, rechazadas con cualquier combinación de
-  mayúsculas y minúsculas (`original`).
-- Las ramas finales hacen **rebase** sobre su `ORIGINAL`; las ramas `ORIGINAL` hacen **merge** de
-  su padre y nunca se rebasan ni se suben con force (otros construyen sobre ellas). La única
-  excepción: `git integra` rebasa un `<F>/ORIGINAL` sobre su padre justo antes de hacerle el
-  squash.
-- Mensajes de commit: Conventional Commits, solo ASCII, asunto de 50 caracteres como máximo:
-  `feat(login): add certificate login`. Cada commit lista los ficheros que cambia (`Files:`).
+- A branch with children ends in `ORIGINAL`; every other branch is final. `ORIGINAL` and `RELEASE`
+  (and `TESTING`, under the squash flow) are reserved leaves, refused in any case (`original`).
+- Final branches **rebase** onto their `ORIGINAL`; `ORIGINAL` branches **merge** their parent and
+  are never rebased or force-pushed (others build on them). The one exception: `git integra`
+  rebases a `<F>/ORIGINAL` onto its parent just before squashing it up.
+- Commit messages: Conventional Commits, ASCII only, subject up to 50 characters:
+  `feat(login): add certificate login`. Every commit lists the files it changes (`Files:`).
 
 ## 4. Global commands (any folder)
-
-Comandos globales, en cualquier carpeta.
 
 ### git iniciar
 
 - **Syntax:** `git iniciar [folder] [--sin-ia] [--remoto <url>]`
-- **Qué hace:** `git init` en `main` (si la carpeta aún no es un repositorio), un commit raíz vacío
-  (`chore: initial commit`) en `main`, `develop` en ese commit y HEAD en `develop`; después los
-  hooks de calidad y los alias del repositorio, la imagen base, los ficheros estándar del
-  repositorio (README, CHANGELOG, VERSION...), los ficheros de agentes de IA (`git ia`) y el bloque
-  de `.gitignore`; `--remoto` añade `origin`. Su único commit es ese commit raíz vacío: imprime los
-  siguientes pasos. Un fichero de reglas nuevo recibe `branches.flow = squash`.
-- **Úsalo cuando:** empiezas un proyecto desde una carpeta vacía (o aún sin versionar).
-- **Who:** humano.
+- **Does:** `git init` on `main` (if the folder is not a repository yet), an empty root commit
+  (`chore: initial commit`) on `main`, `develop` at that commit, HEAD on `develop`; then the quality
+  hooks and repository aliases, the base image, the standard repository files (README, CHANGELOG,
+  VERSION...), the AI agent files (`git ia`) and the `.gitignore` block; `--remoto` adds `origin`.
+  Its only commit is that empty root commit: it prints the next steps. A new rules file gets
+  `branches.flow = squash`.
+- **Use it when:** you start a project from an empty (or not yet versioned) folder.
+- **Who:** human.
 
 ```bash
 mkdir pokemon_test && cd pokemon_test
@@ -101,111 +92,101 @@ git add -A && git commit -m "chore: initial project skeleton"
 ### git clonar
 
 - **Syntax:** `git clonar <url> [folder]`
-- **Qué hace:** clona y hace todo lo que hace `git instalar`.
-- **Úsalo cuando:** empiezas a trabajar en un proyecto remoto existente.
-- **Who:** humano.
+- **Does:** clone + everything `git instalar` does.
+- **Use it when:** you start working on an existing remote project.
+- **Who:** human.
 
 ### git instalar
 
 - **Syntax:** `git instalar [repo]`
-- **Qué hace:** en un clon que ya tienes: hooks, alias, bloque de `.gitattributes`, las
-  herramientas de los lenguajes que ya contiene (pregunta una vez las versiones que no puede
-  detectar), los ficheros estándar que faltan y la migración, una sola vez, de un
-  `.quality-rules.json` existente (ver [UPDATING.md](UPDATING.md)). Es idempotente.
-- **Úsalo cuando:** un clon no tiene los hooks, o después de que `git actualizar-suite` haya
-  informado de un repositorio que no pudo reapuntar.
-- **Who:** humano.
+- **Does:** in a clone you already have: hooks, aliases, `.gitattributes` block, the tools of the
+  languages already in it (asks once for versions it cannot detect), the missing standard files,
+  and the one-time migration of an existing `.quality-rules.json` (see [UPDATING.md](UPDATING.md)).
+  Idempotent.
+- **Use it when:** a clone without the hooks, or after `git actualizar-suite` reported a
+  repository it could not re-point.
+- **Who:** human.
 
 ### git ia
 
 - **Syntax:** `git ia [--actualizar [--reenlazar] | --estado] [repo]`
-- **Qué hace:** añade los ficheros de agentes de IA: `AGENTS.md` (+ `CLAUDE.md`, `GEMINI.md`),
-  skills en `.agents/skills` (copiadas a `.claude/skills`), subagentes de Claude Code y OpenCode, el
-  hook que ejecuta el gate después de cada edición de un agente y `knowledge/`. Escribe el bloque
-  de `.gitignore` que mantiene todos ellos **fuera del repositorio** (también
-  `.quality-rules.json`) y saca del índice los que ya estuvieran commiteados (siguen en disco;
-  después haz commit). Los ficheros existentes se conservan; `--actualizar` reescribe los ficheros
-  propios de la suite (skills, subagentes, este manual) y fusiona las filas de la suite en
-  `.claude/settings.json` (tus claves y filas se mantienen). Si la suite cambió de sitio, reescribe
-  la carpeta de sus scripts en `AGENTS.md` y retira las filas viejas. Borra la carpeta que deja una
-  skill renombrada, salvo que la hayas editado. No toca nada más de `AGENTS.md`, ni `CLAUDE.md`,
-  `opencode.json`, `knowledge/` o `dev_documents/`. También añade las cuatro plantillas de
-  `dev_documents/` (Requirements, Functional_Design, Technical_Design, Tests) cuando faltan; los
-  documentos rellenados nunca se sobrescriben, ni siquiera con `--actualizar`.
-- **Carpeta compartida:** cuando existe `~/.code-quality-suite/shared` (la crea `install.sh`, ver
-  abajo), cada carpeta de skill y cada fichero de agente es un **enlace** a ella en lugar de una
-  copia.
-  - Elementos: un enlace por carpeta `.agents/skills/<skill>`, uno por fichero
-    `.claude/agents/<f>.md` y uno por fichero `.opencode/agents/<f>.md`. Nunca la carpeta entera,
-    así que tus skills y agentes propios conviven con los de la suite.
-  - Tipo de enlace: primero symlink; en Windows una carpeta recurre a una junction y un fichero
-    (agente) a una copia. `QS_LINK_MODE=symlink|junction|copy` fuerza un tipo; si el tipo forzado
-    falla, el elemento queda sin enlazar, sin recurrir a otro tipo.
-  - Los ficheros enlazados son de solo lectura: editar uno cambia todos los repositorios que lo
-    enlazan.
-  - `.claude/skills/` es siempre una copia normal, hecha por `ai-sync.sh` desde `.agents/skills`,
-    porque Claude Code solo lee esa carpeta.
-- **Sobrescritura local (override):** un fichero o carpeta real donde se espera un enlace es tuyo.
-  `git ia` nunca lo sobrescribe, ni siquiera con `--actualizar`. Para recuperar un elemento, borra
-  tu versión y ejecuta `git ia`.
-- **`--estado`:** imprime una línea por elemento: `<state> <path>`, con estado:
-  - `link`: un symlink o una junction a la carpeta compartida (una junction también se muestra
-    como `link`);
-  - `copy`: una copia normal idéntica al elemento compartido (sin carpeta compartida en uso, o
-    copia de respaldo);
-  - `override`: un fichero o carpeta real que difiere del elemento compartido; nunca se toca;
-  - `broken`: un enlace cuyo destino ya no existe (la carpeta se movió o se borró);
-  - `missing`: un elemento de la carpeta compartida que el repositorio no tiene.
-  Sin carpeta compartida en uso (`QS_SHARED=0`, o no creada) informa de que todos los ficheros son
-  copias normales y solo lista los enlaces rotos.
-- **`--actualizar`:** enlaza los elementos `missing` y `broken`, vuelve a enlazar los `copy` y
-  reapunta los enlaces que apuntan a otra carpeta. Los enlaces y los override se quedan como están.
-- **`--actualizar --reenlazar`:** además convierte un **override** de nuevo en enlace cuando es una
-  copia antigua que nunca editaste: todos sus ficheros coinciden con una versión publicada en el
-  historial compartido. Un override que no coincide con ninguna versión compartida se mantiene.
-- **`QS_SHARED=0`:** cada elemento es una copia normal, como antes de la carpeta compartida.
-  Defínela para un comando (`QS_SHARED=0 git ia`), o para que `install.sh` no cree la carpeta. No
-  hay clave de configuración.
-- **Úsalo cuando:** después de `git iniciar`/`git clonar` en una máquina con agentes, después de
-  actualizar la suite (`git actualizar-suite` ejecuta `--actualizar` por sí mismo), cuando
-  `--estado` muestra `broken` o `missing`, o cuando se han commiteado ficheros de agentes.
-- **Who:** humano.
+- **Does:** adds the AI agent files: `AGENTS.md` (+ `CLAUDE.md`, `GEMINI.md`), skills in
+  `.agents/skills` (copied to `.claude/skills`), Claude Code and OpenCode subagents, the hook that
+  runs the gate after every agent edit, `knowledge/`. Writes the `.gitignore` block that keeps all
+  of them **out of the repository** (also `.quality-rules.json`), and takes out of the index any
+  of them already committed (they stay on disk; then commit). Existing files are kept;
+  `--actualizar` rewrites the suite's own files (skills, subagents, this manual), merges the
+  suite rows into `.claude/settings.json` (your own keys and rows stay). If the suite moved, it
+  rewrites the folder of the suite's scripts in `AGENTS.md` and retires the old rows. It removes
+  the folder left by a renamed skill, unless you edited it. It never touches anything else of
+  `AGENTS.md`, nor `CLAUDE.md`, `opencode.json`, `knowledge/` or `dev_documents/`. It also adds
+  the four `dev_documents/` templates (Requirements, Functional_Design, Technical_Design, Tests)
+  when missing; filled documents are never overwritten, not even by `--actualizar`.
+- **Shared home:** when `~/.code-quality-suite/shared` exists (built by `install.sh`, see
+  below), each skill folder and each agent file is a **link** into it instead of a copy.
+  - Items: one link per `.agents/skills/<skill>` folder, one per `.claude/agents/<f>.md` and one
+    per `.opencode/agents/<f>.md` file. Never the whole folder, so your own skills and agents
+    sit next to the suite's.
+  - Link kind: symlink first; on Windows a folder falls back to a junction, and a file (agent) to
+    a copy. `QS_LINK_MODE=symlink|junction|copy` forces one kind; a forced kind that fails leaves the
+    item unlinked, with no fallback to another kind.
+  - Linked files are read-only: editing one changes every repository that links it.
+  - `.claude/skills/` is always a plain copy, made by `ai-sync.sh` from `.agents/skills`, because
+    Claude Code reads only that folder.
+- **Override:** a real file or folder where a link is expected is yours. `git ia` never
+  overwrites it, not even with `--actualizar`. To take an item back, delete the override and run
+  `git ia`.
+- **`--estado`:** prints one line per item: `<state> <path>`, with state:
+  - `link`: a symlink or a junction into the shared home (a junction is printed as `link` too);
+  - `copy`: a plain copy identical to the shared item (no shared home in use, or a copy fallback);
+  - `override`: a real file or folder that differs from the shared item; never touched;
+  - `broken`: a link whose target no longer exists (the home moved or was deleted);
+  - `missing`: an item of the shared home that the repository does not have.
+  Without a shared home in use (`QS_SHARED=0`, or the home not built) it prints that every file is
+  a plain copy, and lists only the broken links.
+- **`--actualizar`:** links the `missing` and `broken` items, re-links `copy` items, and re-points
+  a link that points to another home. Links and overrides stay as they are.
+- **`--actualizar --reenlazar`:** also turns an **override** back into a link when it is an old
+  copy you never edited: every file of it matches a version the shared history has shipped. An
+  override that matches no shared version stays.
+- **`QS_SHARED=0`:** every item is a plain copy, as before the shared home. Set it for one command
+  (`QS_SHARED=0 git ia`), or for `install.sh` to skip building the home. There is no config key.
+- **Use it when:** after `git iniciar`/`git clonar` on a machine with agents, after a suite
+  update (`git actualizar-suite` runs `--actualizar` itself), when `--estado` shows `broken` or
+  `missing`, or when agent files were committed.
+- **Who:** human.
 
 ### git ayuda
 
 - **Syntax:** `git ayuda [command]`
-- **Qué hace:** imprime este manual, o la sección de un comando (`git ayuda limpiar-unmerged`).
-- **Who:** cualquiera.
+- **Does:** prints this manual, or the section of one command (`git ayuda limpiar-unmerged`).
+- **Who:** anyone.
 
 ### git actualizar-suite
 
 - **Syntax:** `git actualizar-suite [--status | --langs "java python" | --lazy | --yes]`
-- **Copia fijada:** los repositorios pasan a la copia de la nueva versión en `$QS_HOME/suite/`; para
-  el repositorio de la propia suite ejecuta en su lugar `install.sh --dev` (apunta al checkout).
-- **Qué hace:** después de descomprimir una nueva versión de la suite: elimina todas las imágenes de
-  la suite, construye la nueva base, reapunta todos los repositorios (hooks, alias, ficheros de IA),
-  vuelve a ejecutar la configuración de la máquina y aplica la migración del fichero de reglas a
-  cada repositorio registrado. El primer commit en cada repositorio reinstala sus herramientas.
-  `--status` solo informa.
-- **Who:** humano.
+- **Pinned copy:** repositories are moved to the copy of the new version under `$QS_HOME/suite/`; for
+  the suite's own repository run `install.sh --dev` instead (points at the checkout).
+- **Does:** after unzipping a new suite version: removes every suite image, builds the new base,
+  re-points every repository (hooks, aliases, AI files), runs the machine setup again, and applies
+  the rules-file migration to each registered repository. The first commit in each repository
+  reinstalls its tools. `--status` only reports.
+- **Who:** human.
 
 ## 5. Branches
 
-Ramas.
-
 ### git np
 
-- **Syntax:** `git np <name> [--from <branch>]` (forma larga: `git nueva-padre`)
-- **Qué hace:** una nueva rama **padre**. Desde `develop`: `<version>/ORIGINAL`, donde `<version>`
-  es una versión semver o `patch` / `minor` / `major` (la siguiente al mayor tag, árbol de versión o
-  `VERSION`), con un primer commit `chore(version): <version>` que escribe `VERSION`, los ficheros
-  `pom.xml` y `package.json`. Desde `<F>/ORIGINAL`: `<F>/<name>/ORIGINAL` (una OT son letras y
-  dígitos ASCII: `git np 188858` o `git np ABC123`). Los nombres reservados se rechazan con
-  cualquier combinación de mayúsculas y minúsculas: `ORIGINAL`, `RELEASE`, `TESTING`. Deja activa
-  la rama nueva.
-- **Úsalo cuando:** empiezas una versión (desde `develop`), una OT o un grupo de tareas que tendrá
-  varias ramas finales.
-- **Who:** lead y systems-analyst (una versión: human only, solo una persona).
+- **Syntax:** `git np <name> [--from <branch>]` (long: `git nueva-padre`)
+- **Does:** a new **parent** branch. From `develop`: `<version>/ORIGINAL`, where `<version>` is a
+  semver version or `patch` / `minor` / `major` (the next one after the highest tag, version tree
+  or `VERSION`), with a first commit `chore(version): <version>` that writes `VERSION`, the
+  `pom.xml` files and `package.json`. From `<F>/ORIGINAL`: `<F>/<name>/ORIGINAL` (an OT is ASCII
+  letters and digits: `git np 188858` or `git np ABC123`). Reserved names are refused in any case:
+  `ORIGINAL`, `RELEASE`, `TESTING`. Checks the new branch out.
+- **Use it when:** starting a version (from `develop`), an OT, or a group of tasks that will have
+  several final branches.
+- **Who:** lead and systems-analyst (a version: human only).
 
 ```bash
 git checkout develop && git np patch      # 6.22.7/ORIGINAL
@@ -214,11 +195,11 @@ git np 188858                             # 6.22.7/188858/ORIGINAL
 
 ### git nr
 
-- **Syntax:** `git nr <name> [--from <ORIGINAL>]` (forma larga: `git nueva-final`)
-- **Qué hace:** una nueva rama **final** `<F>/<name>` desde el `ORIGINAL` actual (o `--from`).
-- **Úsalo cuando:** empiezas una tarea. En un worktree de agente (el `ORIGINAL` está activo en otro
-  sitio) pasa siempre `--from`.
-- **Who:** lead y systems-analyst; los developers nunca (el lead crea su rama).
+- **Syntax:** `git nr <name> [--from <ORIGINAL>]` (long: `git nueva-final`)
+- **Does:** a new **final** branch `<F>/<name>` from the current `ORIGINAL` (or `--from`).
+- **Use it when:** starting one task. In an agent worktree (the `ORIGINAL` is checked out
+  elsewhere) always pass `--from`.
+- **Who:** lead and systems-analyst; developers never (the lead creates their branch).
 
 ```bash
 git nr login --from 6.22.7/188858/ORIGINAL
@@ -227,21 +208,19 @@ git nr login --from 6.22.7/188858/ORIGINAL
 ### git convertir-padre
 
 - **Syntax:** `git convertir-padre [--yes]`
-- **Qué hace:** la rama final actual `<F>/<x>` pasa a ser `<F>/<x>/ORIGINAL` (también en origin:
-  borra y sube, tras confirmación).
-- **Úsalo cuando:** una tarea resulta necesitar subtareas.
-- **Who:** lead (pregunta a la persona); developer y qa nunca (qa informa de la necesidad de un
-  bugfix).
+- **Does:** the current final branch `<F>/<x>` becomes `<F>/<x>/ORIGINAL` (on origin too: delete
+  and push, after confirmation).
+- **Use it when:** a task turns out to need sub-tasks.
+- **Who:** lead (asks the human); developer, qa never (qa reports bugfix needs).
 
 ### git estructura / git es
 
-- **Syntax:** `git es [file] [-n] [--push] [--convertir]` (árbol por stdin)
-- **Qué hace:** crea cada rama que falta de un árbol, cada una desde la punta de su padre; las
-  ramas existentes solo se comprueban (`=`, con `N behind` cuando necesitan `git subir`); una
-  versión nueva recibe su commit de versión. Valida todo antes de crear nada. `-n` solo muestra el
-  plan.
-- **Úsalo cuando:** planificas una OT con varias tareas a la vez, o copias una estructura.
-- **Who:** `-n` cualquiera; crear: lead y systems-analyst (después del plan aprobado).
+- **Syntax:** `git es [file] [-n] [--push] [--convertir]` (tree on stdin)
+- **Does:** creates every missing branch of a tree, each from its parent's tip; existing branches
+  are only checked (`=`, with `N behind` when they need `git subir`); a new version gets its
+  version commit. Validates everything before creating anything. `-n` shows the plan only.
+- **Use it when:** planning an OT with several tasks at once, or copying a structure.
+- **Who:** `-n` anyone; creating: lead and systems-analyst (after the approved plan).
 
 ```bash
 printf '6.22.7\n  188858\n    login\n    bank/\n      bugfix\n' | git es -n
@@ -250,149 +229,142 @@ printf '6.22.7\n  188858\n    login\n    bank/\n      bugfix\n' | git es -n
 ### git nueva-version / git nv
 
 - **Syntax:** `git nv <version> [--from <branch>] [--arbol-completo] [-n]`
-- **Qué hace:** un nuevo árbol de versión junto a los demás, que arranca en cualquier rama, con su
-  commit de versión; las ramas por debajo de esa rama se copian bajo la nueva versión (la misma
-  ruta bajo la versión, con su trabajo conservado, fusionadas con su nuevo padre).
-  `--arbol-completo` copia el árbol de origen entero.
-- **Úsalo cuando:** necesitas una copia de pruebas o prerelease (`6.22.7-SNAPSHOT`,
-  `6.22.7-rc.1`) que deba vivir separada del árbol principal.
-- **Who:** lead y systems-analyst (una versión: human only, solo una persona).
+- **Does:** a new version tree next to the others, starting at any branch, with its version
+  commit; the branches below that branch are copied under the new version (same path below the
+  version, their work kept, merged with their new parent). `--arbol-completo` copies the whole
+  source tree.
+- **Use it when:** a test or pre-release copy (`6.22.7-SNAPSHOT`, `6.22.7-rc.1`) that must live
+  apart from the main tree.
+- **Who:** lead and systems-analyst (a version: human only).
 
 ### git promover
 
 - **Syntax:** `git promover <ot> --version <v> [-n]` (alias `git promote`)
-- **Qué hace:** mueve el árbol de una OT nightly `nightly/<ot>/...` a `<v>/<ot>/...`: cada rama se
-  reaplica sobre `<v>/ORIGINAL` (las hijas sobre su padre ya movido, conservando mensajes y
-  autores) y después UN push atómico crea los nombres nuevos y borra los antiguos (nunca un force
-  push). Se rechaza, sin cambiar nada, cuando el árbol de trabajo tiene cambios, hay una rama del
-  árbol activa, el destino ya existe, falta `<v>/ORIGINAL` o un commit entra en conflicto (rebásalo
-  antes a mano dentro de nightly). `-n` solo muestra el plan.
-- **Úsalo cuando:** un experimento de la línea nightly (`nightly/ORIGINAL`, ver GIT-WORKFLOW) debe
-  llegar a `develop`: viaja a través de una versión como cualquier OT. `git release` /
-  `git publicar` rechazan las ramas `nightly/...` y remiten aquí.
-- **Who:** humano o lead.
+- **Does:** moves the nightly OT tree `nightly/<ot>/...` to `<v>/<ot>/...`: every branch is
+  replayed on top of `<v>/ORIGINAL` (children on top of their moved parent, messages and authors
+  kept), then ONE atomic push creates the new names and deletes the old ones (never a force
+  push). Refused, with nothing changed, when the working tree is dirty, a branch of the tree is
+  checked out, the target exists, `<v>/ORIGINAL` is missing or a commit conflicts (rebase it by
+  hand inside nightly first). `-n` shows the plan only.
+- **Use it when:** an experiment of the nightly line (`nightly/ORIGINAL`, see GIT-WORKFLOW) must
+  reach `develop`: it travels through a version like any OT. `git release` / `git publicar`
+  refuse on `nightly/...` and point here.
+- **Who:** human or lead.
 
 ### git arbol
 
 - **Syntax:** `git arbol [prefix] [--limpiar [--yes]]`
-- **Qué hace:** el árbol con padres (`+`), finales (`-`), commits pendientes de integrar, ramas por
-  detrás de su padre, ramas apartadas (`~ unmerged/...`) y dónde estás. Con `flow: squash` lee las
-  líneas `Refs:`/`Squashed:` igual que `git integra`: una rama integrada aparece como
-  `= integrated as <sha>`; se marcan TESTING (con sus orígenes), la RELEASE de OT y la RELEASE de
-  versión. `--limpiar` lista las ramas integradas y las borra en local y en origin tras preguntar
-  (`--yes` omite la pregunta); conserva un ORIGINAL con hijas pendientes, cualquier RELEASE,
-  TESTING y una rama activa en un worktree. Una rama se borra solo cuando todas sus copias (local y
-  origin) están integradas (trailer de squash, o ancestro de su padre) en su padre del mismo lado;
-  las copias divergentes y un squash aún sin subir (`git push origin <parent>`) se conservan y se
-  informan. Las copias de origin van en un push atómico con lease; las locales se borran solo si
-  ese push tuvo éxito. Las ramas especiales llevan una marca (`[docs]`, `[migration]`,
-  `[refactor]`, `[format]`, `[tests]`, `[spike]`, `[attempt]`, `[review]`, `[quarantine]`,
-  `[checkpoint]`, `[testing]`); una MIGRATION abierta genera un aviso
-  (`MIGRATION open: nothing else can be created`).
-- **Úsalo cuando:** antes de integrar o publicar; siempre que te pierdas.
-- **Who:** cualquiera.
+- **Does:** the tree with parents (`+`), finals (`-`), commits pending to integrate, branches
+  behind their parent, branches set aside (`~ unmerged/...`), and where you are. With
+  `flow: squash` it reads the `Refs:`/`Squashed:` lines like `git integra`: an integrated branch
+  shows `= integrated as <sha>`; TESTING (with its sources), the OT RELEASE and the version
+  RELEASE are marked. `--limpiar` lists the integrated branches and deletes them locally and on
+  origin after asking (`--yes` skips it); it keeps an ORIGINAL with pending children, any
+  RELEASE, TESTING and a branch checked out in a worktree. A branch is deleted only when every
+  copy (local and origin) is integrated (squash trailer, or an ancestor of its parent) into its
+  parent on the same side; diverged copies and a squash not pushed yet (`git push origin
+  <parent>`) are kept and reported. The origin copies go in one atomic push with a lease; the
+  local copies are deleted only after it succeeded. Special branches carry a marker (`[docs]`,
+  `[migration]`, `[refactor]`, `[format]`, `[tests]`, `[spike]`, `[attempt]`, `[review]`,
+  `[quarantine]`, `[checkpoint]`, `[testing]`); an open MIGRATION is warned about (`MIGRATION
+  open: nothing else can be created`).
+- **Use it when:** before integrating or releasing; whenever you are lost.
+- **Who:** anyone.
 
-### Ramas especiales (6.0.0)
+### Special branches (6.0.0)
 
-Nombres reservados (sin distinguir mayúsculas; con las mayúsculas exactas en su propio sitio):
-`DOCS` y `MIGRATION` bajo la versión; `REFACTOR`, `FORMAT`, `TESTS` y `SPIKE` bajo un nodo;
-`ATTEMPT-<n>` bajo una tarea; `REVIEW-<task>`, `QUARANTINE-<task>` y `CHECKPOINT-<task>` junto a
-la tarea. `git np`, `git nr` y `git es` los rechazan e indican el comando de abajo; un tipo puesto
-a `false` en `branches.special` libera su nombre. Mientras una versión tiene una MIGRATION abierta
-(local o solo en origin) no se puede crear nada más en ella. Los comandos de abajo se describen a
-medida que llegan.
+Reserved names (case-insensitive; exact case in their own place): `DOCS` and `MIGRATION` under
+the version, `REFACTOR`, `FORMAT`, `TESTS` and `SPIKE` under a node, `ATTEMPT-<n>` under a task,
+`REVIEW-<task>`, `QUARANTINE-<task>` and `CHECKPOINT-<task>` next to the task. `git np`, `git nr`
+and `git es` refuse them and name the command below; a type set to `false` in
+`branches.special` frees its name. While a version has an open MIGRATION (local or only on
+origin) nothing else can be created in it. The commands below are described when each arrives.
 
 ### git migracion
 
-- **Syntax:** `git migracion` (stub: aún no disponible; crea `<version>/MIGRATION`)
-- **Who:** human only (solo una persona).
+- **Syntax:** `git migracion` (stub: not available yet; creates `<version>/MIGRATION`)
+- **Who:** human only.
 
 ### git docs
 
-- **Syntax:** `git docs` (stub: aún no disponible; crea `<version>/DOCS`)
-- **Who:** human only (solo una persona).
+- **Syntax:** `git docs` (stub: not available yet; creates `<version>/DOCS`)
+- **Who:** human only.
 
 ### git refactor
 
-- **Syntax:** `git refactor` (stub: aún no disponible; crea `<node>/REFACTOR`)
-- **Who:** lead y systems-analyst.
+- **Syntax:** `git refactor` (stub: not available yet; creates `<node>/REFACTOR`)
+- **Who:** lead and systems-analyst.
 
 ### git tests
 
-- **Syntax:** `git tests` (stub: aún no disponible; crea `<node>/TESTS`)
-- **Who:** lead y qa.
+- **Syntax:** `git tests` (stub: not available yet; creates `<node>/TESTS`)
+- **Who:** lead and qa.
 
 ### git formatear
 
-- **Syntax:** `git formatear [paths]` (stub: aún no disponible; crea `<node>/FORMAT`)
-- **Who:** human only (solo una persona).
-- **Gate:** los commits y pushes de una rama FORMAT se juzgan sobre ficheros enteros
-  (`QS_GATE_SCOPE=full`); las demás ramas juzgan solo las líneas cambiadas.
+- **Syntax:** `git formatear [paths]` (stub: not available yet; creates `<node>/FORMAT`)
+- **Who:** human only.
+- **Gate:** the commits and pushes of a FORMAT branch are judged on whole files
+  (`QS_GATE_SCOPE=full`); other branches judge the changed lines only.
 
 ### git spike
 
-- **Syntax:** `git spike` (stub: aún no disponible; crea `<node>/SPIKE`)
-- **Who:** cualquiera.
+- **Syntax:** `git spike` (stub: not available yet; creates `<node>/SPIKE`)
+- **Who:** anyone.
 
 ### git intentos / git elegir
 
-- **Syntax:** `git intentos <task> <N>`, `git elegir <task>` (stub: aún no disponibles)
-- **Who:** lead; la persona confirma.
+- **Syntax:** `git intentos <task> <N>`, `git elegir <task>` (stub: not available yet)
+- **Who:** lead; the human confirms.
 
 ### git revision
 
-- **Syntax:** `git revision <task>` (stub: aún no disponible; crea `<node>/REVIEW-<task>`)
-- **Who:** reviewer, autor.
+- **Syntax:** `git revision <task>` (stub: not available yet; creates `<node>/REVIEW-<task>`)
+- **Who:** reviewer, author.
 
 ### git cuarentena / git aceptar
 
-- **Syntax:** `git cuarentena <task>`, `git aceptar <c...> --a <branch>` (stub: aún no disponibles)
-- **Who:** external-worker; lead o humano.
+- **Syntax:** `git cuarentena <task>`, `git aceptar <c...> --a <branch>` (stub: not available yet)
+- **Who:** external-worker; lead or human.
 
 ### git checkpoint
 
-- **Syntax:** `git checkpoint "<msg>"` (stub: aún no disponible; puntos de guardado locales)
-- **Who:** cualquier agente.
+- **Syntax:** `git checkpoint "<msg>"` (stub: not available yet; local save points)
+- **Who:** any agent.
 
 ## 6. Sync and integrate
-
-Sincronizar e integrar.
 
 ### git subir
 
 - **Syntax:** `git subir`
-- **Qué hace:** rama final: rebase sobre su `ORIGINAL` y push `--force-with-lease`. `ORIGINAL`:
-  hace merge de su remoto y de su padre cuando va por detrás, y push. Nunca rebasa una rama
-  compartida. En un `<v>/RELEASE`: rebase sobre `develop` y push `--force-with-lease`. Se rechaza en
-  una rama TESTING.
-- **Úsalo cuando:** antes de integrar, después de que otra persona integre en tu padre, o cuando un
-  push dice `behind its parent`. Úsalo en lugar de `git pull` después de un rebase.
-- **Who:** cualquiera (en su propia rama).
+- **Does:** final branch: rebase onto its `ORIGINAL` and push `--force-with-lease`. `ORIGINAL`:
+  merge its remote and its parent when behind, push. Never rebases a shared branch. On a
+  `<v>/RELEASE`: rebase onto `develop` and push `--force-with-lease`. Refused on a TESTING branch.
+- **Use it when:** before integrating, after someone else integrated into your parent, or when a
+  push says `behind its parent`. Use it instead of `git pull` after a rebase.
+- **Who:** anyone (on their own branch).
 
 ### git integra
 
 - **Syntax:** `git integra [-m "<subject>" [-m "<body>"]] [--force] [--keep] [--yes]`
-- **Qué hace:** (flujo squash) rama final -> su `ORIGINAL`: se rebasa sobre él y después **un solo
-  commit squash**; la rama se borra entonces en local y en origin, por defecto y sin preguntar, en
-  un push atómico del `ORIGINAL` y del borrado (`--keep` la conserva).
-  `<F>/ORIGINAL` -> su `ORIGINAL` padre cuando todas sus hijas ya están dentro (`--force` omite esa
-  comprobación): se rebasa sobre el padre y después se le hace squash. Se rechaza para el
-  `ORIGINAL` de una OT y para un `<v>/ORIGINAL`: usa `git release`. Se rechaza para un
-  `<F>/ORIGINAL` activo en otro worktree.
-  El mensaje se genera (asunto, cuerpo, `Commits:`, `Files:`, `Norms:`, `Refs:`, `Squashed:`); el
-  asunto pasa a ser una línea de `CHANGELOG.md`, así que escríbelo para quien lo lea. Los agentes
-  pasan `-m`.
-  (flujo merge: el comportamiento de 4.x, merge `--no-ff`.)
-  Se rechaza antes de cambiar nada cuando `branches.flow` difiere del historial del destino, o
-  cuando un worktree enlazado no tiene fichero de reglas o tiene uno generado; pre-push rechaza los
-  commits de merge que integran una hija en un `ORIGINAL` con `flow: squash`. Cada rechazo imprime
-  cómo recuperarse.
-- **Aviso:** ejecútalo solo desde el checkout principal, donde está el `.quality-rules.json` real
-  (un worktree puede usar el `flow: merge` por defecto y crear un commit de merge). Comprueba antes
-  `"flow":` y, antes de hacer push, `git log -1 --format=%P <ORIGINAL>` (un solo padre).
-- **Úsalo cuando:** una tarea (o una OT entera) está terminada, revisada y pasa el gate.
-- **Who:** lead y systems-analyst, con el OK de la persona (en un `ORIGINAL`). Una versión no se
-  integra en `develop` con este comando: usa los comandos de release.
+- **Does:** (flow squash) final branch -> its `ORIGINAL`: rebased onto it, then **one squash
+  commit**; the branch is then deleted locally and on origin, by default and without asking, in
+  one atomic push of the `ORIGINAL` and the deletion (`--keep` keeps it).
+  `<F>/ORIGINAL` -> its parent `ORIGINAL` once all its children are in (`--force` skips that
+  check): rebased onto the parent, then squashed into it. Refused for an OT `ORIGINAL` and a
+  `<v>/ORIGINAL`: use `git release`. Refused for a `<F>/ORIGINAL` checked out in another worktree.
+  The message is generated (subject, body, `Commits:`, `Files:`, `Norms:`, `Refs:`, `Squashed:`);
+  the subject becomes a line of `CHANGELOG.md`, so write it for the reader. Agents pass `-m`.
+  (flow merge: the 4.x behaviour, `--no-ff` merge.)
+  Refused before any change when `branches.flow` differs from the target's history, or when a
+  linked worktree has a missing or generated rules file; pre-push refuses merge commits that
+  integrate a child into an `ORIGINAL` under `flow: squash`. Each refusal prints the recovery.
+- **Warning:** run it only from the main checkout, where the real `.quality-rules.json` is (a
+  worktree may use the default `flow: merge` and create a merge commit). Check `"flow":` first and
+  `git log -1 --format=%P <ORIGINAL>` (one parent) before pushing.
+- **Use it when:** a task (or a whole OT) is finished, reviewed and passes the gate.
+- **Who:** lead and systems-analyst, after the human's OK (into an `ORIGINAL`). A version is not integrated into `develop` with it: use
+  the release commands.
 
 ```bash
 git checkout 6.22.7/188858/login && git integra -m "feat(login): add certificate login"
@@ -401,11 +373,11 @@ git checkout 6.22.7/188858/login && git integra -m "feat(login): add certificate
 ### git amend
 
 - **Syntax:** `git amend [--no-edit] [-m "<subject>"]`
-- **Qué hace:** `git commit --amend` con `QS_AMEND=1`, para que los hooks sepan que es un amend. El
-  bloque `Files:` del commit modificado se recalcula contra `HEAD^`. Después, el hook `post-commit`
-  avisa si el bloque no coincide con los ficheros del commit; nunca reescribe nada.
-- **Úsalo cuando:** cambias el último commit. Corrige un aviso con `git amend --no-edit`.
-- **Who:** cualquiera.
+- **Does:** `git commit --amend` with `QS_AMEND=1`, so the hooks know it is an amend. The `Files:`
+  block of the amended commit is recomputed against `HEAD^`. After it, the `post-commit` hook
+  warns if the block does not match the files of the commit; it never rewrites anything.
+- **Use it when:** you change the last commit. Fix a warning with `git amend --no-edit`.
+- **Who:** anyone.
 
 ### git testing
 
@@ -413,260 +385,246 @@ git checkout 6.22.7/188858/login && git integra -m "feat(login): add certificate
   - `git testing crear <branch...> [--nivel <F>] [--recrear [--force]]`
   - `git testing estado [<F>]`
   - `git testing repartir [<F>] [--map <commit>=<branch>]... [--on-applied skip|apply]`
-- **Qué hace:** TESTING es una rama desechable `<F>/TESTING`, una por nivel, que prueba varias
-  ramas juntas. `crear` la arranca en `<F>/ORIGINAL` y fusiona cada origen (cualquier rama, en el
-  orden dado); después hace el commit marcador `chore(testing): create` con `Sources:` y
-  `Testing-Create:`. El nivel es el de la rama actual salvo que se indique `--nivel`. Un conflicto
-  aborta y no cambia nada. `--recrear` la vuelve a crear desde los orígenes actuales; se rechaza
-  mientras haya commits sin repartir, salvo con `--force`. `estado` lista los orígenes (y cuántos
-  commits nuevos tiene cada uno desde la creación) y los commits hechos en TESTING, cada uno
-  marcado `applied in <branch>` cuando su cambio ya está en un origen. `repartir` mueve cada commit
-  de TESTING, del más antiguo al más reciente, a la rama que elijas en un menú numerado (primero
-  los orígenes; `o` otra rama existente; `s` saltar; `q` salir), con `cherry-pick -x` en un
-  worktree temporal. Antes de aplicarlo comprueba si el cambio ya está en el destino (por defecto
-  se salta). Con `--map` no hay preguntas: los commits sin asignar se saltan. No se sube nada.
-- **Protecciones.** TESTING nunca se fusiona, rebasa ni integra: `git merge` hacia o desde ella,
-  `git rebase` de ella o sobre ella, `git integra` y `git subir` en ella, y los pushes de sus
-  commits a una referencia `ORIGINAL` o `RELEASE` se rechazan con "TESTING is a sandbox: it cannot
-  be merged, rebased or integrated. Move its new commits to their source branches with `git testing
-  repartir`." Subirla a su propio nombre está permitido. La hoja reservada es `TESTING` solo con el
-  flujo squash; con `flow = merge` el comando se niega a ejecutarse.
-- **Úsalo cuando:** quieres compilar o probar varias ramas juntas sin fusionarlas.
-- **Who:** lead y systems-analyst (crear); cualquiera trabaja en un sandbox TESTING.
+- **Does:** TESTING is a throw-away branch `<F>/TESTING`, one per level, that tries several
+  branches together. `crear` starts it at `<F>/ORIGINAL` and merges each source (any branch, in the
+  given order), then makes the marker commit `chore(testing): create` with `Sources:` and
+  `Testing-Create:`. The level is the one of the current branch unless `--nivel`. A conflict
+  aborts and changes nothing. `--recrear` re-creates it from the current sources; it is refused
+  while commits are not yet distributed, unless `--force`. `estado` lists the sources (and how
+  many new commits each has since the creation) and the commits made on TESTING, each marked
+  `applied in <branch>` when its change is already in a source. `repartir` moves each TESTING
+  commit, oldest first, to a branch you pick from a numbered menu (the sources first; `o` another
+  existing branch; `s` skip; `q` quit), by `cherry-pick -x` in a temporary worktree. Before
+  applying it checks whether the change is already in the target (skipped by default). With
+  `--map` there are no questions: unmapped commits are skipped. Nothing is pushed.
+- **Guards.** TESTING is never merged, rebased or integrated: `git merge` into or from it,
+  `git rebase` of it or onto it, `git integra` and `git subir` on it, and pushes of its commits to
+  an `ORIGINAL` or `RELEASE` ref are refused with "TESTING is a sandbox: it cannot be merged,
+  rebased or integrated. Move its new commits to their source branches with `git testing
+  repartir`." Pushing it to its own name is allowed. The reserved leaf is `TESTING` under the
+  squash flow only; under `flow = merge` the command refuses to run.
+- **Use it when:** you want to build or test several branches together without merging them.
+- **Who:** lead and systems-analyst (create); anyone works in a TESTING sandbox.
 
 ```bash
 git testing crear 6.22.7/188858/login 6.22.7/188858/menu
 git testing repartir --map 3f2a1c9=6.22.7/188858/login
 ```
 
-## 7. Releases (publicación de versiones)
+## 7. Releases
 
 ### git limpiar-unmerged
 
 - **Syntax:** `git limpiar-unmerged [-n] [--yes]`
-- **Qué hace:** lista las ramas archivadas (`unmerged/...`, `unmerged-<stamp>/...`, locales o solo
-  en origin) con un estado. `integrated`: un merge simulado con `develop` no cambia nada salvo
-  ficheros de release (`VERSION`, `CHANGELOG.md`, `CITATION.cff`, la insignia del README, las líneas
-  de versión de pom/package.json), así que los squash cuentan; o un squash publicado
-  apunta el sha de la punta (`Commits:`, `Squashed:`, `Squashes:`), aunque el merge tenga conflicto;
-  el asunto solo no vale. `superseded by <ref>`: se demuestra
-  que es ancestro de una rama archivada integrada o de un tag de release, o que tiene el mismo
-  contenido. `pending`: cualquier otra cosa (lista sus cambios `M <file>`, un conflicto o la falta
-  de merge base); nunca se borra. Borra las integradas y las superadas en origin (un push atómico
-  con leases) y en local, imprimiendo `deleted <branch> (was <sha>)`; `git branch <branch> <sha>`
-  restaura una. Una rama activa en un worktree conserva su copia local.
-- **Úsalo cuando:** después de `git release` / `git publicar`, para ordenar el archivo.
-- **Who:** lead. `-n` previsualiza sin hacer fetch ni cambiar nada; `--yes` omite la pregunta.
+- **Does:** lists the archived branches (`unmerged/...`, `unmerged-<stamp>/...`, local or only on
+  origin) with a state. `integrated`: a simulated merge with `develop` changes nothing but
+  release files (`VERSION`, `CHANGELOG.md`, `CITATION.cff`, the README badge, pom/package.json
+  version lines), so squashes count; or a published squash records the sha of its tip
+  (`Commits:`, `Squashed:`, `Squashes:`), even if the merge conflicts (an equal subject does not
+  count). `superseded by <ref>`: proved an ancestor of, or with the
+  same content as, an integrated archived branch or a release tag. `pending`: anything else
+  (lists its `M <file>` changes, a conflict or no merge base); never deleted. Deletes the
+  integrated and superseded ones on origin (one atomic push with leases) and locally, printing
+  `deleted <branch> (was <sha>)`; `git branch <branch> <sha>` restores one. A branch checked
+  out in a worktree keeps its local copy.
+- **Use it when:** after `git release` / `git publicar`, to tidy the archive.
+- **Who:** lead. `-n` previews without fetching or changing anything; `--yes` skips the question.
 
 ### git changelog
 
 - **Syntax:** `git changelog [tag] [--version <v>] [-o <file>]`
-- **Qué hace:** previsualiza, no cambia nada. En una rama de OT previsualiza la release de la OT; en
-  una rama de versión, en `develop` o con `--version`, la release de versión. Muestra lo que aportó
-  cada rama, la entrada de `CHANGELOG.md` (Common Changelog), el consejo de semver (un `feat`
-  necesita MINOR, un cambio incompatible MAJOR), la comprobación recursiva del árbol y el plan.
-- **Úsalo cuando:** antes de `git release`, y en cualquier momento para ver cómo va una versión.
-- **Who:** cualquiera.
+- **Does:** preview, changes nothing. On an OT branch it previews the OT release; on a version
+  branch, `develop` or with `--version`, the version release. It shows what each branch brought,
+  the `CHANGELOG.md` entry (Common Changelog), semver advice (a `feat` needs MINOR, a breaking
+  change MAJOR), the recursive check of the tree and the plan.
+- **Use it when:** before `git release`, and any time to see how a version stands.
+- **Who:** anyone.
 
 ### git release
 
 - **Syntax:** `git release [tag] [--version <v>] [--ot <v>/<ot>] [--yes] [--no-push]`
-  y `git release --reset --version <v> [--yes]`
-- **Qué hace:**
-  - **Dentro de `<v>/<ot>/...` (o con `--ot`): la release de la OT.** Comprueba que todas las ramas
-    de la OT estén integradas (las demás se apartan como `unmerged/<name>`); lista las finales cuyo
-    contenido ya está en el ORIGINAL como seguras de borrar (incluida una final conservada con una
-    copia obsoleta en origin) y las borra con el árbol. Crea `<v>/<ot>/RELEASE` en la punta del
-    ORIGINAL de la OT con un commit `docs(changelog)` (una línea por cambio, `(<hash>; <ot>)`),
-    escribe la referencia oculta `refs/ot/<v>/<ot>` (`branches.ot_ref`, sin tag) en la punta del
-    ORIGINAL de la OT, sube RELEASE y la referencia, y borra el subárbol de la OT. Reanudable.
-  - **En `<v>/ORIGINAL`, en `develop` o con `--version <v>`: la release de versión.** Se rechaza,
-    listándolas, mientras haya OT sin RELEASE o con otras ramas. En caso contrario `<v>/RELEASE` =
-    `<v>/ORIGINAL` + cada RELEASE de OT aplicada con squash como un commit, de la más antigua a la
-    más reciente, y después los commits de la versión, `CHANGELOG.md` (la unión de las secciones de
-    las OT) y la insignia del README. Se crea en local un tag anotado. Un solo push; las RELEASE de
-    OT y `<v>/ORIGINAL` se borran. Un conflicto detiene el proceso con los pasos: `git commit`, y
-    después `git release` continúa con la siguiente OT.
-  - `--reset --version <v>`: olvida el estado de reanudación de una release de versión abandonada.
-    Se rechaza mientras exista `<v>/RELEASE`.
-- **Úsalo cuando:** todas las ramas de la OT están integradas (release de OT), o todas las RELEASE
-  de OT están hechas (release de versión).
-- **Who:** human only (solo una persona). Revisa `CHANGELOG.md` en `<v>/RELEASE` antes de
-  `git publicar` (edítalo y haz commit allí).
+  and `git release --reset --version <v> [--yes]`
+- **Does:**
+  - **Inside `<v>/<ot>/...` (or `--ot`): the OT release.** Checks that every branch of the OT is
+    integrated (others are set aside as `unmerged/<name>`); it lists the finals whose content is
+    already in the ORIGINAL as safe to delete (a kept final with a stale origin copy included) and
+    deletes them with the tree. Creates `<v>/<ot>/RELEASE` at the OT
+    ORIGINAL tip with one `docs(changelog)` commit (one line per change, `(<hash>; <ot>)`), writes the
+    hidden ref `refs/ot/<v>/<ot>` (`branches.ot_ref`, no tag) at the OT ORIGINAL tip, pushes RELEASE and the
+    ref, deletes the OT subtree. Resumable.
+  - **On `<v>/ORIGINAL`, on `develop`, or with `--version <v>`: the version release.** Refused,
+    listing them, while an OT has no RELEASE or still has other branches. Otherwise `<v>/RELEASE` =
+    `<v>/ORIGINAL` + every OT RELEASE squashed in as one commit, oldest first, then the version, `CHANGELOG.md` (the union of the OT sections) and README badge
+    commits. An annotated tag is made locally. One push; the OT RELEASEs and `<v>/ORIGINAL` are
+    deleted. A conflict stops with the steps: `git commit`, then `git release` resumes
+    with the next OT.
+  - `--reset --version <v>`: forgets the resume state of a version release that was given up.
+    Refused while `<v>/RELEASE` exists.
+- **Use it when:** the OT's branches are all integrated (OT release), or the OT RELEASEs are all
+  done (version release).
+- **Who:** human only. Review `CHANGELOG.md` on `<v>/RELEASE` before `git publicar` (edit and commit
+  there).
 
 ### git release --reset
 
 - **Syntax:** `git release --reset --version <v> [--yes]`
-- **Qué hace:** olvida el estado de reanudación de una release de versión abandonada:
-  `qs.release.<v>.plan`, `.ots`, `.current` y `.tag` (solo configuración de git). Pregunta antes;
-  `--yes` omite la pregunta. Se rechaza, sin cambiar nada, mientras exista `<version>/RELEASE` (es
-  la release en curso o preparada, y `git publicar` necesita el nombre de tag que guarda) o haya un
-  rebase detenido. El tag local no se borra (eso lo hace `git tag -d <tag>`). Dice
-  "nothing to reset" cuando no queda ningún estado.
-- **Úsalo cuando:** una release cancelada no debe reanudarse: borra primero `<version>/RELEASE` a
-  mano y después haz el reset. Normalmente no hace falta: el siguiente `git release` limpia por sí
-  mismo un estado obsoleto.
-- **Who:** human only (solo una persona).
+- **Does:** forgets the resume state of a version release given up: `qs.release.<v>.plan`,
+  `.ots`, `.current` and `.tag` (git config only). Asks first; `--yes` skips the question.
+  Refused, nothing changed, while `<version>/RELEASE` exists (it is the release in progress or
+  prepared, and `git publicar` needs the tag name it keeps) or a rebase is stopped. The local tag
+  itself is not deleted (`git tag -d <tag>` does that). Says "nothing to reset" when no state is
+  left.
+- **Use it when:** a cancelled release must not be resumed: delete `<version>/RELEASE` by hand
+  first, then reset. Usually not needed: the next `git release` clears a stale state by itself.
+- **Who:** human only.
 
 ### git publicar
 
 - **Syntax:** `git publicar [tag] [--version <v>] [--yes] [--no-push]`
-  y `git publicar --reset --version <v> [--yes]`; con `branches.delivery = pr`:
-  `git publicar --version <v> --completar [tag]` y `git publicar --main [tag] [--completar]`
-  (cualquier otra combinación de esas opciones se rechaza mostrando el uso)
-- **Qué hace:** `<version>/RELEASE` se rebasa sobre `develop` (si `develop` avanzó) y aterriza en
-  ella como **un solo commit** `chore(release): <tag>`, con `Commits:`, `Files:`, `Refs:` y
-  `Squashed:` (y `Squashes:` para una versión combinada). El tag se anota con su entrada de
-  `CHANGELOG.md` y se mueve al commit nuevo cuando hace falta. Las etiquetas de release que
-  `develop` no alcanza (versiones combinadas) se enlazan con un commit más, sin cambios de ficheros,
-  encima del de release; el plan las lista. Un push atómico de `develop` y el
-  tag; RELEASE se borra. Con dos o más ramas `RELEASE` es obligatorio `--version`: una release cada
-  vez. Los conflictos en líneas propias de la release (versión, insignia del README, entradas del
-  CHANGELOG) se resuelven solos; cualquier otro conflicto detiene el proceso con los pasos, y
-  ejecutarlo de nuevo tras `git rebase --continue` lo reanuda.
-  `--reset --version <v>` olvida el estado de publicación guardado durante el rebase; se rechaza
-  mientras haya un rebase detenido.
-- **Entrega (delivery):** `branches.delivery` decide cómo llega la release a `develop`: `push`, `pr`
-  o `auto` (por defecto; `QS_BR_DELIVERY` lo sobrescribe). `auto` es `pr` cuando el remoto tiene un
-  proveedor de forja y `gh` tiene sesión iniciada; si no, `push`, y lo dice una vez. Con `push` el
-  comando anterior es el paso completo. Con `pr`, el paso 1 no toca `develop`: crea el commit de
-  release en `<v>/RELEASE` (un commit de un solo padre con el árbol de RELEASE), crea el tag en
-  local (anotado, sin subir), sube `<v>/RELEASE` con lease, abre el pull request
-  `<v>/RELEASE` -> `develop`, guarda su número y URL en `qs.publish.<v>.pr` e imprime el siguiente
-  comando: `git publicar --version <v> --completar`. Un servidor que rechaza el push directo
-  (GH013, rama protegida) imprime la sugerencia de usar `pr`.
-- **Úsalo cuando:** la release ya se ha revisado.
-- **Who:** human only (solo una persona).
+  and `git publicar --reset --version <v> [--yes]`; with `branches.delivery = pr`:
+  `git publicar --version <v> --completar [tag]` and `git publicar --main [tag] [--completar]`
+  (any other mix of those flags is refused with the usage)
+- **Does:** `<version>/RELEASE` is rebased onto `develop` (if `develop` moved) and lands on it as
+  **one commit** `chore(release): <tag>`, with `Commits:`, `Files:`, `Refs:` and `Squashed:` (and
+  `Squashes:` for a combined version). The tag is annotated with its `CHANGELOG.md` entry and moved
+  onto the new commit when needed. Release tags that `develop` does not reach (combined versions)
+  are linked by one more commit, without file changes, on top of the release one; the plan lists
+  them. One atomic push of `develop` and the tag; RELEASE is deleted.
+  With two or more `RELEASE` branches `--version` is required: one release at a time. Conflicts on
+  release-owned lines (version, README badge, CHANGELOG entries) are solved; any other conflict
+  stops with the steps, and running it again after `git rebase --continue` resumes.
+  `--reset --version <v>` forgets the publish state kept during the rebase; refused while a rebase
+  is stopped.
+- **Delivery:** `branches.delivery` decides how the release reaches `develop`: `push`, `pr` or
+  `auto` (the default; `QS_BR_DELIVERY` overrides it). `auto` is `pr` when the remote has a forge
+  provider and `gh` is logged in, otherwise `push`, and says so once. With `push` the command above
+  is the whole step. With `pr`, step 1 does not touch `develop`: it makes the release commit on
+  `<v>/RELEASE` (one single-parent commit with the tree of RELEASE), makes the tag locally
+  (annotated, not pushed), pushes `<v>/RELEASE` with a lease, opens the pull request
+  `<v>/RELEASE` -> `develop`, keeps its number and URL in `qs.publish.<v>.pr` and prints the next
+  command: `git publicar --version <v> --completar`. A server that refuses the direct push (GH013,
+  protected branch) prints the hint to use `pr`.
+- **Use it when:** the release was reviewed.
+- **Who:** human only.
 
 ### git publicar --version <v> --completar
 
 - **Syntax:** `git publicar --version <v> --completar`
-- **Qué hace:** completa una versión publicada con `delivery pr`, una vez fusionado su pull request
-  o con sus checks en verde. Se rechaza, sin cambiar nada, cuando el pull request está cerrado, su
-  head no es la punta de la release, o sus checks están pendientes o en rojo. Después aterriza la
-  versión: (a) un push fast-forward de la punta de la release y del tag a `develop`; (b) cuando el
-  proveedor hizo squash del pull request, verifica que el commit de merge tiene el árbol de
-  `<v>/RELEASE` y mueve el tag a ese commit de merge; (c) cuando el pull request ya está fusionado,
-  solo limpia. Al final enlaza las etiquetas sueltas. Cualquier fallo conserva `<v>/RELEASE`, el
-  tag y el estado `qs.publish.<v>.*` e indica qué volver a ejecutar. Necesita `origin`.
-- **Úsalo cuando:** el pull request de `git publicar --version <v>` se ha fusionado en el proveedor
-  (con squash está bien), o sus checks están en verde y está a punto de fusionarse.
-- **Who:** human only (solo una persona).
+- **Does:** completes a version published with `delivery pr`, once its pull request is merged or
+  its checks are green. It refuses, changing nothing, when the pull request is closed, its head is
+  not the release tip, or its checks are pending or red. Then it lands the version: (a) a
+  fast-forward push of the release tip and the tag to `develop`; (b) when the provider squashed the
+  pull request, it verifies that the merge commit has the tree of `<v>/RELEASE`, then moves the tag
+  onto that merge commit; (c) when the pull request is already merged, it only cleans up. Last, it
+  links the loose tags. Any failure keeps `<v>/RELEASE`, the tag and the `qs.publish.<v>.*` state
+  and names what to run again. It needs `origin`.
+- **Use it when:** the pull request of `git publicar --version <v>` is merged in the provider
+  (squash is fine), or its checks are green and it is about to be merged.
+- **Who:** human only.
 
 ### git publicar --main [<tag>] [--completar]
 
 - **Syntax:** `git publicar --main [<tag>] [--completar]`
-- **Qué hace:** mueve `main` (`branches.main`, por defecto `main`) a un commit de `develop` con tag
-  de release. Sin `<tag>` toma el tag de versión más reciente de la línea de `develop`. El tag
-  debe estar en el historial de primer padre de `develop`; si no, no cambia nada. Con `push` hace
-  fast-forward de `main` a ese commit con lease. Con `pr` abre el pull request `develop` -> `main`,
-  y solo cuando la punta de `develop` es ese commit etiquetado (o un enlace encima). `--completar`
-  solo aterriza el fast-forward y rechaza cualquier otra cosa; úsalo después de que el pull request
-  esté fusionado o en verde.
-- **Úsalo cuando:** una versión está publicada en `develop` y `main` debe seguirla.
-- **Who:** human only (solo una persona).
+- **Does:** moves `main` (`branches.main`, default `main`) to a release-tagged commit of `develop`.
+  Without `<tag>` it takes the newest version tag on the line of `develop`. The tag must sit on the
+  first-parent history of `develop`; otherwise nothing changes. With `push` it fast-forwards `main`
+  to that commit with a lease. With `pr` it opens the pull request `develop` -> `main`, and only when
+  the tip of `develop` is that tagged commit (or a link on top of it). `--completar` lands the
+  fast-forward only and refuses anything else; use it after the pull request is merged or green.
+- **Use it when:** a version is released in `develop` and `main` must follow it.
+- **Who:** human only.
 
 ### git combinar
 
 - **Syntax:** `git combinar [--incluir <v1,v2...>] [--contenida <v1,v2...>] [--version <v>] [--yes]`
-- **Qué hace:** pregunta sí/no por cada `<v>/RELEASE` y la versión del resultado. Una `RELEASE` sin
-  `develop` recibe un merge temporal de `develop` (no se mueve ninguna rama; los conflictos en
-  ficheros de release se resuelven a favor de `develop`; cualquier otro conflicto detiene el proceso
-  con "nothing was changed"). El resultado arranca en `develop` y recibe un squash
-  `chore(combine): <v> changes` por RELEASE solo con sus propios cambios, y después los commits de
-  la versión, `CHANGELOG.md` (la **unión** de las secciones combinadas, cada commit una vez) y la
-  insignia del README. Una RELEASE que otra elegida posterior ya contiene (ancestro, sus commits
-  listados en el historial posterior, o los mismos cambios) no se vuelve a aplicar con squash;
-  `--contenida` indica, a mano, las versiones cuyo contenido incorporó una posterior con su propia
-  resolución de conflictos. Las ramas unidas se conservan como `unmerged/<v>/RELEASE` (local y
-  origin). El plan lista cada renombrado antes de la confirmación (`--yes` la responde). Todo o
-  nada: los commits se hacen en un worktree temporal, las ramas locales se mueven en una
-  transacción y después un solo `git push --atomic` a origin. Después
-  `git publicar --version <v>` aterriza el resultado como un commit.
-- **Úsalo cuando:** varias versiones preparadas deben llegar a `develop` como una sola.
-- **Who:** human only (solo una persona).
+- **Does:** asks yes/no for each `<v>/RELEASE` and the version of the result. A `RELEASE` without
+  `develop` gets a temporary merge of `develop` (no branch moves; release-file conflicts are solved
+  for `develop`, any other conflict stops with "nothing was changed"). The result starts at
+  `develop` and gets one `chore(combine): <v> changes` squash per RELEASE with only its own
+  changes, then the version, `CHANGELOG.md` (the **union** of the combined sections, each commit
+  once) and README badge commits. A RELEASE that a later chosen one already holds (ancestor, its
+  commits listed in the later history, or the same changes) is not squashed again; `--contenida`
+  names, by hand, versions whose content a later one took in with its own conflict resolution. The joined branches are kept as `unmerged/<v>/RELEASE` (local and origin). The plan
+  lists every rename before the confirmation (`--yes` answers it). All or nothing: commits are made
+  in a temporary worktree, the local branches move in one transaction, then one `git push
+  --atomic` to origin. Then `git publicar --version <v>` lands the result as one commit.
+- **Use it when:** several prepared versions must reach `develop` as one.
+- **Who:** human only.
 
-## 8. Ramas archivadas, calidad y ficheros del repositorio
+## 8. Archived branches, quality and repository files
 
 ### git limpiar-unmerged
 
 - **Syntax:** `git limpiar-unmerged [-n] [--yes]`
-- **Qué hace:** lista cada rama bajo `unmerged/` y `unmerged-<date>/` (local, y en origin tras
-  `git fetch --prune`) como **integrated** (sus cambios están en `develop`: un merge simulado solo
-  difiere en ficheros de release, o un squash en `develop` apunta el sha de la punta), **superseded by <ref>** (ancestro de una rama archivada integrada
-  o de un tag de release, o con el mismo contenido) o **pending** (cualquier otra cosa). Borra solo
-  las integradas y las superadas: en local con `git branch -D`, en origin con un push atómico con
-  leases. Cada borrado imprime `deleted <branch> (was <sha>)`, así que `git branch <branch> <sha>`
-  la restaura. `-n` muestra los estados y el plan y no cambia nada. Una rama activa en un worktree
-  conserva su copia local (con una nota).
-- **Úsalo cuando:** después de las releases, para ordenar el archivo. Ejecuta primero `-n`; el
-  borrado local lo decide el lead, el borrado en origin la persona.
-- **Who:** lead (local); humano (origin).
+- **Does:** lists every branch under `unmerged/` and `unmerged-<date>/` (local, and on origin after
+  `git fetch --prune`) as **integrated** (its changes are in `develop`: a simulated merge differs
+  only in release files), **superseded by <ref>** (an ancestor of, or the same content as, an
+  integrated archived branch or release tag), or **pending** (anything else). Deletes the integrated
+  and superseded ones only: local with `git branch -D`, origin in one atomic push with leases. Each
+  deletion prints `deleted <branch> (was <sha>)`, so `git branch <branch> <sha>` restores it.
+  `-n` shows the states and the plan and changes nothing. A branch checked out in a worktree keeps
+  its local copy (with a note).
+- **Use it when:** after the releases, to tidy the archive. Run `-n` first; the local deletion is
+  the lead's call, the deletion on origin the human's.
+- **Who:** lead (local); human (origin).
 
 ### git encoding
 
 - **Syntax:** `git encoding [--fix] [file...]`
-- **Qué hace:** comprueba que los ficheros cambiados (en stage, modificados, nuevos) son UTF-8 y no
-  tienen texto dañado por un guardado con la codificación equivocada; `--fix` los repara (bytes
-  Windows-1252, acentos doblemente codificados y acentos perdidos, que recupera de la versión
-  anterior cuando quedaron como `?` o `�`). <!-- qs-allow-mojibake -->
-- **Úsalo cuando:** un commit se detiene con `ENCODING`, o después de editar con una herramienta de
-  la que no te fías.
-- **Who:** cualquiera. Revisa `git diff` después de `--fix`.
+- **Does:** checks that the changed files (staged, modified, new) are UTF-8 and free of text
+  damaged by a wrong-encoding save; `--fix` repairs them (Windows-1252 bytes, double-encoded
+  accents, accents turned into `?` or `�` taken back from the previous version). <!-- qs-allow-mojibake -->
+- **Use it when:** a commit stops with `ENCODING`, or after editing with a tool you do not trust.
+- **Who:** anyone. Check `git diff` after `--fix`.
 
 ### git repo-files
 
 - **Syntax:** `git repo-files [-n] [--force NAME...]`
-- **Qué hace:** crea los ficheros estándar que faltan (README, CHANGELOG, VERSION, CONTRIBUTING ...
-  DEVELOPMENT) a partir del historial de git y de `pom.xml`; nunca sobrescribe; `--force NAME`
-  regenera uno.
-- **Úsalo cuando:** un repositorio no los tiene; para refrescar `CONTRIBUTORS.md` o `API.md`.
-- **Who:** `-n` cualquiera; escribir: lead.
+- **Does:** creates the missing standard files (README, CHANGELOG, VERSION, CONTRIBUTING ...
+  DEVELOPMENT) from the git history and `pom.xml`; never overwrites; `--force NAME` regenerates one.
+- **Use it when:** a repository without them; to refresh `CONTRIBUTORS.md` or `API.md`.
+- **Who:** `-n` anyone; writing: lead.
 
 ### git configurar-github
 
 - **Syntax:** `git configurar-github [--diff | --apply [--prune]] [--repo owner/repo] [--config file]`
-- **Qué hace:** aplica los ajustes del repositorio de GitHub guardados como código en el fichero de
-  ajustes (por defecto: `.github/repo-settings.json` de la suite; `--config` elige otro). `--diff`
-  (por defecto) imprime las diferencias con el repositorio real y no cambia nada (solo llamadas
-  GET). `--apply` envía solo los ajustes que difieren: el repositorio, los permisos de actions y
-  los rulesets, emparejados por nombre (POST para crear, PUT para actualizar), de modo que una
-  segunda ejecución no envía nada. `--prune`, con `--apply`, borra además los rulesets que no están
-  en el fichero. `--repo` toma por defecto el remoto de GitHub `origin`. Las credenciales salen solo
-  de `gh auth login`; el comando se niega cuando `GH_TOKEN` o `GITHUB_TOKEN` contiene un valor que
-  aparece en un fichero versionado. Salida: 0 hecho, 1 rechazado o fallido, 2 uso incorrecto.
-- **Úsalo cuando:** una vez para configurar un repositorio de GitHub, y después de cambiar su
-  fichero de ajustes.
-- **Who:** human only (solo una persona). Los agentes tienen denegado este comando.
+- **Does:** applies the GitHub repository settings kept as code in the settings file (default: the
+  suite's `.github/repo-settings.json`; `--config` picks another). `--diff` (the default) prints the
+  differences with the live repository and changes nothing (GET calls only). `--apply` sends only
+  the differing settings: the repository, the actions permissions and the rulesets matched by name
+  (POST to create, PUT to update), so a second run sends nothing. `--prune`, with `--apply`, also
+  deletes the rulesets that are not in the file. `--repo` defaults to the GitHub remote `origin`.
+  Credentials come only from `gh auth login`; the command refuses when `GH_TOKEN` or `GITHUB_TOKEN`
+  holds a value found in a tracked file. Exit: 0 done, 1 refused or failed, 2 usage.
+- **Use it when:** once to set up a GitHub repository, and after changing its settings file.
+- **Who:** human only. Agents are denied this command.
 
 ### git bug-conocido
 
 - **Syntax:** `git bug-conocido [-n] "<where>" "<symptom>"`
-- **Regla:** un bug encontrado en una versión publicada se documenta **primero** en
-  `KNOWN_BUGS.md`, y esa fila llega a todas las ramas abiertas (develop, cada `ORIGINAL`, cada
-  final) **antes** de los commits del arreglo; el arreglo después actualiza o elimina la fila.
-- **Qué hace:** en la rama actual (árbol limpio) commitea un fichero: la fila nueva en
-  `KNOWN_BUGS.md` (`docs(bugs): <where>`, trailer `Known-bug: <date> <where>`); después copia ese
-  commit (como `cherry-pick -x`, con plumbing: no se activa ninguna rama) a todas las demás ramas
-  del alcance y sube cada una con un push normal. Una rama activa en otro árbol de trabajo, con
-  commits divergentes o sin subir, o con un conflicto se salta y se informa (nunca se fuerza).
-  Imprime una línea por rama (ok / conflict / skipped) y el `git subir` que aún necesita cada
-  final. `-n` solo muestra el plan. `main` y `RELEASE`, las ramas archivadas, TESTING y las
-  especiales quedan fuera del alcance.
-- **Úsalo cuando:** es el primer paso del arreglo de un bug encontrado en una versión publicada.
+- **Rule:** a bug found in a released version is documented **first** in `KNOWN_BUGS.md`, and that
+  row reaches every open branch (develop, every `ORIGINAL`, every final) **before** the fix
+  commits; the fix then updates or removes the row.
+- **Does:** on the current branch (clean tree) commits one file: the new row in `KNOWN_BUGS.md`
+  (`docs(bugs): <where>`, trailer `Known-bug: <date> <where>`); then copies that commit (as
+  `cherry-pick -x`, with plumbing: no branch is checked out) to every other branch in scope and
+  pushes each with a plain push. A branch checked out in another work tree, with diverged or
+  unpushed commits, or with a conflict is skipped and reported (never forced). Prints one line per
+  branch (ok / conflict / skipped) and the `git subir` each final still needs. `-n` only shows the
+  plan. `main` and `RELEASE`, archived, TESTING and special branches are out of scope.
+- **Use it when:** the first step of the fix of a bug found in a released version.
 - **Who:** lead.
 
-## 9. Git normal que está bien, y lo que no hay que hacer nunca
+## 9. Plain git that is fine, and what never to do
 
-- Bien: `git status`, `git diff`, `git log`, `git add`, `git commit`, `git switch`,
-  `git stash`, `git push` de tu propia rama.
-- Nunca: `git push --force` en un `ORIGINAL`, `develop` o `main` (`git subir` usa
-  `--force-with-lease` solo en ramas finales y en `<v>/RELEASE`); `git merge` en una rama final;
-  `git rebase` de un `ORIGINAL` a mano (lo hace `git integra`, solo con el flujo squash); una rama
-  llamada solo `<version>`; una rama con un segmento `original` o `release` en cualquier combinación
-  de mayúsculas, o `testing` con el flujo squash; fusionar una rama TESTING; editar a mano
-  `VERSION`, la versión de `pom.xml` o la insignia del README (los escriben los comandos);
-  `--no-verify` para saltarse el gate.
+- Fine: `git status`, `git diff`, `git log`, `git add`, `git commit`, `git switch`,
+  `git stash`, `git push` of your own branch.
+- Never: `git push --force` on an `ORIGINAL`, `develop` or `main` (`git subir` uses
+  `--force-with-lease` on final branches and on `<v>/RELEASE` only); `git merge` into a final
+  branch; `git rebase` of an `ORIGINAL` by hand (`git integra` does it, squash flow only); a branch
+  named only `<version>`; a branch whose segment is `original` or `release` in any case, or `testing` under the squash flow;
+  merging a TESTING branch; editing `VERSION`, the `pom.xml` version or the README badge by hand
+  (the commands write them); `--no-verify` to get around the gate.
 
-Detalles: [GIT-WORKFLOW.md](GIT-WORKFLOW.md) (modelo, versiones, releases),
-[QUALITY-RULES.md](QUALITY-RULES.md) (reglas, codificación), [REPO-FILES.md](REPO-FILES.md).
+Details: [GIT-WORKFLOW.md](GIT-WORKFLOW.md) (model, versions, releases),
+[QUALITY-RULES.md](QUALITY-RULES.md) (rules, encoding), [REPO-FILES.md](REPO-FILES.md).

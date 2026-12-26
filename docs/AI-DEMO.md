@@ -1,12 +1,12 @@
-# Demo gratuita: todo el equipo de agentes con claves de API gratuitas
+# Free demo: the whole agent team on free API keys
 
-> Trabajo en curso: el desarrollo con agentes de IA solo está probado y configurado con Claude Code.
-> OpenCode y otros modelos, el gateway de modelos y la base de datos ai-stack todavía no funcionan.
+> Work in progress: AI-agent development is only tested and configured with Claude Code.
+> OpenCode and other models, the model gateway and the ai-stack database are not functional yet.
 
-Prueba la capa de IA sin pagar nada: cada rol del gateway funciona con niveles gratuitos, y los agentes
-se ejecutan en **OpenCode** (código abierto, gratuito) o en **Claude Code** si tu plan de Claude es Pro, Max o
-Team (está incluido en esos planes: inicias sesión, sin clave de API). Cuando la demo te convenza, cambia
-los roles a la configuración de pago (última sección).
+Try the AI layer without paying anything: every role of the gateway runs on free tiers, the agents
+run in **OpenCode** (open source, free) or in **Claude Code** if your Claude plan is Pro, Max or
+Team (it is included in those plans: you log in, no API key). When the demo convinces you, switch
+the roles to the paid configuration (last section).
 
 ```text
 OpenCode (free)  ──or──  Claude Code (Pro/Max/Team login)
@@ -19,36 +19,36 @@ LiteLLM gateway, LITELLM_CONFIG=demo.yaml  http://localhost:4000
 Groq · Cerebras · Gemini · NVIDIA NIM · SambaNova · OpenRouter · Mistral · Codestral · GitHub Models · Cohere ...
 ```
 
-> **Solo código público o inventado.** Los niveles gratuitos pueden registrar los prompts o entrenar con ellos.
-> Nunca ejecutes la demo con código regulado: eso va a `role-local` o a la configuración de pago.
+> **Public or invented code only.** Free tiers may log prompts or train on them. Never run the demo
+> on regulated code: that goes to `role-local` or to the paid configuration.
 
-## 1. Consigue las claves
+## 1. Get the keys
 
-No descargas claves: creas una cuenta gratuita en cada proveedor y generas tu propia clave en
-su consola. Nunca uses claves publicadas por otra persona (las claves filtradas incumplen las condiciones de los proveedores).
-Una cuenta por proveedor; más claves = más proveedores en la cadena de respaldo, no más cuentas.
+You do not download keys: you create a free account on each provider and generate your own key in
+its console. Never use keys published by someone else (leaked keys break the providers' terms).
+One account per provider; more keys = more providers in the fallback chain, not more accounts.
 
-| Proveedor | Dónde | Nombre en `.env` | Cuota gratuita (orientativa) | Notas |
+| Provider | Where | `.env` name | Free allowance (indicative) | Notes |
 | --- | --- | --- | --- | --- |
-| Groq | console.groq.com/keys | `GROQ_API_KEY` | ~1.000 peticiones/día por modelo | muy rápido |
-| Cerebras | cloud.cerebras.ai | `CEREBRAS_API_KEY` | 1M tokens/día, contexto de 65k | modelo de código rápido |
-| Google AI Studio | aistudio.google.com/app/apikey | `GEMINI_API_KEY` | varía por modelo; cuota por proyecto | contexto de 1M |
-| OpenRouter | openrouter.ai/keys | `OPENROUTER_API_KEY` | 50 peticiones/día (1.000 con una recarga de 10 $) | el router gratuito elige un modelo |
-| NVIDIA NIM | build.nvidia.com | `NVIDIA_NIM_API_KEY` | 40 peticiones/minuto | verificación por teléfono |
-| SambaNova | cloud.sambanova.ai | `SAMBANOVA_API_KEY` | créditos de prueba | |
-| Mistral | console.mistral.ai | `MISTRAL_API_KEY` | por modelo | teléfono; el nivel gratuito entrena con los prompts |
-| Codestral | console.mistral.ai (Codestral) | `CODESTRAL_API_KEY` | 2.000 peticiones/día | modelo de código, clave propia |
-| GitHub Models | github.com/settings/tokens (fine-grained, "Models: read") | `GITHUB_API_KEY` | ~150 peticiones/día (modelos pequeños) | |
-| Cohere | dashboard.cohere.com | `COHERE_API_KEY` | 1.000 llamadas/mes | clave de prueba |
-| Hugging Face | huggingface.co/settings/tokens | `HUGGINGFACE_API_KEY` | 0,10 $/mes | solo nombres `huggingface/<model>` |
-| Cloudflare Workers AI | dash.cloudflare.com | `CLOUDFLARE_API_KEY` + `CLOUDFLARE_ACCOUNT_ID` | 10.000 neuronas/día | solo nombres `cloudflare/<model>` |
-| DeepSeek | platform.deepseek.com | `DEEPSEEK_API_KEY` | ninguna: necesita saldo | servidores en China |
+| Groq | console.groq.com/keys | `GROQ_API_KEY` | ~1,000 requests/day per model | very fast |
+| Cerebras | cloud.cerebras.ai | `CEREBRAS_API_KEY` | 1M tokens/day, 65k context | fast code model |
+| Google AI Studio | aistudio.google.com/app/apikey | `GEMINI_API_KEY` | varies by model; quota per project | 1M context |
+| OpenRouter | openrouter.ai/keys | `OPENROUTER_API_KEY` | 50 requests/day (1,000 with a 10 $ top-up) | free router picks a model |
+| NVIDIA NIM | build.nvidia.com | `NVIDIA_NIM_API_KEY` | 40 requests/minute | phone verification |
+| SambaNova | cloud.sambanova.ai | `SAMBANOVA_API_KEY` | trial credits | |
+| Mistral | console.mistral.ai | `MISTRAL_API_KEY` | per model | phone; free tier trains on prompts |
+| Codestral | console.mistral.ai (Codestral) | `CODESTRAL_API_KEY` | 2,000 requests/day | code model, own key |
+| GitHub Models | github.com/settings/tokens (fine-grained, "Models: read") | `GITHUB_API_KEY` | ~150 requests/day (small models) | |
+| Cohere | dashboard.cohere.com | `COHERE_API_KEY` | 1,000 calls/month | trial key |
+| Hugging Face | huggingface.co/settings/tokens | `HUGGINGFACE_API_KEY` | 0.10 $/month | `huggingface/<model>` names only |
+| Cloudflare Workers AI | dash.cloudflare.com | `CLOUDFLARE_API_KEY` + `CLOUDFLARE_ACCOUNT_ID` | 10,000 neurons/day | `cloudflare/<model>` names only |
+| DeepSeek | platform.deepseek.com | `DEEPSEEK_API_KEY` | none: needs balance | servers in China |
 
-La lista mantenida de APIs gratuitas de LLM, con los límites actuales, está en
-[cheahjs/free-llm-api-resources](https://github.com/cheahjs/free-llm-api-resources). Los límites cambian
-a menudo; el gateway pasa al siguiente proveedor cuando uno se agota.
+The maintained list of free LLM APIs, with current limits, is
+[cheahjs/free-llm-api-resources](https://github.com/cheahjs/free-llm-api-resources). Limits change
+often; the gateway falls over to the next provider when one is exhausted.
 
-## 2. Gateway en modo demo
+## 2. Gateway in demo mode
 
 ```bash
 cd /c/dev/code-quality-suite/ai-stack
@@ -58,30 +58,30 @@ docker compose up -d
 bash ../scripts/ai-keys.sh           # which keys work, and which model answers each role
 ```
 
-`ai-keys.sh` envía una petición mínima a cada modelo y a cada rol e imprime, por modelo, `OK`,
-`no key`, `key rejected`, `quota or rate limit`, `model not found: renamed?`... Después crea una clave para los
-agentes (`docs/AI-SETUP.md`, sección 3) y define `QS_GATEWAY_KEY`.
+`ai-keys.sh` sends one tiny request to every model and every role and prints, per model, `OK`,
+`no key`, `key rejected`, `quota or rate limit`, `model not found: renamed?`... Then create a key
+for the agents (`docs/AI-SETUP.md`, section 3) and set `QS_GATEWAY_KEY`.
 
-Cualquier modelo de un proveedor también puede llamarse por su propio id, sin editar nada:
+Any model of a provider can also be called by its own id, without editing anything:
 `bash ../scripts/ai-ask.sh nvidia_nim/meta/llama-3.3-70b-instruct "hola"`.
 
-## 3. El proyecto y sus agentes
+## 3. The project and its agents
 
 ```bash
 mkdir -p /c/dev/demo && cd /c/dev/demo
 git iniciar                                             # develop, quality hooks, AGENTS.md, skills, agents, opencode.json
 ```
 
-**OpenCode** (necesita Node.js): `npm install -g opencode-ai`, después `opencode` en el proyecto. Lee
-`AGENTS.md` y las skills por sí mismo; `opencode.json` lo apunta al gateway, así que su agente principal
-usa `role-lead` y los subagentes su propio rol (`developer` -> `role-dev`, `reviewer` ->
-`role-review` con las ediciones denegadas...). Llama a un subagente con `@developer ...`, o deja que el agente principal
-delegue. Comprueba qué cargó: `opencode agent list`.
+**OpenCode** (needs Node.js): `npm install -g opencode-ai`, then `opencode` in the project. It reads
+`AGENTS.md` and the skills by itself; `opencode.json` points it to the gateway, so its primary
+agent uses `role-lead` and the subagents their own role (`developer` -> `role-dev`, `reviewer` ->
+`role-review` with edits denied...). Call a subagent with `@developer ...`, or let the primary agent
+delegate. Check what it loaded: `opencode agent list`.
 
-**Claude Code** (inicio de sesión con Pro/Max/Team): `claude` en el mismo proyecto. Sus subagentes usan los
-modelos Claude de tu plan; los roles del gateway los usa solo `external-worker` (`ai-ask.sh`).
+**Claude Code** (Pro/Max/Team login): `claude` in the same project. Its subagents use your plan's
+Claude models; the gateway roles are used only by `external-worker` (`ai-ask.sh`).
 
-## 4. Skills de la comunidad
+## 4. Community skills
 
 ```bash
 bash /c/dev/code-quality-suite/scripts/ai-skills.sh list anthropics/skills
@@ -90,12 +90,12 @@ bash /c/dev/code-quality-suite/scripts/ai-skills.sh add obra/superpowers writing
 bash /c/dev/code-quality-suite/scripts/ai-skills.sh installed
 ```
 
-Se copian en `.agents/skills/` (OpenCode, Codex) y `.claude/skills/` (Claude Code),
-fijadas al commit del que vienen (`.source`). Una skill puede hacer que el agente ejecute sus scripts: léela
-antes de hacer commit. Para probar primero merecen la pena: `skill-creator` (para convertir tus recetas en skills),
+They are copied into `.agents/skills/` (OpenCode, Codex) and `.claude/skills/` (Claude Code),
+pinned to the commit they came from (`.source`). A skill can make the agent run its scripts: read
+it before committing it. Worth trying first: `skill-creator` (to turn your recipes into skills),
 `writing-plans`, `systematic-debugging`, `test-driven-development`, `webapp-testing`.
 
-## 5. La demo
+## 5. The demo
 
 ```bash
 git es <<'END'
@@ -108,28 +108,28 @@ git checkout 1.0.0/100001/ORIGINAL
 opencode
 ```
 
-Prompts, uno a uno (apruebas entre ellos):
+Prompts, one at a time (you approve between them):
 
 1. *"@systems-analyst write the spec of OT 100001: a login page `login.html` with `login.css`
    and client-side validation in `login.js`, plus a `README.md`. Stop for my approval."*
 2. *"Delegate to @developer: the page on branch 1.0.0/100001/login, the styles on
-   1.0.0/100001/styles (git switch to each). Then @qa and @reviewer on each branch."* El bucle
-   completo (hallazgos de qa en una rama `bugfix`, integración de abajo arriba) es la skill `team-flow`.
-3. Tú integras y cierras: `git checkout 1.0.0/100001/login && git integra`, lo mismo para
-   `styles`, después `git checkout 1.0.0/100001/ORIGINAL && git integra`,
-   `git changelog` (vista previa), `git release` (rama RELEASE con CHANGELOG.md, revísalo),
+   1.0.0/100001/styles (git switch to each). Then @qa and @reviewer on each branch."* The whole
+   loop (qa findings in a `bugfix` branch, bottom-up integration) is the `team-flow` skill.
+3. You integrate and close: `git checkout 1.0.0/100001/login && git integra`, the same for
+   `styles`, then `git checkout 1.0.0/100001/ORIGINAL && git integra`,
+   `git changelog` (preview), `git release` (RELEASE branch with CHANGELOG.md, review it),
    `git publicar`.
 
-Qué vigilar: cada commit pasa la puerta de calidad (formato, linters, mensajes ASCII, codificación),
-las ramas siguen el modelo, y el changelog lista lo que aportó cada rama.
+What to watch: every commit passes the quality gate (format, linters, ASCII messages, encoding),
+the branches follow the model, and the changelog lists what each branch brought.
 
-## 6. Cuando te convenza
+## 6. When it convinces you
 
-- **Claude Code** con tu plan de Claude: no hay nada que configurar en el gateway.
-- **Roles de pago para todos los agentes**: `ANTHROPIC_API_KEY` en `.env`, `LITELLM_CONFIG=config.yaml`,
-  `docker compose up -d --force-recreate litellm`. Lead, dev y review van a Claude (se permiten datos
-  internos); intern y long se quedan en los niveles gratuitos.
+- **Claude Code** with your Claude plan: nothing to configure in the gateway.
+- **Paid roles for every agent**: `ANTHROPIC_API_KEY` in `.env`, `LITELLM_CONFIG=config.yaml`,
+  `docker compose up -d --force-recreate litellm`. Lead, dev and review go to Claude (internal
+  data allowed); intern and long stay on the free tiers.
 
-De la demo gratuita espera respuestas más lentas en horas punta, cambios de proveedor como respaldo, y un uso
-de herramientas más débil que Claude en tareas largas. `bash ../scripts/ai-keys.sh --roles` muestra qué modelo
-responde a cada rol en cada momento.
+Expect from the free demo: slower answers at busy hours, fallbacks between providers, and weaker
+tool use than Claude in long tasks. `bash ../scripts/ai-keys.sh --roles` shows which model is
+answering each role at any moment.

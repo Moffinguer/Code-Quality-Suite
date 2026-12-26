@@ -737,7 +737,7 @@ def make_matrix(tools, langs):
         return ", ".join(label(t) for t in ids) or ""
 
     rows = [
-        "| Lenguaje | Sintaxis | Formato | Lint (standard) | Profundo (strict) | Versión |",
+        "| Language | Syntax | Format | Lint (standard) | Deep (strict) | Version knob |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for lang in sorted(langs, key=lambda x: x["name"].lower()):
@@ -750,12 +750,12 @@ def make_matrix(tools, langs):
             )
 
         syn = names(lang, "syntax") + (
-            "" if on("syntax") else (" + " if names(lang, "syntax") else "") + "integrada"
+            "" if on("syntax") else (" + " if names(lang, "syntax") else "") + "built-in"
         )
         dflt = (
-            "— (el espacio en blanco es significativo)"
+            "— (whitespace is significant)"
             if (lang.get("basic") or {}).get("no_format")
-            else "integrado seguro"
+            else "built-in safe"
         )
         fmt = names(lang, "format") + (
             "" if on("format") else (" / " if names(lang, "format") else "") + dflt
@@ -772,7 +772,7 @@ def make_matrix(tools, langs):
         ver = ""
         if lang.get("version"):
             v = lang["version"]
-            ver = f"`{v.get('env') or 'version'}` (por defecto {v['default']})"
+            ver = f"`{v.get('env') or 'version'}` (default {v['default']})"
         rows.append(
             f"| {lang['name']} | {syn} | {fmt} | {lint or '—'} | {deep or '—'} | {ver or '—'} |"
         )
@@ -826,7 +826,7 @@ def main(argv):
     rows, cands = make_matrix(tools, langs)
     md = read_text(os.path.join(ROOT, "docs", "LANGUAGES.md.in"))
     md = md.replace("@MATRIX@", "\n".join(rows)).replace("@CANDIDATES@", "\n".join(cands))
-    md = md.replace("@COUNTS@", f"{len(langs)} lenguajes, {len(tools)} entradas de herramienta")
+    md = md.replace("@COUNTS@", f"{len(langs)} languages, {len(tools)} tool entries")
     out[os.path.join(ROOT, "docs", "LANGUAGES.md")] = md
     stale = []
     for path, text in out.items():
