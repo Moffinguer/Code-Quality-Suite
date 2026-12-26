@@ -361,14 +361,51 @@ qs_clean_old_images() {
 	return 0
 }
 
-# Build the base image (engine + installer only) when missing or from another suite version.
+# why: a git checkout of the suite changes under the same version, so its images record the content
+# of what the build takes; a pinned copy never changes and is not checked. No process per file.
+# qs_fingerprint: print the id of the image inputs of a suite git checkout.
+# Arguments: none. Returns: 0. Errors: none; prints nothing for a pinned copy or when git fails.
+qs_fingerprint() {
+	[ -e "${QUALITY_SUITE_DIR}/.git" ] || return 0
+	(
+		cd "$QUALITY_SUITE_DIR" || exit 0
+		unset GIT_DIR GIT_WORK_TREE
+		export LC_ALL=C
+		shopt -s dotglob nullglob
+		set -- VERSION .dockerignore Dockerfile base-image.lock engine registry/registry.json schema config install/qs-install
+		files=()
+		while [ "$#" -gt 0 ]; do
+			p="$1"
+			shift
+			if [ -d "$p" ]; then
+				[ "${p##*/}" = __pycache__ ] || set -- "$p"/* "$@"
+			elif [ -f "$p" ]; then
+				files+=("$p")
+			fi
+		done
+		ids="$(printf '%s\n' "${files[@]}" | git hash-object --no-filters --stdin-paths)" || exit 0
+		printf '%s\n' "${files[@]}" "$ids" | git hash-object --stdin
+	) 2>/dev/null || true
+}
+
+# qs_image_current IMAGE FINGERPRINT: does the image exist and hold those inputs?
+# Arguments: $1 image; $2 fingerprint, empty to accept any content. Returns: 0 yes, 1 no.
+qs_image_current() {
+	local have
+	have="$(docker image inspect -f '{{ index .Config.Labels "qs.inputs" }}' "$1" 2>/dev/null)" || return 1
+	[ -z "$2" ] || [ "$have" = "$2" ]
+}
+
+# Build the base image (engine + installer only) when missing or built from other inputs.
+#   qs_build_base [fingerprint]
 qs_build_base() {
 	local nc=()
 	[ "${QS_REBUILD:-0}" = "1" ] && nc=(--no-cache)
-	if docker image inspect "$QS_BASE_IMAGE" >/dev/null 2>&1; then return 0; fi
+	if qs_image_current "$QS_BASE_IMAGE" "${1:-}"; then return 0; fi
 	# why: reproducible base: the Ubuntu digest in base-image.lock and a fixed apt snapshot date
 	local args=() lock="${QUALITY_SUITE_DIR}/base-image.lock"
 	[ -s "$lock" ] && args+=(--build-arg "UBUNTU_IMAGE=$(tr -d '[:space:]' <"$lock")")
+	[ -n "${1:-}" ] && args+=(--label "qs.inputs=$1")
 	[ -n "${QS_APT_SNAPSHOT:-}" ] && args+=(--build-arg "QS_APT_SNAPSHOT=${QS_APT_SNAPSHOT}")
 	echo "[quality-suite] Building base image ${QS_BASE_IMAGE}..." >&2
 	docker build ${nc[@]+"${nc[@]}"} ${QS_BUILD_OPTS[@]+"${QS_BUILD_OPTS[@]}"} ${args[@]+"${args[@]}"} -q -t "$QS_BASE_IMAGE" "$(qs_hostpath "$QUALITY_SUITE_DIR")" >/dev/null
@@ -377,16 +414,36 @@ qs_build_base() {
 	[ -z "$old" ] || echo "[quality-suite] Images of other suite versions are still on disk: ${old}(free the space: git actualizar-suite or bash ${QUALITY_SUITE_DIR}/install.sh)" >&2
 }
 
-# The image of this suite version exists (base + tags); tools are added by qs_install_langs.
+# qs_refresh_image FINGERPRINT: point the suite image at the current base, keeping installed tools.
+# why: the tools sit above the engine layers, so the new engine is copied over them; rm first so
+# deleted files do not linger. Past QS_MAX_LAYERS the tools are dropped and installed on demand.
+# Arguments: $1 fingerprint of the base. Returns: the status of docker. Errors: docker's messages.
+qs_refresh_image() {
+	local layers
+	layers="$(qs_label "$QUALITY_SUITE_IMAGE" qs.layers)"
+	layers="${layers:-0}"
+	if [ -z "$(qs_label "$QUALITY_SUITE_IMAGE" qs.langs)" ] || [ "$layers" -ge "$QS_MAX_LAYERS" ]; then
+		docker tag "$QS_BASE_IMAGE" "$QUALITY_SUITE_IMAGE"
+		return
+	fi
+	echo "[quality-suite] Updating the engine of ${QUALITY_SUITE_IMAGE} (installed tools are kept)..." >&2
+	printf 'FROM %s\nUSER root\nRUN rm -rf /opt/quality-suite\nCOPY --from=%s /opt/quality-suite /opt/quality-suite\nCOPY --from=%s /usr/local/bin/qs-install /usr/local/bin/qs-install\nUSER quality\n' \
+		"$QUALITY_SUITE_IMAGE" "$QS_BASE_IMAGE" "$QS_BASE_IMAGE" |
+		docker build ${QS_BUILD_OPTS[@]+"${QS_BUILD_OPTS[@]}"} -q -t "$QUALITY_SUITE_IMAGE" \
+			--label "qs.inputs=$1" --label "qs.layers=$((layers + 3))" - >/dev/null
+}
+
+# The image of this suite version exists and matches the suite; tools are added by qs_install_langs.
 qs_ensure_image() {
-	docker image inspect "$QUALITY_SUITE_IMAGE" >/dev/null 2>&1 && return 0
+	local fp
+	fp="$(qs_fingerprint)"
+	qs_image_current "$QUALITY_SUITE_IMAGE" "$fp" && return 0
 	qs_lock
-	if ! docker image inspect "$QUALITY_SUITE_IMAGE" >/dev/null 2>&1; then
-		qs_build_base || {
+	if ! qs_image_current "$QUALITY_SUITE_IMAGE" "$fp"; then
+		if ! { qs_build_base "$fp" && { qs_image_current "$QUALITY_SUITE_IMAGE" "$fp" || qs_refresh_image "$fp"; }; }; then
 			qs_unlock
 			return 1
-		}
-		docker image inspect "$QUALITY_SUITE_IMAGE" >/dev/null 2>&1 || docker tag "$QS_BASE_IMAGE" "$QUALITY_SUITE_IMAGE"
+		fi
 	fi
 	qs_unlock
 }

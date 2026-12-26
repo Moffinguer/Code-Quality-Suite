@@ -2,7 +2,8 @@
 # build-image.sh - build the base image and, optionally, a layer with the given languages.
 #   build-image.sh <suite_dir> <image> [lang ...]      e.g. java python yaml/github-workflow
 # No languages = base only (tools are then installed on demand by the hooks).
-# QS_REBUILD=1 rebuilds the base from scratch (after editing the Dockerfile or the engine).
+# QS_REBUILD=1 rebuilds the base from scratch and drops the tools. In a git checkout of the suite
+# edits of the image inputs are detected without it (qs_ensure_image).
 # After a successful build of code-quality-suite:<VERSION> the images and stopped containers of
 # older versions are removed (qs_clean_old_images); QS_KEEP_OLD_IMAGES=1 keeps them.
 #   build-image.sh --pin <suite_dir>   write base-image.lock with the digest of ubuntu:24.04 now

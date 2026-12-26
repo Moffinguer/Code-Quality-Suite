@@ -270,24 +270,26 @@ if cmd == "build":
         df = sys.stdin.read()
         from_m = re.search(r"^FROM (\S+)", df, re.M)
         run_m = re.search(r"^RUN qs-install (.*)$", df, re.M)
-        if from_m is None or run_m is None:
+        copy_m = re.search(r"^COPY --from=", df, re.M)  # engine copied over the tool layers
+        if from_m is None or (run_m is None and copy_m is None):
             print("fake-docker: unsupported Dockerfile", file=sys.stderr)
             sys.exit(2)
         base = load(from_m.group(1)) or {"labels": {}}
-        run = run_m.group(1)
-        log("LAYER", from_m.group(1), "->", tag, ":", run)
+        run = run_m.group(1) if run_m else ""
+        log("LAYER", from_m.group(1), "->", tag, ":", run or "engine")
         env = dict(os.environ, QS_REGISTRY=os.path.join(SUITE, "registry", "registry.json"))
-        subprocess.run(
-            [
-                sys.executable,
-                os.path.join(SUITE, "install", "qs-install"),
-                "--dry-run",
-                *run.split(),
-            ],
-            env=env,
-            stdout=subprocess.DEVNULL,
-            check=False,
-        )
+        if run:
+            subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(SUITE, "install", "qs-install"),
+                    "--dry-run",
+                    *run.split(),
+                ],
+                env=env,
+                stdout=subprocess.DEVNULL,
+                check=False,
+            )
         new = {"labels": dict(base["labels"], **labels)}
     else:
         new = {
@@ -295,6 +297,7 @@ if cmd == "build":
                 "qs.langs": "",
                 "qs.layers": "0",
                 "org.opencontainers.image.title": "code-quality-suite",
+                **labels,
             }
         }
     save(tag, new)
