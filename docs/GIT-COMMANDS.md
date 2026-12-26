@@ -251,6 +251,21 @@ printf '6.22.7\n  188858\n    login\n    bank/\n      bugfix\n' | git es -n
   refuse on `nightly/...` and point here.
 - **Who:** human or lead.
 
+### git nightly
+
+- **Syntax:** `git nightly [--crear | --cerrar | --descartar <ot>]`
+- **Does:** the life cycle of the nightly line, one at a time. Without options (read-only): the
+  `develop` commit the line was born from, its age, and each OT with its last commit and what is
+  left to decide. `--crear` creates `nightly/ORIGINAL` from an up-to-date `develop` and publishes
+  it; refused while any `nightly/...` branch exists, locally or on origin. `--descartar <ot>`
+  keeps every branch of the OT as `unmerged/nightly/<ot>/...`, on origin too, in one atomic push.
+  `--cerrar` deletes `nightly/ORIGINAL` locally and on origin; refused while an OT is undecided
+  (it names them) or the line has commits that are not in `develop`.
+- **Use it when:** starting a line of experiments, deciding what is left of it, or ending it.
+  An OT goes into a version with `git promover`, or is dropped.
+- **Who:** state and `--crear`: human or lead. `--descartar` and `--cerrar`: human only; they ask
+  on the terminal, `--yes` does not answer, and they refuse without one.
+
 ### git arbol
 
 - **Syntax:** `git arbol [prefix] [--limpiar [--yes]]`

@@ -85,6 +85,10 @@
 #                         one atomic push creates the new names and deletes the old, never a force
 #                         push. Refused, nothing changed, on a dirty tree, a conflict or an
 #                         existing target. -n: only the plan. release/publicar refuse on nightly.
+#   git nightly           state of the nightly line (read-only): age of its base, each OT and what is
+#                         left to decide. --crear: start it from an up-to-date develop (one at a
+#                         time). --descartar <ot> (human): keep the OT as 'unmerged/nightly/<ot>/...'.
+#                         --cerrar (human): delete the line once every OT is promoted or dropped
 #   git repo-files [NAME] the standard repository files that are missing (README, CHANGELOG, VERSION,
 #                         CONTRIBUTING, ... DEVELOPMENT), filled from git history and pom.xml; never
 #                         overwrites; --force NAME regenerates one; -n shows the plan
@@ -165,6 +169,8 @@ shift || true
 . "$DIR/rama/repofiles.sh"
 # shellcheck disable=SC1091
 . "$DIR/rama/promote.sh"
+# shellcheck disable=SC1091
+. "$DIR/rama/nightly.sh"
 case "$CMD" in release | publicar | publish) nightly_refuse "$@" ;; esac
 case "$CMD" in
 nueva-padre | np) cmd_nueva padre "$@" ;;
@@ -181,6 +187,7 @@ nueva-version | nv) cmd_nueva_version "$@" ;;
 combinar | combine) cmd_combinar "$@" ;;
 repo-files | ficheros-repo) cmd_repo_files "$@" ;;
 promover | promote) cmd_promover "$@" ;;
+nightly) cmd_nightly "$@" ;;
 *)
 	awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
 	exit 2

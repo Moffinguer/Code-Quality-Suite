@@ -69,7 +69,7 @@ cmd_promover() {
 	fetch_origin
 	base="$src/$QS_BR_LEAF"
 	tipn="$(best_ref "$base" || true)"
-	[ -n "$tipn" ] || die "'$base' does not exist (the base branch of the nightly line)"
+	[ -n "$tipn" ] || die "'$base' does not exist (the base branch of the nightly line): git nightly --crear"
 	best_ref "$ver/$QS_BR_LEAF" >/dev/null || die "'$ver/$QS_BR_LEAF' does not exist: create the version first (git np <version> from $QS_BR_MAINLINE)"
 	mapfile -t names < <(all_branches | awk -v p="$src/$ot" '$0 == p || index($0, p "/") == 1' |
 		awk -F/ '{print NF "\t" $0}' | sort -n | cut -f2)

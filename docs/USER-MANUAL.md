@@ -430,6 +430,18 @@ git limpiar-unmerged             # deletes the integrated and superseded ones, l
 A deleted branch prints its last commit, so `git branch <branch> <sha>` restores it. Details:
 [GIT-COMMANDS.md section 7](GIT-COMMANDS.md#git-limpiar-unmerged).
 
+The nightly line (experiments without a version, one line at a time) has its own life cycle:
+
+```bash
+git nightly --crear              # start it from develop
+git nightly                      # what is left to decide
+git promover <ot> --version <v>  # keep an OT: it moves into a version
+git nightly --descartar <ot>     # or drop it (human), kept as unmerged/nightly/<ot>/...
+git nightly --cerrar             # end the line (human), once nothing is left
+```
+
+Details: [GIT-COMMANDS.md](GIT-COMMANDS.md#git-nightly).
+
 ### 3.13 Special branches (6.0.0)
 
 Some branches have reserved names: `MIGRATION` under a version, `ATTEMPT-<n>` under a task,
