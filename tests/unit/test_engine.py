@@ -552,7 +552,7 @@ class Changelog(unittest.TestCase):
         self.assertEqual(changelog.validate(text), ([], []))
         self.assertIn("- **Breaking:** Drop cookie (def5678)", text)
         self.assertIn("- Add login (abc1234; 1)", changelog.section(text, "1.1.0"))
-        bad = "# Changelog\n\n## [Unreleased]\n\n## 1.0 - 2020-1-1\n\n### Security\n\n- x\n"
+        bad = "# Changelog\n\n## [Unreleased]\n\n## 1.0 - 2020-1-1\n\n### Deprecated\n\n- x\n"
         errs = " ".join(changelog.validate(bad)[0])
         for want in ("Unreleased", "semantic version", "YYYY-MM-DD", "not allowed"):
             self.assertIn(want, errs)
