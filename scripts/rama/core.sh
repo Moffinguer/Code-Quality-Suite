@@ -77,8 +77,7 @@ version_subject() {
 }
 
 # The engine of the suite image, for edits that need a parser (pom.xml, CHANGELOG.md).
-# why: a subshell, so that the MSYS_NO_PATHCONV the docker library exports does not reach the
-# later git calls of this command, which receive /tmp paths
+# why: a subshell keeps the definitions of the docker library out of this command
 engine() ( # engine <folder> <qs.py command> [args...]
 	# shellcheck disable=SC1091
 	. "$QUALITY_SUITE_DIR/scripts/qs-docker-lib.sh"

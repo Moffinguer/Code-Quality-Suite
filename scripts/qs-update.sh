@@ -55,11 +55,6 @@ indent() {
 	local line
 	while IFS= read -r line; do printf '%s%s\n' "$1" "$line"; done
 }
-# Run another script of the suite with MSYS path conversion on again.
-#   child <script> [arguments...]
-# why: qs-docker-lib.sh exports MSYS_NO_PATHCONV for its docker calls; a child that inherits it
-# hands /c/... paths to native git and python. Exit status: that of the script.
-child() { env -u MSYS_NO_PATHCONV bash "$@"; }
 # Upgrade the rules file of a repository to this suite and print what changed (RU5).
 #   rules_upgrade <repo>
 # Prints "[update] <repo>: rules: <n> change(s)" and the changes indented, "rules: up to date" or
@@ -160,12 +155,12 @@ qs_unlock
 # 4. repositories and global git setup
 n=0
 while IFS= read -r r; do
-	if QS_SKIP_IMAGE=1 QS_SKIP_RULES_UPGRADE=1 child "$QUALITY_SUITE_DIR/install.sh" "$r" >/dev/null 2>&1; then
+	if QS_SKIP_IMAGE=1 QS_SKIP_RULES_UPGRADE=1 bash "$QUALITY_SUITE_DIR/install.sh" "$r" >/dev/null 2>&1; then
 		n=$((n + 1))
 		rules_upgrade "$r"
 		# why: the AI files carry the suite path and the manual of this version; they are not in git
 		if [ -f "$r/AGENTS.md" ]; then
-			if ia_out="$(child "$QUALITY_SUITE_DIR/scripts/ai-init.sh" --actualizar "$r" 2>&1)"; then
+			if ia_out="$(bash "$QUALITY_SUITE_DIR/scripts/ai-init.sh" --actualizar "$r" 2>&1)"; then
 				grep -q 'taken out of the index' <<<"$ia_out" &&
 					echo "[update] $r: committed AI files taken out of the index (kept on disk); commit it there"
 			else echo "[update] WARN: AI files of $r not refreshed (run there: git ia --actualizar)" >&2; fi
@@ -177,7 +172,7 @@ if git config --global --get alias.clonar >/dev/null 2>&1; then
 	tpl="${CQS_TEMPLATE_DIR:-$HOME/.config/git/cqs-template}"
 	on=()
 	[ -f "$tpl/hooks/post-checkout" ] && on=(--on-clone)
-	child "$QUALITY_SUITE_DIR/git-integration/setup-global.sh" ${on[@]+"${on[@]}"} "$QUALITY_SUITE_DIR" >/dev/null
+	bash "$QUALITY_SUITE_DIR/git-integration/setup-global.sh" ${on[@]+"${on[@]}"} "$QUALITY_SUITE_DIR" >/dev/null
 	qs_say "global git setup (git clonar, git actualizar-suite, clone template) now uses this folder"
 fi
 qs_say "done. The first commit in each repository reinstalls the tools of its languages (one time)."

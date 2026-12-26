@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Case: the list of installed repositories (QS_HOME/repos.list) is read on every system, Git Bash
-# included, where the paths have the /c/... form native git rejects once path conversion is off:
+# included, where the paths have the /c/... form native git only reads through path conversion:
 # qs_repos, --status (live and missing repositories), changed files and the re-pointing update.
+# Loading the docker library turns that conversion off for docker calls alone.
 # Runs under tests/hooks/run.sh, which exports SUITE, T and the isolated HOME / git settings.
 # why: every check is written `cond && ok "..." || fail "..."`, and ok never fails
 # shellcheck disable=SC2015
@@ -74,3 +75,16 @@ for call in qs_suite_stamp_check qs_policy_load 'engine "$PWD" policy'; do
 	out="$(after "$call")"
 	[ "$out" = on ] && ok "$call: later git calls still read shell paths" || fail "$call: '$out'"
 done
+
+# ---- the docker library turns path conversion off for docker alone
+mkdir -p "$T/rl-bin"
+# why: the fake docker expands the variable when it runs
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\necho "${MSYS_NO_PATHCONV:-on}"\n' >"$T/rl-bin/docker"
+chmod +x "$T/rl-bin/docker"
+want=on
+! command -v cygpath >/dev/null 2>&1 || want=1
+# why: expanded by the inner shell, after it has loaded the library
+# shellcheck disable=SC2016
+out="$(unset MSYS_NO_PATHCONV && PATH="$T/rl-bin:$PATH" lib 'echo "$(docker) $(docker | cat) ${MSYS_NO_PATHCONV:-on}"')"
+[ "$out" = "$want $want on" ] && ok "docker alone runs with path conversion off" || fail "conversion: '$out'"

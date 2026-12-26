@@ -24,7 +24,17 @@ if [ -n "${QS_BUILD_NETWORK:-}" ]; then QS_BUILD_OPTS=(--network "$QS_BUILD_NETW
 # per-user state shared by all repositories: install lock, list of installed repositories
 QS_HOME="${QS_HOME:-${HOME:-/tmp}/.config/code-quality-suite}"
 
-case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) export MSYS_NO_PATHCONV=1 ;; esac
+# why: Git Bash rewrites /paths in the arguments of native programs, which breaks container paths;
+# conversion is off for docker alone, so git, python and gh still receive their paths converted.
+# The wrapper exists only where docker does, so `command -v docker` keeps telling the truth.
+case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*)
+	if type -P docker >/dev/null; then
+		# docker [ARGUMENT...]: run the docker CLI of PATH with MSYS path conversion off.
+		# Arguments: those of docker. Returns: the status of docker. Errors: docker's messages.
+		docker() { MSYS_NO_PATHCONV=1 command docker "$@"; }
+	fi
+	;;
+esac
 
 # qs_hostpath PATH: print PATH in the form docker.exe accepts (C:/... through cygpath -m).
 # Arguments: $1 path. Returns: 0. Errors: none; without cygpath the path is printed unchanged.
@@ -47,7 +57,7 @@ qs_label() { docker image inspect -f "{{ index .Config.Labels \"$2\" }}" "$1" 2>
 qs_changed_files() {
 	local dir="$1" meta path
 	shift
-	git -C "$(qs_hostpath "$dir")" diff --raw -z --abbrev=40 --diff-filter=ACMR "$@" | while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+	git -C "$dir" diff --raw -z --abbrev=40 --diff-filter=ACMR "$@" | while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
 		case "$meta" in *" R"* | *" C"*) IFS= read -r -d '' path ;; esac # rename/copy: source, then target
 		# meta is ":<old mode> <new mode> <old sha> <new sha> <status>", every field of fixed width
 		case "$meta" in *" M") [ "${meta:15:40}" != "${meta:56:40}" ] || continue ;; esac
@@ -194,9 +204,7 @@ qs_repos() {
 	[ -f "$QS_HOME/repos.list" ] || return 0
 	local r
 	while IFS= read -r r; do
-		# why: path conversion is off (above), so native git does not understand /c/...; the line is
-		# printed as listed, the form callers compare with
-		[ -n "$r" ] && git -C "$(qs_hostpath "$r")" rev-parse --git-dir >/dev/null 2>&1 && printf '%s\n' "$r"
+		[ -n "$r" ] && git -C "$r" rev-parse --git-dir >/dev/null 2>&1 && printf '%s\n' "$r"
 	done <"$QS_HOME/repos.list"
 	return 0
 }
@@ -206,7 +214,7 @@ qs_repos() {
 # Output: the folder, or nothing when the repository has no suite env. Exit status: always 0.
 qs_repo_suite() {
 	local env
-	env="$(git -C "$(qs_hostpath "$1")" rev-parse --path-format=absolute --git-path hooks 2>/dev/null)/quality-suite.env"
+	env="$(git -C "$1" rev-parse --path-format=absolute --git-path hooks 2>/dev/null)/quality-suite.env"
 	sed -n 's/^QUALITY_SUITE_DIR="\(.*\)"$/\1/p' "$env" 2>/dev/null | sed -n 1p
 }
 
