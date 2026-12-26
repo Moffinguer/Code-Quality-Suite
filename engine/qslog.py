@@ -12,6 +12,8 @@ import time
 
 _LEVELS = {"DEBUG": 10, "INFO": 20, "WARN": 30, "ERROR": 40}
 _lock = threading.Lock()
+# why: opening the file for every line is slow on a bind mount; (path, handle) is kept open
+_log = ("", None)
 
 
 def _now():
@@ -21,6 +23,33 @@ def _now():
         str: the time as YYYY-MM-DDTHH:MM:SSZ.
     """
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def close():
+    """Close the log file; the next line opens it again."""
+    global _log  # noqa: PLW0603 - one handle per process
+    if _log[1]:
+        _log[1].close()
+    _log = ("", None)
+
+
+def _append(path, line):
+    """Add a whole line to the log file with a single unbuffered write.
+
+    Args:
+        path: the log file; a change of path closes the previous handle.
+        line: the text without its end of line.
+
+    Raises:
+        OSError: the file cannot be opened or written.
+    """
+    global _log  # noqa: PLW0603 - one handle per process
+    if _log[0] != path:
+        close()
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        # why: unbuffered append, so lines of processes sharing the log are never cut or delayed
+        _log = (path, open(path, "ab", buffering=0))  # noqa: SIM115
+    _log[1].write((line + "\n").encode("utf-8", "replace"))
 
 
 def log(level, comp, msg="", file="", action="", status="", console=True):  # noqa: PLR0913, PLR0917 - legacy code, kept as is in the 7.1.1 cleanup
@@ -52,11 +81,9 @@ def log(level, comp, msg="", file="", action="", status="", console=True):  # no
         path = os.environ.get("QUALITY_LOG_FILE", "")
         if path:
             try:
-                os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-                with open(path, "a", encoding="utf-8") as fh:
-                    fh.write(line + "\n")
+                _append(path, line)
             except OSError:
-                pass
+                close()
 
 
 def result(comp, file, action, ok, msg=""):
