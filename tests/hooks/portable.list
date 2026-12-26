@@ -10,6 +10,7 @@
 # ci_tags_trace: failed on Windows with the unfixed fake docker, not run again
 # combine_contained: not verified on Windows yet
 # combine_tags: not verified on Windows yet
+# commit_types: not verified on Windows yet
 # delivery: failed on Windows with the unfixed fake docker, not run again
 # flow_guard: not verified on Windows yet
 # format: not verified on Windows yet
