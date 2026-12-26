@@ -607,7 +607,7 @@ def _formatted(ctx, path, cur, new):
     Returns:
         bool: True when no changed line would be rewritten.
     """
-    return cur == scope.merge_bytes(cur, new, ctx.scope.get(path))
+    return cur == scope.merge_bytes(cur, new, ctx.scope.get(path), path)
 
 
 # why: shared engine call contract; a parameter object would change every caller
@@ -988,7 +988,7 @@ def _scoped(tool, ctx, files, call):
     for f, old in olds.items():
         p = os.path.join(ctx.root, f)
         new = builtin.slurp(p)
-        keep = scope.merge_bytes(old, new, part[f])
+        keep = scope.merge_bytes(old, new, part[f], f)
         if keep != new:
             with open(p, "wb") as fh:
                 fh.write(keep)
