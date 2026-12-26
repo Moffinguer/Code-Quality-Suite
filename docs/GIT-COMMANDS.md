@@ -36,6 +36,7 @@ again after moving the suite; `git actualizar-suite` runs it for you after an up
 | close an OT | `git release` inside the OT |
 | try several branches together | `git testing crear <branch...>` |
 | see where everything stands | `git arbol`, `git testing estado` |
+| see who else changes the files that I change | `git solape` |
 | delete archived branches already in develop | `git limpiar-unmerged -n`, then without `-n` |
 | check / repair the encoding of my changes | `git encoding` / `git encoding --fix` |
 | document a bug found in a released version | `git bug-conocido "<where>" "<symptom>"` |
@@ -269,6 +270,22 @@ printf '6.22.7\n  188858\n    login\n    bank/\n      bugfix\n' | git es -n
   `[quarantine]`, `[checkpoint]`, `[testing]`); an open MIGRATION is warned about (`MIGRATION
   open: nothing else can be created`).
 - **Use it when:** before integrating or releasing; whenever you are lost.
+- **Who:** anyone.
+
+### git solape / git overlap
+
+- **Syntax:** `git solape [branch] [--json]`
+- **Does:** fetches `origin`, then compares the branch (default: the current one) with every
+  other open branch, local and on `origin`, and lists the files that both changed since their
+  common base, with branch, version and last subject. Each file is `same file` or
+  `will conflict` (`git merge-tree`). Left out: its parents and children, integrated (also
+  squashed) branches, `develop`, RELEASE, TESTING, CHECKPOINT, `unmerged/` and `agent/`
+  branches, and the files that only a release writes (`VERSION`, `CHANGELOG.md`,
+  `CITATION.cff`). No branch, index or work tree changes. When `origin` cannot be reached it
+  warns and compares with what is local.
+- **Exit:** 0 no overlap, 1 overlap, 2 error. `--json` prints one object:
+  `{"branch", "fetched", "overlaps": [{"branch", "version", "subject", "files": [{"path", "state"}]}]}`.
+- **Use it when:** you start a task, before review and before `git integra`.
 - **Who:** anyone.
 
 ### Special branches (6.0.0)

@@ -260,6 +260,7 @@ Work continues on the same final branch until the reviewer and the gate accept i
 
 ```bash
 git arbol                        # where am I, and what is behind
+git solape                       # who else changes my files, and whether it will conflict
 git encoding --fix               # only when a commit stopped with ENCODING; then check git diff
 git commit -m "fix(login): accept expired certificates"
 git subir                        # after the parent moved

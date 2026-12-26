@@ -15,6 +15,7 @@ case "$cmd" in
 nueva-padre) cmd=np ;; nueva-final) cmd=nr ;; ficheros-repo) cmd=repo-files ;;
 publish) cmd=publicar ;; combine) cmd=combinar ;; clone) cmd=clonar ;;
 known-bug) cmd=bug-conocido ;;
+overlap) cmd=solape ;;
 esac
 out="$(awk -v c="git $cmd" '
   /^##/ && on { exit }   # why not #{2,3}: mawk has no intervals

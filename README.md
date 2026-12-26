@@ -65,6 +65,7 @@ tests and an optional heavy command (`QUALITY_HEAVY_CMD="mvn -B verify"`). CI ru
 | `git np <ot>` / `git nr <name>` | a parent / final branch under the current ORIGINAL |
 | `git subir` / `git integra` | bring the parent in / integrate into the parent |
 | `git arbol` / `git es` | show the branch tree / create one from stdin |
+| `git solape` | files that other open branches also change |
 | `git changelog` → `git release` → `git publicar` | preview, prepare `<version>/RELEASE` (CHANGELOG.md, badge), merge into develop |
 | `git nv <version> --from <branch>` / `git combinar` | a version tree from any branch / join several RELEASE |
 | `git repo-files` | create the missing standard repository files |

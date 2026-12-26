@@ -555,7 +555,8 @@ configure_repo() {
 		estructura:estructura es:estructura changelog:changelog release:release \
 		publicar:publicar repo-files:repo-files ficheros-repo:repo-files \
 		nueva-version:nueva-version nv:nueva-version combinar:combinar \
-		promover:promover promote:promover; do
+		promover:promover promote:promover \
+		solape:solape overlap:solape; do
 		git config "alias.${a%%:*}" "!bash '$suite/scripts/git-rama.sh' ${a#*:}"
 		claimed="$claimed${a%%:*} "
 	done
