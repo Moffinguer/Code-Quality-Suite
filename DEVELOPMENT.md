@@ -66,7 +66,7 @@ Every change keeps all of them green; a new behaviour gets its check in `tests/h
 ```bash
 bash scripts/build-image.sh "$PWD" code-quality-suite:dev            # base only
 bash scripts/build-image.sh "$PWD" code-quality-suite:dev java xml   # + a layer of languages
-QS_REBUILD=1 bash scripts/build-image.sh "$PWD" code-quality-suite:dev   # after editing the engine or Dockerfile
+QS_REBUILD=1 bash scripts/build-image.sh "$PWD" code-quality-suite:dev   # from scratch; edits are detected without it
 QUALITY_SUITE_IMAGE=code-quality-suite:dev git commit ...            # use it in a repository
 ```
 

@@ -217,6 +217,20 @@ class CallerWorkflowTest(unittest.TestCase):
         self.assertIn("github.ref", concurrency["group"])
         self.assertIs(concurrency["cancel-in-progress"], False)
 
+    def test_delete_checks_only_tags_and_protected_branches(self):
+        """Other branch deletions start no job; a bulk delete does not share one group."""
+        doc = _workflow()
+        wanted = (
+            "github.event_name != 'delete'",
+            "github.event.ref_type == 'tag'",
+            "github.event.ref == 'develop'",
+            "github.event.ref == 'main'",
+            "endsWith(github.event.ref, '/ORIGINAL')",
+        )
+        self.assertEqual(doc["jobs"]["plan"]["if"].split(" || "), list(wanted))
+        self.assertIn("needs.plan.result != 'skipped'", doc["jobs"]["notify"]["if"])
+        self.assertIn("github.event.ref || github.ref", doc["concurrency"]["group"])
+
     def test_notify_always_runs_and_watches_the_jobs(self):
         """notify runs even when others fail and has the only issues: write."""
         jobs = _workflow()["jobs"]

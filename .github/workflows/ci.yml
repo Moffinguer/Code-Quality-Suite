@@ -19,12 +19,19 @@ permissions:
   contents: read
 
 # One group per ref. Never cancels: runs on main, develop and tags must finish.
+# A delete event carries the default branch in github.ref; its own ref keeps a bulk delete from
+# sharing one group, where GitHub drops all but one pending run.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.ref || github.ref }}
   cancel-in-progress: false
 
 jobs:
   plan:
+    # Deleting any other branch needs no check: no job starts, so no runner is used.
+    if: >-
+      github.event_name != 'delete' || github.event.ref_type == 'tag' ||
+      github.event.ref == 'develop' || github.event.ref == 'main' ||
+      endsWith(github.event.ref, '/ORIGINAL')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -117,7 +124,7 @@ jobs:
 
   notify:
     needs: [plan, flow, flow_weekly_mainline, flow_weekly_main, quality, selftest]
-    if: ${{ always() }}
+    if: ${{ always() && needs.plan.result != 'skipped' }}
     permissions:
       contents: read
       issues: write
