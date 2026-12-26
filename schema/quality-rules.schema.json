@@ -8689,7 +8689,7 @@
     },
     "rules": {
      "type": "object",
-     "description": "the formatter is markdownlint's own fixer (v1 behaviour): exit 1 = unfixable findings left",
+     "description": "the formatter is markdownlint's own fixer (v1 behaviour): exit 1 = unfixable findings left; MD037 is never auto-fixed (it would change the visible text)",
      "default": {
       "default": true,
       "MD013": false,

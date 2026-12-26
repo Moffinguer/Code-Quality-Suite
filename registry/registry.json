@@ -8106,7 +8106,10 @@
     0,
     1
    ],
-   "notes": "the formatter is markdownlint's own fixer (v1 behaviour): exit 1 = unfixable findings left"
+   "env": {
+    "NODE_OPTIONS": "--import={suite}/engine/js/qs-md-keep-text.mjs"
+   },
+   "notes": "the formatter is markdownlint's own fixer (v1 behaviour): exit 1 = unfixable findings left; MD037 is never auto-fixed (it would change the visible text)"
   },
   "markdownlint": {
    "id": "markdownlint",

@@ -5,19 +5,50 @@ from core import (A_GO, A_X86, PLAIN, WS_SIGNIFICANT, apt, gh, jar, lang, lex, l
 # ------------------------------------------------------------------ Markdown
 
 MDL = npm("markdownlint-cli2@0.23.3")
-fmt_tool("markdownlint-fix", "markdownlint-cli2 --fix",
-         ["markdownlint-cli2", "--fix", ["--config", "{config}"], "{files::}"], check="diff",
-         bin="markdownlint-cli2", needs=["node"], install=[MDL], success_fix=[0, 1],
-         config={"file": ".markdownlint.jsonc", "format": "jsonc", "base": "markdown/markdownlint.jsonc"},
-         homepage="https://github.com/DavidAnson/markdownlint-cli2", license="MIT",
-         notes="the formatter is markdownlint's own fixer (v1 behaviour): exit 1 = unfixable findings left")
-lint_tool("markdownlint", "markdownlint-cli2", ["markdownlint-cli2", ["--config", "{config}"], "{files::}"],
-          bin="markdownlint-cli2", needs=["node"], install=[MDL],
-          config={"file": ".markdownlint.jsonc", "format": "jsonc", "base": "markdown/markdownlint.jsonc",
-                  "inherit": "markdownlint-fix"})
-lang("markdown", "Markdown", kind="markup", ext=[".md", ".markdown", ".mdown", ".mkd", ".mkdn"],
-     tools=["markdownlint-fix", "markdownlint"], basic=dict(PLAIN, no_format=True),
-     notes="two trailing spaces are a hard line break: only markdownlint (MD009 aware) touches whitespace")
+fmt_tool(
+    "markdownlint-fix",
+    "markdownlint-cli2 --fix",
+    ["markdownlint-cli2", "--fix", ["--config", "{config}"], "{files::}"],
+    check="diff",
+    bin="markdownlint-cli2",
+    needs=["node"],
+    install=[MDL],
+    success_fix=[0, 1],
+    config={
+        "file": ".markdownlint.jsonc",
+        "format": "jsonc",
+        "base": "markdown/markdownlint.jsonc",
+    },
+    homepage="https://github.com/DavidAnson/markdownlint-cli2",
+    license="MIT",
+    env={"NODE_OPTIONS": "--import={suite}/engine/js/qs-md-keep-text.mjs"},
+    notes="the formatter is markdownlint's own fixer (v1 behaviour): exit 1 = unfixable "
+    "findings left; MD037 is never auto-fixed (it would change the visible text)",
+)
+lint_tool(
+    "markdownlint",
+    "markdownlint-cli2",
+    ["markdownlint-cli2", ["--config", "{config}"], "{files::}"],
+    bin="markdownlint-cli2",
+    needs=["node"],
+    install=[MDL],
+    config={
+        "file": ".markdownlint.jsonc",
+        "format": "jsonc",
+        "base": "markdown/markdownlint.jsonc",
+        "inherit": "markdownlint-fix",
+    },
+)
+lang(
+    "markdown",
+    "Markdown",
+    kind="markup",
+    ext=[".md", ".markdown", ".mdown", ".mkd", ".mkdn"],
+    tools=["markdownlint-fix", "markdownlint"],
+    basic=dict(PLAIN, no_format=True),
+    notes="two trailing spaces are a hard line break: "
+    "only markdownlint (MD009 aware) touches whitespace",
+)
 
 # ------------------------------------------------------------------ reStructuredText / AsciiDoc / others
 
