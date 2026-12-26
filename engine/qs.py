@@ -1675,12 +1675,13 @@ def _format_in_place(root, files, rules_path):
         shutil.rmtree(state, ignore_errors=True)
 
 
-def format_blobs(items, rules_path=""):
+def format_blobs(items, rules_path="", root=""):
     """The formatter output of some file contents.
 
     Args:
         items: {path: bytes}, the contents to format (paths relative to a temporary folder).
         rules_path: the rules file to give the engine ('' for none).
+        root: the repository whose configuration files apply to the contents ('' for none).
 
     Returns:
         dict[str, bytes]: the same paths with the formatted content.
@@ -1695,6 +1696,8 @@ def format_blobs(items, rules_path=""):
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, "wb") as fh:
                 fh.write(data)
+        if root:
+            runner.mirror_configs(root, tmp, items)
         copied = os.path.join(tmp, ".quality-rules.json")
         if rules_path and os.path.isfile(rules_path):
             shutil.copy(rules_path, copied)
@@ -1743,7 +1746,7 @@ def _tool_format_check(ap, argv, where):
         if p not in old
     ]
     known = [p for p in paths if p in old]
-    want = format_blobs({p: old[p] for p in known}, rules_path)
+    want = format_blobs({p: old[p] for p in known}, rules_path, where.root)
     for p in known:
         try:
             have = read_bytes(os.path.join(where.root, p))

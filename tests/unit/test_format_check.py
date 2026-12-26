@@ -233,6 +233,68 @@ class RuffCheckAgreesWithFix(unittest.TestCase):
             self._assert_first_party(*self._roundtrip(d, "engine/qs.py", cfg))
 
 
+# why: a formatter that takes its output from the nearest 'style.cfg' above each file
+USE_CFG = (
+    "import os, sys\n"
+    "for p in sys.argv[1:]:\n"
+    "    d, text = os.path.dirname(os.path.abspath(p)), 'none'\n"
+    "    while os.path.dirname(d) != d:\n"
+    "        c = os.path.join(d, 'style.cfg')\n"
+    "        if os.path.isfile(c):\n"
+    "            text = open(c).read()\n"
+    "            break\n"
+    "        d = os.path.dirname(d)\n"
+    "    open(p, 'w', newline='').write(text)\n"
+)
+
+
+class DiffCheckSeesProjectConfig(unittest.TestCase):
+    """The temporary copies of check mode come with the project's configuration files."""
+
+    def setUp(self):
+        """Create a project folder and a folder for the temporary copies."""
+        dirs = [tempfile.mkdtemp(prefix="qs-cfg-") for _ in range(2)]
+        for d in dirs:
+            self.addCleanup(shutil.rmtree, d, True)
+        self.repo, self.tmp = dirs
+
+    def test_check_uses_nearest_config(self):
+        """Root and nested configurations apply to the copies as they do to the files."""
+        _write(os.path.join(self.repo, "style.cfg"), "top")
+        _write(os.path.join(self.repo, "sub", "style.cfg"), "nested")
+        _write(os.path.join(self.repo, "deep", "er", "a.x"), "top")
+        _write(os.path.join(self.repo, "sub", "b.x"), "nested")
+        files = ["deep/er/a.x", "sub/b.x"]
+        tool = {
+            "id": "fake-fmt",
+            "role": "format",
+            "cmd": {"fix": [sys.executable, "-c", USE_CFG, "{files}"], "check": "diff"},
+        }
+        ctx = runner.Ctx(self.repo, "check", self.tmp, {}, set())
+        res = runner.run_tool(tool, {}, {}, ctx, files, None, "x")
+        self.assertEqual(res.status, dict.fromkeys(files, "SUCCESS"), res.output)
+
+    def test_mirror_configs_selection(self):
+        """Only configuration files of the files' folders are copied; secrets and .git are not."""
+        wanted = [".editorconfig", "tox.ini", "a/.rubocop.yml", "a/bicepconfig.json"]
+        unwanted = [".env", ".env.local", ".git", "notes.txt", "other/.sqlfluff"]
+        for name in [*wanted, *unwanted]:
+            _write(os.path.join(self.repo, name), "x")
+        runner.mirror_configs(self.repo, self.tmp, ["a/f.sql"])
+        for name in wanted:
+            self.assertTrue(os.path.isfile(os.path.join(self.tmp, name)), name)
+        for name in unwanted:
+            self.assertFalse(os.path.exists(os.path.join(self.tmp, name)), name)
+
+    def test_mirror_configs_keeps_copies(self):
+        """A content already placed in the work folder is not replaced by the project's file."""
+        _write(os.path.join(self.repo, "package.json"), "new")
+        _write(os.path.join(self.tmp, "package.json"), "old")
+        runner.mirror_configs(self.repo, self.tmp, ["package.json"])
+        with open(os.path.join(self.tmp, "package.json"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "old")
+
+
 QS = os.path.join(ROOT, "engine", "qs.py")
 
 FAKE = (

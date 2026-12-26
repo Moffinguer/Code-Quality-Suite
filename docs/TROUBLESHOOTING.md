@@ -169,28 +169,18 @@ Commits escritos antes: ejecuta `git commit --amend --no-edit` (o `git amend --n
 último para reconstruir su bloque. Los commits antiguos conservan el bloque incorrecto; `git rebase -r --exec
 "git commit --amend --no-edit"` solo los reescribe si no están subidos.
 
-## La comprobación de formato informa de un fichero que el commit no toca (limitación conocida)
+## La comprobación de formato informa de un fichero que el commit no toca
 
 Síntoma: `qs-run.sh --check` (o la comprobación de pre-push) dice `not formatted (a commit formats
 it)`, pero un commit no cambia el fichero.
 
-Causa: los formateadores sin un modo de comprobación fiable se comprueban formateando una copia del fichero
-en una carpeta temporal y comparando (`"check": "diff"`). Una herramienta que busca su configuración, o la
-estructura del proyecto, subiendo desde el fichero o desde el directorio de trabajo no encuentra nada allí,
-así que la copia puede formatearse con otros ajustes que el fichero real. ruff-format tuvo este
-error (los imports de los paquetes propios del repositorio se ordenaban como de terceros); desde 5.0.0-RC1 se
-comprueba pasando el fichero real por stdin con su ruta real (`"check": {"pipe": ...}`).
+Los formateadores sin un modo de comprobación fiable se comprueban formateando una copia del fichero en una
+carpeta temporal y comparando (`"check": "diff"`). Junto a la copia van los ficheros de configuración de cada
+carpeta entre el fichero y la raíz del repositorio: los que empiezan por punto (salvo `.git` y `.env*`) y los
+`.cfg`, `.ini`, `.json`, `.jsonc`, `.toml`, `.yaml` y `.yml`.
 
-Todavía afectado, previsto para una versión posterior:
+Lo que no se copia puede seguir causando el síntoma: un fichero al que apunta la configuración desde otra
+carpeta (por ejemplo macros de sqlfluff), una configuración con otra extensión sin punto inicial o una
+situada por encima de la raíz del repositorio.
 
-- configuraciones que se buscan subiendo directorios: `.editorconfig`, `.rubocop.yml`, `.sqlfluff`;
-- ktlint, rubocop-layout, perltidy, sqlfluff-format, markdownlint-fix, html-beautify-*,
-  vsg-fix y npm-groovy-lint-format;
-- herramientas que la suite ejecuta sin `--config`: fprettify, nimpretty, dockerfmt, cue-fmt y
-  puppet-lint-fix;
-- herramientas que buscan una configuración del proyecto junto al fichero: juliaformatter (`.JuliaFormatter.toml`),
-  mh-style (`miss_hit.cfg`) y bicep-format (`bicepconfig.json`).
-
-Alternativa: ejecuta la corrección (`qs-run.sh <file>`, o haz commit) y confía en su resultado. Para una herramienta
-a la que la suite pasa una configuración generada, pon el ajuste en `.quality-rules.json`: esa configuración es la
-misma en ambos modos.
+Alternativa: ejecuta la corrección (`qs-run.sh <file>`, o haz commit) y confía en su resultado.

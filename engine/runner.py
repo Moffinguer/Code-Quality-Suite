@@ -4,6 +4,7 @@ Step order per language: syntax -> marker -> format -> lint -> deep. A file that
 fails the syntax step is dropped from the later steps (its errors would be noise).
 """
 
+import contextlib
 import copy
 import fnmatch
 import functools
@@ -27,6 +28,9 @@ GENERATED_SKIP_ROLES = ("marker", "format", "lint", "deep")
 SECRET_SCANNERS = ("gitleaks", "qs-private-key")
 
 ROLE_ORDER = {"syntax": 0, "marker": 1, "format": 2, "lint": 3, "deep": 4}
+
+# why: by name shape, not by a list per tool, so a new tool needs no change here
+CONFIG_SUFFIXES = (".cfg", ".ini", ".json", ".jsonc", ".toml", ".yaml", ".yml")
 
 
 class Ctx:
@@ -798,6 +802,41 @@ def _pipe_check(tool, ctx, groups, version, res, env, timeout, args, extra):  # 
     return res
 
 
+def mirror_configs(root, work, files):
+    """Copy the project's configuration files next to copies of files to be formatted.
+
+    Tools search their configuration upwards from the file or the working folder, so a copy
+    outside the repository needs the same files at the same relative paths. Taken from each
+    folder between a file and the root: dot files and files with a CONFIG_SUFFIXES ending,
+    except `.git` and `.env*` (secrets). Existing files in `work` are kept.
+
+    Args:
+        root: the repository root.
+        work: the folder holding the copies.
+        files: paths relative to root.
+
+    Raises:
+        OSError: a folder cannot be created in work. Unreadable sources are left out.
+    """
+    dirs = {""}
+    for f in files:
+        d = os.path.dirname(f)
+        while d and d not in dirs:
+            dirs.add(d)
+            d = os.path.dirname(d)
+    for d in dirs:
+        src_dir = os.path.join(root, d)
+        for name in os.listdir(src_dir) if os.path.isdir(src_dir) else []:
+            dotted = name.startswith(".") and name != ".git" and not name.startswith(".env")
+            if not dotted and not name.lower().endswith(CONFIG_SUFFIXES):
+                continue
+            src, dst = os.path.join(src_dir, name), os.path.join(work, d, name)
+            if os.path.isfile(src) and not os.path.lexists(dst):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                with contextlib.suppress(OSError):
+                    shutil.copy2(src, dst)
+
+
 # why: shared engine call contract; a parameter object would change every caller
 def _diff_check(tool, ctx, groups, version, res, env, timeout, args, extra):  # noqa: C901, PLR0913, PLR0917
     """Check mode for formatters without a reliable --check: format a copy and compare."""
@@ -808,6 +847,7 @@ def _diff_check(tool, ctx, groups, version, res, env, timeout, args, extra):  # 
         dst = os.path.join(work, f)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy2(os.path.join(ctx.root, f), dst)
+    mirror_configs(ctx.root, work, files)
     for marker in (
         [tool["group_by"]] if isinstance(tool.get("group_by"), str) else tool.get("group_by") or []
     ):
