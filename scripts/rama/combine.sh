@@ -17,6 +17,9 @@ CB_ARCHIVE=() CB_ROLLBACK=0 CB_HEAD_REF="" CB_HEAD_SHA="" CB_PWD="" CB_PREV_TRAP
 # sections the new entry unites); CB_TAGS "<tag><TAB><object>" per local version tag that git
 # release put on a combined RELEASE tip (kept, never deleted, and pushed with the combined result)
 CB_UNION=() CB_TAGS=() CB_MKTAG=()
+# CB_TARGET the version being made and CB_DROPTAG the local tag an absorbed version of that number
+# leaves; CB_STATE names the file that keeps a run stopped on a conflict
+CB_TARGET="" CB_DROPTAG="" CB_STATE="" CB_BTREE="" CB_NTREE="" CB_COPY="" CB_MISSING=""
 
 # combine_union_notes [--write]: the CHANGELOG.md entry of the combined version with branches.flow
 # = squash: qs.py release-notes --union over the '## <v>' section of each combined RELEASE, read on
@@ -64,14 +67,21 @@ combine_union_inputs() {
 
 # combine_source_tags <branch> <tip>: with branches.flow = squash, add to CB_TAGS the local tag git
 # release put on the tip of a combined '<v>/RELEASE' (qs.release.<v>.tag, else the tag template),
-# when it points at <tip>. The tag is kept: it and its changelog reference say where that work was
-# done. Arguments: $1 the RELEASE branch; $2 its tip. Returns: 0; ends the script through die when
+# when it points at <tip>; a tag elsewhere is left out with a warning. The tag is kept: it and its
+# changelog reference say where that work was done. The tag of the version whose number the result
+# takes (CB_TARGET) is never pushed: it goes to CB_DROPTAG. Arguments: $1 the RELEASE branch; $2 its tip. Returns: 0; ends the script through die when
 # origin has that tag on another commit (nothing is changed yet).
 combine_source_tags() {
 	local v tag remote src
 	[ "${QS_BR_FLOW:-merge}" = squash ] || return 0
 	v="$(branch_version "$1")"
 	tag="$(git config "qs.release.$v.tag" 2>/dev/null || render_tag "$v/$QS_BR_LEAF")"
+	if [ "$v" = "$CB_TARGET" ]; then
+		exists_ref "refs/tags/$tag" || return 0
+		CB_DROPTAG="$tag"
+		echo "  tag:    $tag of $v is not pushed and is removed here: the combined release takes its number"
+		return 0
+	fi
 	if ! exists_ref "refs/tags/$tag"; then
 		# why: a version made keeps its tag; recreate it from the archived RELEASE, else the tip
 		src="$2"
@@ -81,7 +91,11 @@ combine_source_tags() {
 		CB_TAGS+=("$tag"$'\t'"$src")
 		return 0
 	fi
-	[ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$2" ] || return 0
+	if [ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$2" ]; then
+		echo "[rama] WARN: tag $tag is not on the tip of $1: it is NOT pushed with the combined release." >&2
+		echo "  To take it along: git tag -f -a -m 'Release $tag' $tag $(git rev-parse --short "$2"), then run git combinar again" >&2
+		return 0
+	fi
 	if has_origin; then
 		remote="$(git ls-remote origin "refs/tags/$tag^{}" "refs/tags/$tag" 2>/dev/null | awk 'END { print $1 }')"
 		[ -z "$remote" ] || [ "$remote" = "$2" ] || die "tag $tag is on another commit on origin ($remote); nothing was changed"
@@ -120,7 +134,7 @@ combine_cleanup() {
 			echo "  (git update-ref --stdin < that file), then run: git switch ${CB_HEAD_REF#refs/heads/}" >&2
 		fi
 	fi
-	if [ -n "$CB_WT" ] && [ -e "$CB_WT" ]; then
+	if [ -n "$CB_WT" ] && [ -e "$CB_WT" ] && [ ! -f "$CB_STATE" ]; then
 		git worktree remove --force "$CB_WT" >/dev/null 2>&1 || rm -rf "$CB_WT"
 	fi
 	git worktree prune 2>/dev/null || true
@@ -479,7 +493,7 @@ combine_message() {
 # Exit status: 0; ends the script through die when no free name is left.
 combine_archive_plan() {
 	local b new
-	REL_PLANNED=$'\n' CB_ARCHIVE=() CB_TAGS=() CB_MKTAG=()
+	REL_PLANNED=$'\n' CB_ARCHIVE=() CB_TAGS=() CB_MKTAG=() CB_DROPTAG=""
 	while [ "$#" -ge 2 ]; do
 		b="$1"
 		new="$(archive_name "$b")" || die "no free name to set '$b' aside; nothing was changed"
@@ -597,6 +611,237 @@ combine_stale_help() {
 EOF
 }
 
+# combine_history <tip>: every commit of a RELEASE that develop lacks, followed through the
+# 'Squashed:' and 'Squashes:' lines to the commits each squash stands for (an OT RELEASE that is
+# gone is read from its hidden ref, branches.ot_ref).
+# Arguments: $1 the tip. Output: "<commit><TAB><expanded>" lines, one per commit; <expanded> is 1
+# when everything the commit squashed was found. Exit status: 0.
+combine_history() {
+	local queue=("$1") c h b sha ref i=0
+	local -A seen=() squash=() lost=()
+	while [ "$i" -lt "${#queue[@]}" ]; do
+		c="${queue[$i]}"
+		i=$((i + 1))
+		while IFS= read -r h; do seen[$h]=1; done < <(git rev-list "$c" "^$CB_BASE" --)
+		while read -r h b sha; do
+			if ! qs_ref_exists "$sha^{commit}"; then
+				ref=""
+				case "$b" in */*/*) ref="$(render_ot_ref "${b%/*}")" ;; esac
+				if [ -n "$ref" ] && qs_ref_exists "$ref^{commit}"; then
+					sha="$(git rev-parse "$ref^{commit}")"
+				else
+					lost[$h]=1
+					continue
+				fi
+			fi
+			squash[$h]=1
+			case " ${queue[*]} " in *" $sha "*) ;; *) queue+=("$sha") ;; esac
+		done < <(git log --format='%x01%H%n%B' "$c" "^$CB_BASE" -- |
+			awk '/^\001/ { h = substr($0, 2); next } /^Squashe[ds]: [^ ]+ [0-9a-f]+[ \t\r]*$/ { sub(/\r$/, ""); print h, $2, $3 }')
+	done
+	for h in "${!seen[@]}"; do
+		if [ -n "${squash[$h]:-}" ] && [ -z "${lost[$h]:-}" ]; then printf '%s\t1\n' "$h"; else printf '%s\t0\n' "$h"; fi
+	done
+}
+
+# combine_own_content <commit>: whether a commit carries work of its own: any commit but a release
+# commit, a squash whose originals are read instead, a mainline merge or a merge git does alone.
+# Arguments: $1 the commit; $2 1 when its originals were found. Exit status: 0 when it does.
+combine_own_content() {
+	local s out
+	[ "$2" = 0 ] || return 1
+	s="$(git log -1 --format=%s "$1")"
+	[[ $s =~ $RELEASE_COMMITS_RX ]] && return 1
+	git rev-parse -q --verify "$1^2" >/dev/null || return 0
+	combine_mainline_merge "$1" && return 1
+	out="$(git merge-tree --write-tree --no-messages "$1^1" "$1^2" 2>/dev/null)" || return 0
+	[ "$(sed -n 1p <<<"$out")" != "$(git rev-parse "$1^{tree}")" ]
+}
+
+# combine_patch_ids: the stable patch id of each commit read from standard input.
+# Arguments: none; commit ids on stdin. Output: "<patch id> <commit>" lines. Exit status: 0.
+combine_patch_ids() {
+	git log --no-walk --stdin -p --no-renames --format='commit %H' | git patch-id --stable
+}
+
+# combine_missing <container> <version tip>: the work of a version that a container does not
+# prove to have: a commit counts as present when the container history holds it, holds a commit
+# with the same patch, or lists it in a message ('Commits:' of a squash). Sets CB_MISSING to
+# "<short sha> <subject>" lines.
+# Arguments: $1 the container tip; $2 the tip of the version. Exit status: 0 when the version has
+# work and all of it is there, 1 otherwise.
+combine_missing() {
+	local h x id n=0 bodies="" want=()
+	local -A has=() ids=()
+	CB_MISSING=""
+	while IFS=$'\t' read -r h x; do has[$h]=1; done < <(combine_history "$1")
+	bodies="$(printf '%s\n' "${!has[@]}" | git log --no-walk --stdin --format=%B)"
+	while IFS=$'\t' read -r h x; do
+		combine_own_content "$h" "$x" || continue
+		n=$((n + 1))
+		[ -n "${has[$h]:-}" ] || grep -q -- "^- ${h:0:7}" <<<"$bodies" || want+=("$h")
+	done < <(combine_history "$2")
+	if [ "${#want[@]}" -gt 0 ]; then
+		while read -r id h; do ids[$id]=1; done < <(printf '%s\n' "${!has[@]}" | combine_patch_ids)
+		for h in "${want[@]}"; do
+			id="$(printf '%s\n' "$h" | combine_patch_ids | cut -d' ' -f1)"
+			[ -n "$id" ] && [ -n "${ids[$id]:-}" ] && continue
+			CB_MISSING="$CB_MISSING$(git log -1 --format='%h %s' "$h")"$'\n'
+		done
+	fi
+	[ "$n" -gt 0 ] && [ -z "$CB_MISSING" ]
+}
+
+# combine_holds <container> <version tip> <declared> [<original>...]: whether the container proves
+# it holds all the work of a version, so the version is not squashed. A version the container grew
+# from in the git graph is left to the copy logic (only what was added since is squashed) unless it
+# was declared with --contenida.
+# Arguments: $1 the container tip; $2 the version tip; $3 1 when declared; $4... the originals the
+# version squashed. Exit status: 0 when so, 1 otherwise; CB_MISSING holds what is not proven.
+combine_holds() {
+	local c="$1" t="$2" declared="$3"
+	shift 3
+	CB_MISSING=""
+	combine_contains "$c" "$t" && return 0
+	if [ "$declared" = 1 ]; then
+		git merge-base --is-ancestor "$t" "$c" && return 0
+	elif git merge-base --is-ancestor "$t" "$c" || [ -n "$(combine_copy_point "$c" "$t" "$@")" ]; then
+		return 1
+	fi
+	combine_missing "$c" "$t"
+}
+
+# combine_change <branch> <tip> <up-to-date commit> [<earlier tip>...]: what one RELEASE applies:
+# sets CB_BTREE to the tree its changes start from (develop, or the point it was copied from an
+# earlier tree), CB_NTREE to the tree with them and CB_COPY to that copy point (else empty).
+# Arguments: $1 the branch; $2 its tip; $3 the tip with develop in it; $4... the tips and originals
+# already applied. Exit status: 0; ends the script through die when the copy source conflicts
+# with develop.
+combine_change() {
+	local r="$1" t="$2" up="$3" cp c d src only
+	shift 3
+	combine_paths "$t"
+	only="$CB_ONLY"
+	CB_BTREE="$(git rev-parse "$CB_BASE^{tree}")" CB_COPY=""
+	cp="$(combine_copy_point "$t" "$@")"
+	if [ -n "$cp" ]; then
+		read -r c d <<<"$cp"
+		# why: the source's own develop merge holds the resolution when it only added release commits
+		if combine_only_release_after "$d" "$c"; then src="$d"; else src="$c"; fi
+		if ! combine_up_to_date "$src"; then
+			echo "[rama] $r is a copy of an earlier tree ($(git rev-parse --short "$c")) that conflicts with $QS_BR_MAINLINE in:" >&2
+			sed '/^$/d; s/^/    /' <<<"$CB_CONFLICTS" >&2
+			die "nothing was changed. Merge $QS_BR_MAINLINE into the RELEASE it was copied from, or combine fewer"
+		fi
+		CB_BTREE="$(combine_normalize "$CB_OUT" "$only")" CB_COPY="$c"
+	fi
+	CB_NTREE="$(combine_strip_section "$(combine_normalize "$up" "$only")" "$(branch_version "$r")")"
+}
+
+# combine_simulate <branch> <base tree> <tree>...: apply the changes of each RELEASE in memory, in
+# order, and name every conflict as "<earlier version>, <version>, <file>" (the latest earlier
+# version that changed the file; develop when none did). A conflicted file takes the incoming
+# content so that the rest of the simulation goes on.
+# Arguments: triples of branch, base tree and changed tree. Output: the conflict lines.
+# Exit status: 0; a git error ends the script.
+combine_simulate() {
+	local acc r base new p s a out rc f i who entry idx="$CB_GD/combine.idx" applied=()
+	acc="$(git rev-parse "$CB_BASE^{tree}")"
+	while [ "$#" -ge 3 ]; do
+		r="$1" base="$2" new="$3"
+		shift 3
+		p="$(git commit-tree "$base" -m "git combinar: simulation (temporary)")"
+		s="$(git commit-tree "$new" -p "$p" -m "git combinar: simulation (temporary)")"
+		a="$(git commit-tree "$acc" -p "$p" -m "git combinar: simulation (temporary)")"
+		rc=0
+		out="$(git -c core.quotePath=false merge-tree --write-tree --name-only --no-messages "$a" "$s")" || rc=$?
+		[ "$rc" -le 1 ] || die "git merge-tree failed (Git 2.38 or newer is needed): $out"
+		acc="$(sed -n 1p <<<"$out")"
+		if [ "$rc" = 1 ]; then
+			rm -f "$idx"
+			git_idx "$idx" read-tree "$acc"
+			while IFS= read -r f; do
+				[ -n "$f" ] || continue
+				who="$QS_BR_MAINLINE"
+				for ((i = 0; i < ${#applied[@]}; i += 3)); do
+					git diff --quiet "${applied[i + 1]}" "${applied[i + 2]}" -- "$f" || who="$(branch_version "${applied[i]}")"
+				done
+				echo "  conflict: $who, $(branch_version "$r"), $f"
+				entry="$(git ls-tree --full-tree "$new" -- "$f")"
+				if [ -n "$entry" ]; then
+					git_idx "$idx" update-index --add --cacheinfo "$(awk '{ print $1 "," $3; exit }' <<<"$entry"),$f"
+				else git_idx "$idx" update-index --force-remove -- "$f"; fi
+			done < <(sed 1d <<<"$out" | LC_ALL=C sort -u)
+			acc="$(git_idx "$idx" write-tree)"
+			rm -f "$idx"
+		fi
+		applied+=("$r" "$base" "$new")
+	done
+}
+
+# combine_state_get <key>: the values of the lines of a stopped run that start with <key>.
+# Arguments: $1 the key. Output: one value per line; nothing without a state file. Returns: 0.
+combine_state_get() {
+	[ -f "$CB_STATE" ] || return 0
+	awk -v k="$1" '$1 == k { print substr($0, length(k) + 2) }' "$CB_STATE"
+}
+
+# combine_touched: whether the folder of a stopped run holds work of the human: a conflicted file
+# was edited or added, or an earlier resolution is already in the recorded commits.
+# Arguments: none; reads CB_STATE and CB_WT. Exit status: 0 when it does, 1 otherwise.
+combine_touched() {
+	local h f
+	[ -z "$(combine_state_get solved)" ] || return 0
+	while read -r h f; do
+		[ -n "$(git -C "$CB_WT" ls-files -u -- "$f")" ] || return 0
+		[ ! -e "$CB_WT/$f" ] || [ "$(git -C "$CB_WT" hash-object -- "$f")" = "$h" ] || return 0
+	done < <(combine_state_get file)
+	return 1
+}
+
+# combine_stop_print <branch> <file>...: say where a conflict waits and how to go on.
+# Arguments: $1 the RELEASE branch; $2... the conflicted files. Output: the steps, on stderr.
+# Returns: 0.
+combine_stop_print() {
+	local r="$1"
+	shift
+	echo "[rama] $r conflicts with the RELEASE branches before it in:" >&2
+	printf '    %s\n' "$@" >&2
+	echo "  No branch moved and nothing was changed on origin. Solve the files in" >&2
+	echo "    $CB_WT" >&2
+	echo "  add them there (git -C '$CB_WT' add <file>) and run the same git combinar command again;" >&2
+	echo "  git combinar --abortar drops this temporary work." >&2
+}
+
+# combine_resolved <branch>: check that the conflict of a stopped run is solved and added: no
+# unmerged entry, no conflict marker in the listed files and no change left out of the index.
+# Arguments: $1 the RELEASE branch. Exit status: 0; ends the script through die otherwise.
+combine_resolved() {
+	local f files=() left=()
+	while read -r _ f; do files+=("$f"); done < <(combine_state_get file)
+	mapfile -t left < <(git -C "$CB_WT" -c core.quotePath=false diff --name-only | sort -u)
+	if [ "${#left[@]}" -eq 0 ] && [ "${#files[@]}" -gt 0 ]; then
+		mapfile -t left < <(git -C "$CB_WT" -c core.quotePath=false grep --cached -l -E '^(<<<<<<<|>>>>>>>) ' -- "${files[@]}" || true)
+	fi
+	[ "${#left[@]}" -eq 0 ] && return 0
+	combine_stop_print "$1" "${left[@]}"
+	die "the conflict is not solved yet; nothing was changed"
+}
+
+# combine_abort: drop the temporary work of a stopped run (git combinar --abortar).
+# Arguments: none; reads CB_GD and CB_STATE. Returns: 0.
+combine_abort() {
+	local wt="$CB_GD/combine-wt"
+	if [ ! -f "$CB_STATE" ] && [ ! -e "$wt" ]; then
+		say "no stopped git combinar: nothing to drop"
+		return 0
+	fi
+	[ ! -e "$wt" ] || git worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+	git worktree prune 2>/dev/null || true
+	rm -f "$CB_STATE"
+	say "temporary work of the stopped git combinar dropped; branches and origin were not changed"
+}
+
 # git combinar: join several '<v>/RELEASE' branches into '<target>/RELEASE'. The result starts at
 # develop and gets, oldest tree first, one squash commit per RELEASE with only its own changes
 # (no develop content, no release commits, nothing an earlier tree brought), then the version,
@@ -605,14 +850,18 @@ EOF
 # All or nothing: every commit (squashes and release commits) is made in a temporary worktree
 # first; then the local branches move in one transaction (put back on any failure), and last
 # origin gets one atomic push.
-# Arguments: --version <v>, --incluir <v1,v2...>, and --yes (global). Output: plan and progress.
+# A version whose work another chosen one provably holds is not squashed. A conflict between
+# RELEASE branches stops the run and keeps the temporary worktree: the same command continues
+# once the files are added there, --abortar drops it.
+# Arguments: --version <v>, --incluir <v1,v2...>, --contenida <v1,v2...>, --abortar and --yes
+# (global). Output: plan and progress.
 # Exit status: 0 on success; 1 (through die) on a bad argument, a conflict or a failed step, with
-# nothing changed; when only the push to origin fails, the local result is kept and the push to
+# no branch moved; when only the push to origin fails, the local result is kept and the push to
 # run by hand is printed.
 cmd_combinar() {
-	local target="" incl="" held="" rels=() chosen=() ordered=() done_tips=() cp_tips=() links=() r t c d cp src bad=0 covered after
-	local btree ntree p s h tree sq made here wt b m only res pairs=()
-	local -A tip=() up=() orig=() okey=()
+	local target="" incl="" held="" rels=() chosen=() ordered=() done_tips=() links=() r t c bad=0 abort=0
+	local ntree p s h tree sq made here wt b m res pairs=() sims=() sim_tips=() files=() f d miss best plan state=0 stopped="" head out
+	local -A tip=() up=() orig=() okey=() covered=() decl=() btrees=() ntrees=() copies=() done_heads=()
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 		--version)
@@ -630,10 +879,17 @@ cmd_combinar() {
 			shift
 			;;
 		--contenida=* | --contained=*) held="${1#*=}" ;;
-		*) die "unknown argument '$1' (combinar: --version <v>, --incluir <v1,v2...>, --contenida <v1,v2...>, --yes)" ;;
+		--abortar | --abort) abort=1 ;;
+		*) die "unknown argument '$1' (combinar: --version <v>, --incluir <v1,v2...>, --contenida <v1,v2...>, --abortar, --yes)" ;;
 		esac
 		shift
 	done
+	CB_GD="$(git rev-parse --absolute-git-dir)/quality-suite"
+	CB_STATE="$CB_GD/combine-state"
+	if [ "$abort" = 1 ]; then
+		combine_abort
+		return 0
+	fi
 	require_clean || die "working tree not clean: commit or stash first"
 	CB_PWD="$PWD"
 	combine_trap_set
@@ -667,6 +923,18 @@ cmd_combinar() {
 	fi
 	printf '%s' "$target" | grep -qE -- "$(_br_level_re 1)" || die "'$target' is not a version of the branch model (semver: 6.22.7)"
 	REL_RELEASE="$target/$QS_BR_RELEASE_LEAF"
+	CB_TARGET="$target"
+	if has_origin; then
+		t="$(render_tag "$target/$QS_BR_LEAF")"
+		out="$(git ls-remote origin "refs/tags/$t")" || die "origin cannot be reached; nothing was changed"
+		[ -z "$out" ] || die "tag $t is already on origin: choose another version number; nothing was changed"
+	fi
+	for r in "${chosen[@]}"; do
+		[ "${QS_BR_FLOW:-merge}" = squash ] && [ "$(branch_version "$r")" = "$target" ] || continue
+		out="$(qs_delivery_resolve "$QS_BR_MAINLINE")" || die "the delivery of $QS_BR_MAINLINE could not be resolved (see above); nothing was changed"
+		[ "$(sed -n 1p <<<"$out")" != pr ] ||
+			die "with branches.flow = squash and delivery pr, the target cannot be one of the combined versions ($target): choose another number; nothing was changed"
+	done
 	if exists_branch "$REL_RELEASE"; then
 		case " ${chosen[*]} " in *" $REL_RELEASE "*) ;; *) die "'$REL_RELEASE' exists and is not among the chosen ones" ;; esac
 	fi
@@ -676,7 +944,6 @@ cmd_combinar() {
 	while IFS=$'\t' read -r wt b; do
 		case " ${chosen[*]} " in *" ${b#refs/heads/} "*) die "'${b#refs/heads/}' is checked out in another worktree ($wt): switch it or remove that worktree; nothing was changed" ;; esac
 	done < <(git worktree list --porcelain | awk -v h="$here" '/^worktree /{w=substr($0,10)} /^branch /{ if (w != h) print w "\t" $2 }')
-	CB_GD="$(git rev-parse --absolute-git-dir)/quality-suite"
 	mkdir -p "$CB_GD"
 
 	# 1. every RELEASE up to date with develop: a temporary merge commit when it is not
@@ -711,39 +978,93 @@ cmd_combinar() {
 		printf '%s\t%s\t%s\n' "$c" "${okey[$r]}" "$r"
 	done | sort -t $'\t' -k1,1n -k2,2n -k3,3n -k4,4 | cut -f4-)
 	[ "${#ordered[@]}" -eq "${#chosen[@]}" ] || die "could not order the RELEASE branches by creation"
+
+	# which versions are already inside another one; a declared one needs the proof too
+	for c in ${held//,/ }; do
+		t=""
+		for r in "${chosen[@]}"; do
+			if [ "$c" = "$r" ] || [ "$c" = "$(branch_version "$r")" ]; then t="$r"; fi
+		done
+		[ -n "$t" ] || die "--contenida $c is not among the chosen versions; nothing was changed"
+		decl[$t]=1
+	done
+	for r in "${ordered[@]}"; do
+		miss="" best=""
+		for c in "${ordered[@]}"; do
+			[ "$c" != "$r" ] && [ -z "${covered[$c]:-}" ] || continue
+			# shellcheck disable=SC2046 # why: the shas of the "<branch> <sha>" lines
+			if combine_holds "${tip[$c]}" "${tip[$r]}" "${decl[$r]:-0}" $(printf '%s' "${orig[$r]}" | cut -d' ' -f2); then
+				covered[$r]="$c"
+				break
+			fi
+			if [ -n "$CB_MISSING" ] && { [ -z "$miss" ] || [ "$(grep -c . <<<"$CB_MISSING")" -lt "$(grep -c . <<<"$miss")" ]; }; then
+				miss="$CB_MISSING" best="$c"
+			fi
+		done
+		[ -n "${decl[$r]:-}" ] && [ -z "${covered[$r]:-}" ] || continue
+		echo "[rama] --contenida $(branch_version "$r"): no chosen version proves it holds all its work." >&2
+		if [ -n "$best" ]; then
+			echo "  $best lacks these commits of it:" >&2
+			sed '/^$/d; s/^/    /' <<<"$miss" >&2
+		fi
+		die "--contenida refused; nothing was changed"
+	done
+
+	# what each remaining RELEASE applies, in order, and where they would conflict
+	for r in "${ordered[@]}"; do
+		t="${tip[$r]}"
+		[ -z "${covered[$r]:-}" ] || continue
+		combine_change "$r" "$t" "${up[$r]}" ${sim_tips[@]+"${sim_tips[@]}"}
+		btrees[$r]="$CB_BTREE" ntrees[$r]="$CB_NTREE" copies[$r]="$CB_COPY"
+		sims+=("$r" "$CB_BTREE" "$CB_NTREE")
+		sim_tips+=("$t")
+		while read -r b c; do [ -z "$c" ] || sim_tips+=("$c"); done <<<"${orig[$r]}"
+	done
 	echo "Combine into $REL_RELEASE, on $QS_BR_MAINLINE ($(git rev-parse --short "$CB_BASE")), oldest first; one squash commit"
 	echo "per RELEASE with its own changes; their version/changelog/readme commits are written again for $target:"
 	for r in "${ordered[@]}"; do
-		echo "  $r$([ -n "${orig[$r]}" ] && echo "  (combined from: $(cut -d' ' -f1 <<<"${orig[$r]}" | tr '\n' ' '))")"
+		echo "  $r$([ -n "${orig[$r]}" ] && echo "  (combined from: $(cut -d' ' -f1 <<<"${orig[$r]}" | tr '\n' ' '))")$([ -z "${covered[$r]:-}" ] || echo "  (all its work is in ${covered[$r]}: not squashed)")"
 		pairs+=("$r" "${tip[$r]}")
 	done
+	out="$(combine_simulate ${sims[@]+"${sims[@]}"})" || die "the combination could not be simulated; nothing was changed"
+	if [ -n "$out" ]; then
+		echo "Conflicts to solve on the way (the run stops at each one and continues when run again):"
+		printf '%s\n' "$out"
+	fi
 	echo "Then, when every commit is made (all or nothing):"
 	combine_archive_plan "${pairs[@]}"
 	confirm "Go on (local and origin changes above)?" || die "cancelled; nothing was changed"
 
 	# 3.-6. one squash per RELEASE, in a temporary worktree detached at develop
 	CB_WT="$CB_GD/combine-wt"
-	rm -rf "$CB_WT"
-	git worktree prune
-	git worktree add -q --detach "$CB_WT" "$CB_BASE" >/dev/null 2>&1 || die "could not create a temporary worktree; nothing was changed"
-	# why: the hooks of the release commits read the git-ignored rules of this work tree
-	if [ -f "$here/.quality-rules.json" ]; then cp "$here/.quality-rules.json" "$CB_WT/"; fi
+	plan="$({
+		echo "$CB_BASE $target ${QS_BR_FLOW:-merge}"
+		for r in "${ordered[@]}"; do echo "$r ${tip[$r]} ${covered[$r]:-}"; done
+	} | git hash-object --stdin)"
+	if [ -f "$CB_STATE" ]; then
+		if [ ! -e "$CB_WT/.git" ]; then
+			say "the folder of the stopped run is gone: starting again"
+		elif [ "$(combine_state_get plan)" = "$plan" ]; then
+			state=1
+		elif combine_touched; then
+			die "a stopped git combinar of another plan holds your work in $CB_WT: run that command again, or git combinar --abortar to drop it; nothing was changed"
+		else say "the stopped run had another plan and nothing was solved in it: starting again"; fi
+	fi
+	if [ "$state" = 1 ]; then
+		while read -r r h; do done_heads[$r]="$h"; done < <(combine_state_get "done")
+		stopped="$(combine_state_get stop)"
+	else
+		rm -f "$CB_STATE"
+		rm -rf "$CB_WT"
+		git worktree prune
+		git worktree add -q --detach "$CB_WT" "$CB_BASE" >/dev/null 2>&1 || die "could not create a temporary worktree; nothing was changed"
+	fi
+	head="$CB_BASE"
 	for r in "${ordered[@]}"; do
 		t="${tip[$r]}"
-		# why: a later RELEASE that already holds this one (merged in and squashed, or the same
-		# changes) would squash it a second time and conflict with itself: it is not applied again
-		covered=""
-		after=0
-		for c in "${ordered[@]}"; do
-			if [ "$c" = "$r" ]; then
-				after=1
-			elif [ "$after" = 1 ] && { combine_contains "${tip[$c]}" "$t" || case ",$held," in *",$(branch_version "$r"),"* | *",$r,"*) true ;; *) false ;; esac } then
-				covered="$c"
-				break
-			fi
-		done
-		if [ -n "$covered" ]; then
-			say "$r: already contained in $covered; not squashed again"
+		# why: squashing a RELEASE another one already holds would apply it twice and conflict
+		if [ -n "${covered[$r]:-}" ]; then
+			say "$r: already contained in ${covered[$r]}; not squashed again"
 			done_tips+=("$t")
 			if [ -n "${orig[$r]}" ]; then
 				while read -r b c; do
@@ -755,65 +1076,88 @@ cmd_combinar() {
 			CB_UNION+=("$(branch_version "$r")"$'\t'"$t")
 			continue
 		fi
-		combine_paths "$t"
-		only="$CB_ONLY"
-		btree="$(git rev-parse "$CB_BASE^{tree}")"
-		cp="$(combine_copy_point "$t" ${cp_tips[@]+"${cp_tips[@]}"})"
-		if [ -n "$cp" ]; then
-			read -r c d <<<"$cp"
-			# why: the source's own develop merge holds the resolution when it only added release commits
-			if combine_only_release_after "$d" "$c"; then src="$d"; else src="$c"; fi
-			if ! combine_up_to_date "$src"; then
-				echo "[rama] $r is a copy of an earlier tree ($(git rev-parse --short "$c")) that conflicts with $QS_BR_MAINLINE in:" >&2
-				sed '/^$/d; s/^/    /' <<<"$CB_CONFLICTS" >&2
-				die "nothing was changed. Merge $QS_BR_MAINLINE into the RELEASE it was copied from, or combine fewer"
-			fi
-			btree="$(combine_normalize "$CB_OUT" "$only")"
-			say "$r: copied from an earlier tree at $(git rev-parse --short "$c"); only what it added since is squashed"
-		fi
-		ntree="$(combine_strip_section "$(combine_normalize "${up[$r]}" "$only")" "$(branch_version "$r")")"
+		[ -z "${copies[$r]}" ] || say "$r: copied from an earlier tree at $(git rev-parse --short "${copies[$r]}"); only what it added since is squashed"
+		ntree="${ntrees[$r]}"
 		combine_counts "$t" ${done_tips[@]+"${done_tips[@]}"}
 		if [ -n "${orig[$r]}" ]; then
 			sq="Squashes: ${orig[$r]//$'\n'/$'\n'Squashes: }"$'\n'"Squashes: $r $t"
 		else sq="Squashes: $r $t"; fi
 		made=0
-		if [ "$ntree" != "$btree" ]; then
-			p="$(git commit-tree "$btree" -m "git combinar: base of $r (temporary)")"
+		tree=""
+		if [ -n "${done_heads[$r]:-}" ]; then
+			[ "${done_heads[$r]}" = "$head" ] || made=1
+			head="${done_heads[$r]}"
+		elif [ "$stopped" = "$r" ]; then
+			combine_resolved "$r"
+			tree="$(git -C "$CB_WT" write-tree)"
+		elif [ "$ntree" != "${btrees[$r]}" ]; then
+			git -C "$CB_WT" reset -q --hard "$head"
+			git -C "$CB_WT" clean -q -fd
+			p="$(git commit-tree "${btrees[$r]}" -m "git combinar: base of $r (temporary)")"
 			s="$(git commit-tree "$ntree" -p "$p" -m "git combinar: $r (temporary)")"
 			if ! git -C "$CB_WT" cherry-pick --no-commit "$s" >"$CB_GD/combine.log" 2>&1; then
-				tree="$(git -C "$CB_WT" diff --name-only --diff-filter=U)"
-				if [ -n "$tree" ] || ! git -C "$CB_WT" diff --cached --quiet; then
-					echo "[rama] $r conflicts with the RELEASE branches before it in:" >&2
-					sed '/^$/d; s/^/    /' <<<"${tree:-$(cat "$CB_GD/combine.log")}" >&2
-					die "nothing was changed. Merge them by hand on one RELEASE branch, or combine fewer"
+				mapfile -t files < <(git -C "$CB_WT" -c core.quotePath=false diff --name-only --diff-filter=U)
+				if [ "${#files[@]}" -gt 0 ]; then
+					{
+						echo "plan $plan"
+						for b in "${!done_heads[@]}"; do echo "done $b ${done_heads[$b]}"; done
+						[ -z "$(combine_state_get solved)" ] || echo "solved 1"
+						echo "stop $r"
+						for f in "${files[@]}"; do
+							d="-"
+							[ ! -e "$CB_WT/$f" ] || d="$(git -C "$CB_WT" hash-object -- "$f")"
+							echo "file $d $f"
+						done
+					} >"$CB_STATE.new"
+					mv "$CB_STATE.new" "$CB_STATE"
+					combine_stop_print "$r" "${files[@]}"
+					die "stopped on a conflict between RELEASE branches"
+				fi
+				if ! git -C "$CB_WT" diff --cached --quiet; then
+					cat "$CB_GD/combine.log" >&2
+					die "$r could not be applied; nothing was changed"
 				fi
 			fi
 			tree="$(git -C "$CB_WT" write-tree)"
-			h="$(git -C "$CB_WT" rev-parse HEAD)"
-			if [ "$tree" != "$(git rev-parse "$h^{tree}")" ]; then
-				CB_FILES=""
-				# why: with flow = squash every commit carries its Files: block, the squashes too
-				[ "${QS_BR_FLOW:-merge}" != squash ] || CB_FILES="$(squash_files_block "$h" "$tree")"
-				combine_message "$(branch_version "$r")" "$t" "$sq" ${done_tips[@]+"${done_tips[@]}"} >"$CB_GD/combine.msg"
-				# why: the squash keeps the creation date of what it squashes (the order of a later combinar)
-				h="$(GIT_AUTHOR_DATE="${okey[$r]%%$'\t'*} +0000" git commit-tree "$tree" -p "$h" -F "$CB_GD/combine.msg")"
-				made=1
-			fi
-			git -C "$CB_WT" reset -q --hard "$h"
+		fi
+		if [ -n "$tree" ] && [ "$tree" != "$(git rev-parse "$head^{tree}")" ]; then
+			CB_FILES=""
+			# why: with flow = squash every commit carries its Files: block, the squashes too
+			[ "${QS_BR_FLOW:-merge}" != squash ] || CB_FILES="$(squash_files_block "$head" "$tree")"
+			combine_message "$(branch_version "$r")" "$t" "$sq" ${done_tips[@]+"${done_tips[@]}"} >"$CB_GD/combine.msg"
+			# why: the squash keeps the creation date of what it squashes (the order of a later combinar)
+			head="$(GIT_AUTHOR_DATE="${okey[$r]%%$'\t'*} +0000" git commit-tree "$tree" -p "$head" -F "$CB_GD/combine.msg")"
+			made=1
+		fi
+		done_heads[$r]="$head"
+		# why: once a run has stopped, each step is recorded so that the next run goes on from it
+		if [ "$state" = 1 ]; then
+			{
+				echo "plan $plan"
+				for b in "${!done_heads[@]}"; do echo "done $b ${done_heads[$b]}"; done
+				if [ "$stopped" = "$r" ] || [ -n "$(combine_state_get solved)" ]; then echo "solved 1"; fi
+				if [ -n "$stopped" ] && [ "$stopped" != "$r" ] && [ -z "${done_heads[$stopped]:-}" ]; then
+					echo "stop $stopped"
+					combine_state_get file | sed 's/^/file /'
+				fi
+			} >"$CB_STATE.new"
+			mv "$CB_STATE.new" "$CB_STATE"
 		fi
 		say "$r: $CB_N own commit(s) squashed; dropped $CB_M mainline merge(s), $CB_K release commit(s), $CB_J already combined$([ "$made" = 1 ] || echo "; nothing new, no squash commit")"
 		done_tips+=("$t")
-		cp_tips+=("$t")
 		if [ -n "${orig[$r]}" ]; then
 			while read -r b c; do
 				done_tips+=("$c")
-				cp_tips+=("$c")
 				links+=("$c")
 			done <<<"${orig[$r]}"
 		fi
 		links+=("$t")
 		CB_UNION+=("$(branch_version "$r")"$'\t'"$t")
 	done
+	git -C "$CB_WT" reset -q --hard "$head"
+	git -C "$CB_WT" clean -q -fd
+	# why: the hooks of the release commits read the git-ignored rules of this work tree
+	if [ -f "$here/.quality-rules.json" ]; then cp "$here/.quality-rules.json" "$CB_WT/"; fi
 	# 7. the changelog reads the original histories: a chain of temporary merges on develop
 	m="$CB_BASE"
 	for c in "${links[@]}"; do
@@ -832,11 +1176,13 @@ cmd_combinar() {
 	REL_UNION=0
 	cd "$here"
 	res="$(git -C "$CB_WT" rev-parse HEAD)"
-	git worktree remove --force "$CB_WT"
-	CB_WT=""
 	# 9. the local branches in one transaction: REL_RELEASE on the result, the joined RELEASE
 	# branches renamed (kept, so their history stays reachable); HEAD on REL_RELEASE
 	combine_apply "$res"
+	rm -f "$CB_STATE"
+	git worktree remove --force "$CB_WT" >/dev/null 2>&1 || rm -rf "$CB_WT"
+	CB_WT=""
+	[ -z "$CB_DROPTAG" ] || git tag -d "$CB_DROPTAG" >/dev/null
 	git config "qs.release.$target.tag" "$REL_TAG"
 	for r in "${chosen[@]}"; do
 		[ "$r" = "$REL_RELEASE" ] || git config --unset "qs.release.$(branch_version "$r").tag" 2>/dev/null || true
