@@ -6,6 +6,8 @@
 #   ci-check.sh --push <ref> <before> <after>   the files a push changes (tip tree): an update
 #       uses <before>; a new branch uses the merge base with its model parent on origin, else
 #       origin/develop, else the empty tree; no file change -> "nothing new", exit 0, no Docker
+# With a base (all modes but ALL=1) only the changed lines are judged, as pre-push does;
+# QS_GATE_SCOPE=full judges the changed files whole.
 # In CI, commit .quality-rules.json or provide it (QS_RULES_FILE=path) for identical results.
 # Without QS_RULES_FILE, .github/quality-rules.json is used when the repository has it.
 set -euo pipefail
@@ -30,6 +32,7 @@ REPO_ROOT="$(qs_repo_root)"
 STATE="$(qs_state_dir)"
 mkdir -p "$STATE"
 LIST="${STATE}/ci-files.lst"
+BASE_REV="" # stays empty for ALL=1: whole files
 
 # ci_push_base REF BEFORE AFTER: print the commit (or the empty tree) a push is compared with.
 # Arguments: $1 pushed ref, $2 old tip (all zeros for a new ref), $3 new tip.
@@ -84,6 +87,7 @@ if [ "$PUSH" = "1" ]; then
 	else
 		pb="$(ci_push_base "$PUSH_REF" "$PUSH_BEFORE" "$PUSH_AFTER")"
 		qs_changed_files "$REPO_ROOT" "$pb" "$PUSH_AFTER" >"$LIST"
+		BASE_REV="$pb"
 	fi
 elif [ "${ALL:-0}" = "1" ]; then
 	git -C "$REPO_ROOT" ls-files -z >"$LIST"
@@ -96,6 +100,7 @@ else
 		}
 	mb="$(git merge-base HEAD "$BASE")"
 	qs_changed_files "$REPO_ROOT" "$mb" HEAD >"$LIST"
+	BASE_REV="$mb"
 fi
 qs_read_list "$LIST"
 if [ "${#QS_FILES[@]}" -eq 0 ]; then
@@ -114,9 +119,14 @@ if [ -n "${QS_RULES_FILE:-}" ] && [ -f "$QS_RULES_FILE" ]; then
 	RULES=(-v "$(qs_hostpath "$(cd "$(dirname "$QS_RULES_FILE")" && pwd)/$(basename "$QS_RULES_FILE")"):/qs-rules.json:ro"
 	-e QS_RULES=/qs-rules.json)
 fi
+SCOPE=()
+if [ -n "$BASE_REV" ]; then
+	qs_git_opts
+	SCOPE=(${QS_GIT_OPTS[@]+"${QS_GIT_OPTS[@]}"} -e QS_BASE_REV="$BASE_REV" -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-hunks}")
+fi
 qs_docker_opts
 docker run "${QS_DOCKER_OPTS[@]}" -e QUALITY_MODE=check -e QS_STATE=/qs-state -e QS_FILES_FROM=/qs-state/files.lst \
-	${RULES[@]+"${RULES[@]}"} \
+	${RULES[@]+"${RULES[@]}"} ${SCOPE[@]+"${SCOPE[@]}"} \
 	-v "$(qs_hostpath "$REPO_ROOT"):/workspace:ro" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 	"$QUALITY_SUITE_IMAGE" run |
 	if [ "${QS_CI_FORMAT:-}" = "github" ]; then ci_github_annotate; else cat; fi

@@ -42,3 +42,34 @@ git commit -q --no-verify -m "chore: rules"
 : >"$CALLS"
 ci --push refs/heads/9.9.9/1/topic "$tip" "$(git rev-parse HEAD)" >/dev/null || true
 grep -q 'qs-rules.json' "$CALLS" && ok "default rules file" || fail "rules default not used: $(cat "$CALLS")"
+
+# scope: a base goes to the engine with the object store, so only changed lines are judged
+base="$tip"
+new="$(git rev-parse HEAD)"
+# scoped BASE SCOPE: the last docker run got that base and scope, and the git object store
+scoped() {
+	grep -q -- "QS_GIT_DIR=/qs-git .*QS_BASE_REV=$1 -e QS_GATE_SCOPE=$2 " "$CALLS"
+}
+: >"$CALLS"
+ci --push refs/heads/9.9.9/1/topic "$base" "$new" >/dev/null || true
+scoped "$base" hunks && ok "push: base and hunks" || fail "push scope: $(cat "$CALLS")"
+
+: >"$CALLS"
+QS_GATE_SCOPE=full ci --push refs/heads/9.9.9/1/topic "$base" "$new" >/dev/null || true
+scoped "$base" full && ok "push: caller's scope wins" || fail "scope override: $(cat "$CALLS")"
+
+: >"$CALLS"
+ci "$base" >/dev/null || true
+scoped "$base" hunks && ok "base ref: merge base and hunks" || fail "base ref scope: $(cat "$CALLS")"
+
+# why: an empty-tree base has no old version of any file, so the engine judges every line
+empty="$(git hash-object -t tree /dev/null)"
+git update-ref -d refs/remotes/origin/develop 2>/dev/null || true
+: >"$CALLS"
+ci --push refs/tags/9.9.9 "$Z" "$new" >/dev/null || true
+scoped "$empty" hunks && ok "no base commit: empty tree" || fail "empty tree base: $(cat "$CALLS")"
+
+: >"$CALLS"
+ALL=1 ci >/dev/null || true
+grep -q ' run$' "$CALLS" && ! grep -qE 'QS_BASE_REV|QS_GATE_SCOPE' "$CALLS" &&
+	ok "ALL=1 judges whole files" || fail "ALL=1: $(cat "$CALLS")"
