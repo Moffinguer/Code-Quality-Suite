@@ -364,7 +364,7 @@ blocks the release.
 
 The entry is in [Common Changelog](https://common-changelog.org) format, grouped by
 Conventional Commits type: `feat` -> Added, `fix` -> Fixed, `perf` / `refactor` / `build` /
-`revert` -> Changed, a description starting with remove / drop / delete -> Removed; `docs`,
+`revert` / `deps` -> Changed, `security` -> Security (the first group), a description starting with remove / drop / delete -> Removed; `docs`,
 `test`, `ci`, `chore`, `style` are left out (the console lists them). `!` or a `BREAKING CHANGE:`
 footer -> `**Breaking:**`, first in its group. Heading `## [6.22.6] - YYYY-MM-DD`, releases sorted
 by semver, newest first.
