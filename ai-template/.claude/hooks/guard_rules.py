@@ -18,6 +18,8 @@ ORDERS = {
     "bom": ["allow", "forbid"],
     "data_class": ["public", "internal", "regulated"],
 }
+# why: the person may ask the agent in the chat for more or fewer agents at once
+FREE = ("agents.max",)
 MODE_KEYS = ("mojibake", "files", "enforce")
 NEUTRAL = ("$schema", "$comment", "detected_version", "version")
 SWITCHES = ("enabled", "conventional", "require_children_merged")
@@ -133,7 +135,7 @@ def _walk(path: str, pair: tuple, level: str, found: list) -> None:
     """
     old, new = pair
     key = path.rsplit(".", 1)[-1]
-    if old == new or key in NEUTRAL:
+    if old == new or key in NEUTRAL or path in FREE:
         return
     objects = [v for v in pair if isinstance(v, dict)]
     whole = key == "extend-words" or any(word in key for word in RELAXING_WORDS[:2])

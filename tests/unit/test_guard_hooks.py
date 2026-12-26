@@ -106,6 +106,7 @@ STRICTER = [
     ('["E1"]', "[]"),
     ('"enforce": "block"', '"enforce": "block", "protected": ["main", "master", "develop", "x"]'),
     ('"level": "standard"', '"level": "standard", "tests": {"commands": ["make test"]}'),
+    ('"level": "standard"', '"level": "standard", "agents": {"max": 12}'),
 ]
 
 WEAKER = [
@@ -224,6 +225,14 @@ class TestEdits(GuardCase):
         """A change that only tightens the rules is allowed."""
         for old, new in STRICTER:
             self.edit(old, new, 0)
+
+    def test_the_number_of_agents_is_free(self):
+        """agents.max may go up or down, whatever it was before."""
+        path = os.path.join(self.project, ".quality-rules.json")
+        for number in (1, 4, 12):
+            content = json.dumps({**RULES, "agents": {"max": number}})
+            with self.subTest(number=number):
+                self.verdict("Write", {"file_path": path, "content": content}, 0)
 
     def test_weaker_edits_are_refused(self):
         """A change that relaxes the rules, or that cannot be judged, is refused."""
