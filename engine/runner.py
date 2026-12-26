@@ -450,12 +450,28 @@ def _attribute(res, files, rc_ok, out):
         for f in files:
             res.status[f] = "SUCCESS"
         return
-    # why: whole names only; 'ot.sh' must not take the blame for a finding of 'publish_ot.sh'
-    named = [
-        f for f in files if re.search(rf"(?<![\w.-]){re.escape(os.path.basename(f))}(?![\w-])", out)
-    ]
+    out = out.replace("\\", "/")
+    named = _named(files, out) or [f for f in files if _named([os.path.basename(f)], out)]
     for f in files:
         res.status[f] = "ERROR" if (f in named or not named) else "SUCCESS"
+
+
+def _named(names, out):
+    """Names that a tool output mentions as whole paths.
+
+    Args:
+        names: repo-relative paths or file names.
+        out: the tool output, with "/" as separator.
+
+    Returns:
+        set: the names found, after any folder prefix (relative or absolute).
+    """
+    if not names:
+        return set()
+    # why: whole names only ('ot.sh' is not 'publish_ot.sh'), and one scan with the longest
+    # first, so the path of 'a/x.py' is not also taken for a root 'x.py'
+    alternatives = "|".join(map(re.escape, sorted(names, key=len, reverse=True)))
+    return set(re.findall(rf"(?<![\w.-])(?:{alternatives})(?![\w-])", out))
 
 
 # ---------------------------------------------------------------- builtins
