@@ -25,7 +25,7 @@ import re
 import sys
 from pathlib import Path
 
-HOOK_MARK = "qs-run.sh"
+HOOK_MARKS = ("qs-run.sh", "qs-guard.sh")
 BOM = "\ufeff"
 SCRIPTS = r"/scripts/(?:qs-run|ai-sync|ai-ask)\.sh"
 ROW = re.compile(r"^(Bash\(bash )(?:/|[A-Za-z]:/)[^;&|]*(" + SCRIPTS + r":\*\))$")
@@ -141,10 +141,10 @@ def merge_rows(kind: str, current: list, shipped: list, owned: list) -> tuple:
 
 
 def merge_hooks(current: dict, shipped: dict) -> dict:
-    """Replace the suite's hook entries (commands naming qs-run.sh) by the shipped ones."""
+    """Replace the suite's hook entries (commands naming a suite script) by the shipped ones."""
     out = dict(current)
     for event, entries in shipped.items():
-        keep = [e for e in out.get(event, []) if HOOK_MARK not in json.dumps(e)]
+        keep = [e for e in out.get(event, []) if not any(m in json.dumps(e) for m in HOOK_MARKS)]
         out[event] = keep + entries
     return out
 

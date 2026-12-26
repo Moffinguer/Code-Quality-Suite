@@ -3,6 +3,18 @@
   "worktree": { "baseRef": "head" },
   "attribution": { "commit": "", "pr": "" },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"<SUITE>/ai-template/.claude/hooks/qs-guard.sh\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit",
