@@ -763,23 +763,43 @@ def badge_version(text):
     return html.unescape(v.group(1)) if v else ""
 
 
+def _eol(text):
+    """Line ending a text uses.
+
+    Args:
+        text: the text.
+
+    Returns:
+        str: CRLF when the text holds one, else LF.
+    """
+    return "\r\n" if "\r\n" in text else "\n"
+
+
 def set_badge(text, version):
-    """README text with the version badge set (added under the first '# ' title when missing)."""
+    """README text with the version badge set (added under the first '# ' title when missing).
+
+    The line endings of the text are kept.
+    """
     mark = f"{BADGE_START}{badge(version)}{BADGE_END}"
     if BADGE_RX.search(text or ""):
         return BADGE_RX.sub(lambda m: mark, text, count=1)
-    lines = (text or "").split("\n")
+    eol = _eol(text or "")
+    lines = (text or "").split(eol)
     pos = next((i + 1 for i, ln in enumerate(lines) if ln.startswith("# ")), 0)
     lines[pos:pos] = ["", mark] if pos else [mark, ""]
-    return "\n".join(lines)
+    return eol.join(lines)
 
 
 def set_citation(text, version, date):
-    """CITATION.cff with 'version' and 'date-released' set (top-level keys, text edit)."""
+    """CITATION.cff with 'version' and 'date-released' set (top-level keys, text edit).
+
+    The line endings of the text are kept.
+    """
+    eol = _eol(text)
     for key, val in (("version", f'"{version}"'), ("date-released", f"'{date}'")):
-        rx = re.compile(rf"^{key}:.*$", re.M)
+        rx = re.compile(rf"^{key}:[^\r\n]*", re.M)
         if rx.search(text):
             text = rx.sub(f"{key}: {val}", text, count=1)
         else:
-            text = text.rstrip("\n") + f"\n{key}: {val}\n"
+            text = text.rstrip("\r\n") + f"{eol}{key}: {val}{eol}"
     return text

@@ -573,6 +573,17 @@ class Changelog(unittest.TestCase):
         self.assertIn('version: "1.2.3"', c)
         self.assertIn("date-released: '2026-10-26'", c)
 
+    def test_badge_and_citation_keep_crlf(self):
+        """A CRLF file stays CRLF: a checkout on Windows must not end up with mixed line ends."""
+        for out in (
+            changelog.set_badge("# App\r\n\r\nText\r\n", "1.2.3"),
+            changelog.set_citation(
+                "cff-version: 1.2.0\r\nversion: 0.1.0\r\n", "1.2.3", "2026-10-26"
+            ),
+        ):
+            self.assertEqual(out.count("\r\n"), out.count("\n"), repr(out))
+            self.assertEqual(out.count("\r"), out.count("\n"), repr(out))
+
 
 class RepoFiles(unittest.TestCase):
     def test_checks_and_generator(self):
