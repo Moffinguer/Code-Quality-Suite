@@ -1753,7 +1753,8 @@ def _tool_format_check(ap, argv, where):
         except OSError:
             bad.append((p, "cannot be read"))
             continue
-        if have != want[p]:
+        # why: with core.autocrlf the work tree holds CRLF and git stores LF
+        if have not in {want[p], want[p].replace(b"\n", b"\r\n")}:
             bad.append((p, "is not the formatter output of its previous version"))
     for p, why in bad:
         print(f"[format-check] {p}: {why}")

@@ -410,6 +410,13 @@ class FormatCheckTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("a.txt", r.stdout)
 
+    def test_crlf_work_tree_passes(self):
+        """core.autocrlf checks files out with CRLF: that is not an edit, a changed line is."""
+        self.write("a.txt", "one\r\ntwo\r\n")
+        self.assertEqual(self.check("a.txt").returncode, 0)
+        self.write("a.txt", "one\r\ntwo\r\nthree\r\n")
+        self.assertEqual(self.check("a.txt").returncode, 1)
+
     def test_new_file_is_reported(self):
         """A file that is not in the revision is not formatter output."""
         self.write("c.txt", "new\n")
