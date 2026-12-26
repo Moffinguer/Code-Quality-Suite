@@ -414,7 +414,9 @@ git publicar --version 7.1.2
 commit, and builds the result from `develop`, one squash commit per release with only its own
 changes. The joined branches are kept as `unmerged/<v>/RELEASE`. The plan lists every rename, on
 origin too, before it asks. Everything is made first in a temporary worktree and the local
-branches move together; origin gets one atomic push. A conflict stops it with nothing changed.
+branches move together; origin gets one atomic push. A version already held by another one is not
+applied twice. A conflict stops it with no branch moved: solve the files in the folder it prints,
+`git add` them and run the same command again, or `git combinar --abortar`.
 Details: [GIT-COMMANDS.md section 7](GIT-COMMANDS.md#git-combinar).
 
 ### 3.12 Tidy the archive (lead)

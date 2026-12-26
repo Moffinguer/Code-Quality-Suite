@@ -694,19 +694,21 @@ combine_missing() {
 
 # combine_holds <container> <version tip> <declared> [<original>...]: whether the container proves
 # it holds all the work of a version, so the version is not squashed. A version the container grew
-# from in the git graph is left to the copy logic (only what was added since is squashed) unless it
-# was declared with --contenida.
+# from in the git graph, with no work after the point it grew from, is left to the copy logic (only
+# what was added since is squashed) unless it was declared with --contenida.
 # Arguments: $1 the container tip; $2 the version tip; $3 1 when declared; $4... the originals the
 # version squashed. Exit status: 0 when so, 1 otherwise; CB_MISSING holds what is not proven.
 combine_holds() {
-	local c="$1" t="$2" declared="$3"
+	local c="$1" t="$2" declared="$3" cp
 	shift 3
 	CB_MISSING=""
 	combine_contains "$c" "$t" && return 0
 	if [ "$declared" = 1 ]; then
 		git merge-base --is-ancestor "$t" "$c" && return 0
-	elif git merge-base --is-ancestor "$t" "$c" || [ -n "$(combine_copy_point "$c" "$t" "$@")" ]; then
-		return 1
+	else
+		git merge-base --is-ancestor "$t" "$c" && return 1
+		cp="$(combine_copy_point "$c" "$t" "$@")"
+		[ -z "$cp" ] || ! combine_only_release_after "$t" "${cp%% *}" || return 1
 	fi
 	combine_missing "$c" "$t"
 }

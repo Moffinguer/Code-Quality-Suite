@@ -645,8 +645,9 @@ grep -q 'nothing was changed' rel.out && grep -q '^    c11.py$' rel.out && grep 
 if git combinar --incluir 11.0.1,11.0.2 --version 11.1.0 --yes >rel.out 2>&1; then fail "combinar passed a conflict between trees"; fi
 grep -q 'nothing was changed' rel.out && grep -q '^    z11.py$' rel.out &&
 	[ "$(refs_snapshot)" = "$refs" ] &&
+	[ -e .git/quality-suite/combine-wt ] && git combinar --abortar >>rel.out 2>&1 &&
 	[ "$(git worktree list | wc -l)" = 1 ] && [ ! -e .git/quality-suite/combine-wt ] &&
-	ok "git combinar: a conflict between RELEASE branches changes nothing" || {
+	ok "git combinar: a conflict between RELEASE branches moves nothing and --abortar drops it" || {
 	cat rel.out
 	fail "combinar conflict between trees"
 }

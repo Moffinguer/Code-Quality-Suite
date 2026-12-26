@@ -402,13 +402,17 @@ git combinar --incluir 6.22.6,6.22.6-SNAPSHOT --version 6.22.7 --yes
 - `develop` is merged into a RELEASE that does not contain it as a **temporary commit** (no branch
   moves). Conflicts in the release files are solved for `develop`; any other conflict stops with
   "nothing was changed" and the steps.
+- A version whose work another chosen one provably holds is not squashed again, declared with
+  `--contenida` or not; `--contenida` without proof is refused.
+- A conflict between RELEASE branches stops the run: solve and `git add` in the folder it prints,
+  then run the same command again, or `git combinar --abortar`.
 - The result starts at `develop` and gets one `chore(combine): <v> changes` squash per RELEASE,
   with only its own changes, in the body the squashed subjects and `Squashes: <v>/RELEASE <sha>`.
 - The `CHANGELOG.md` entry is the **union** of the reviewed sections of the combined RELEASE
   branches, and below it each combined version keeps its own section and its link, newest first. Then the version, changelog and badge commits of the new version.
 - The joined branches are kept as `unmerged/<v>/RELEASE` (local and origin); remove them by hand.
 - All or nothing: commits are made in a temporary worktree first, then the local branches move in
-  one transaction, then one atomic push to origin. Any failure changes nothing.
+  one transaction, then one atomic push to origin. A failure before that moves no branch.
 
 Then `git publicar --version <version>` lands the combined version on `develop` as **one** commit,
 listing the combined versions in `Squashes:`.

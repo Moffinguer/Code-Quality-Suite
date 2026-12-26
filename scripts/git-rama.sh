@@ -79,6 +79,8 @@
 #                         one already holds (ancestor, commits listed in its history, or the same
 #                         changes) is not squashed again; --contenida <v1,v2...> says so by hand for
 #                         versions whose content the later one took in with its own resolution
+#                         (refused without proof). A conflict stops and keeps a temporary folder:
+#                         add the solved files there and run the same command; --abortar drops it
 #   git promover <ot> --version <v>
 #   (git promote)         moves the nightly OT tree 'nightly/<ot>/...' to '<v>/<ot>/...', every
 #                         branch replayed on top of '<v>/ORIGINAL' (children on their moved parent);

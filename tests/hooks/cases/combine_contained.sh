@@ -79,7 +79,23 @@ out="$(git combinar --incluir 9.8.0,9.8.1 --version 9.8.2 --yes 2>&1)" || rc=$?
 	! git rev-parse -q --verify 9.8.2/RELEASE >/dev/null &&
 	ok "C2: a real conflict between RELEASEs is still refused" || fail "C2: rc=$rc $out"
 
-# --- C3: --contenida says by hand that the later RELEASE took the earlier one in ---------------
+# --- C3: --contenida needs proof: refused alone, accepted once the later one merged it in ------
+rc=0
+out="$(git combinar --incluir 9.8.0,9.8.1 --contenida 9.8.0 --version 9.8.2 --yes 2>&1)" || rc=$?
+[ "$rc" != 0 ] && grep -q 'contenida refused' <<<"$out" && ! git rev-parse -q --verify 9.8.2/RELEASE >/dev/null &&
+	ok "C3: --contenida without proof is refused" || fail "C3: rc=$rc $out"
+# merged_in LATER EARLIER FILE TEXT: merge EARLIER/RELEASE into LATER/RELEASE, solving FILE as TEXT.
+merged_in() {
+	git checkout -q "$1/RELEASE"
+	git merge --no-commit --no-ff "$2/RELEASE" >/dev/null 2>&1 || true
+	printf '%s\n' "$4" >"$3"
+	git show HEAD:CHANGELOG.md >CHANGELOG.md
+	git add "$3" CHANGELOG.md
+	git commit -q -m "chore: merge $2 into $1" || fail "merge $2 into $1"
+	git tag -f -a -m "Release $1" "$1" >/dev/null
+	git checkout -q develop
+}
+merged_in 9.8.1 9.8.0 p.txt P2
 out="$(git combinar --incluir 9.8.0,9.8.1 --contenida 9.8.0 --version 9.8.2 --yes 2>&1)" || fail "C3: combinar: $out"
 [ "$(git show 9.8.2/RELEASE:p.txt)" = P2 ] &&
 	[ "$(git log --format=%s --grep='^chore(combine)' "develop..9.8.2/RELEASE" | wc -l)" = 1 ] &&
@@ -90,7 +106,7 @@ case_sandbox squash
 case_set_branch tag_url 'https://example.com/{tag}'
 released 9.9.0 901 p.txt 'P holds both'
 released 9.9.1 902 p.txt 'P of the contained one'
-git checkout -q develop
+merged_in 9.9.0 9.9.1 p.txt 'P holds both'
 out="$(git combinar --incluir 9.9.0,9.9.1 --contenida 9.9.1 --version 9.9.2 --yes 2>&1)" || fail "C4: combinar: $out"
 [ "$(git show 9.9.2/RELEASE:p.txt)" = 'P holds both' ] &&
 	[ "$(git log --format=%s --grep='^chore(combine)' "develop..9.9.2/RELEASE" | wc -l)" = 1 ] &&
