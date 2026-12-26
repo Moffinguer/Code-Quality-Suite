@@ -70,13 +70,14 @@ sleep 60 &
 old=$!
 mkdir -p "$STATE/run-999999" "$STATE/run-$live" "$STATE/run-$old"
 touch -t 202001010000 "$STATE/run-$old"
+git checkout -q -b 9.9.9/1/topic
 case_commit ok.py 'X = 1' "feat: add ok"
 [ ! -e "$STATE/run-999999" ] && ok "folder of a dead process removed" || fail "dead folder kept"
 [ -d "$STATE/run-$live" ] && ok "folder of a live process kept" || fail "live folder removed"
 [ ! -e "$STATE/run-$old" ] && ok "old folder of a reused pid removed" || fail "old folder kept"
 kill "$live" "$old" 2>/dev/null || true
 rm -rf "$STATE/run-$live"
-git push -q origin develop 2>/dev/null || fail "push"
+git push -q origin 9.9.9/1/topic >"$T/rf-push.log" 2>&1 || fail "push: $(cat "$T/rf-push.log")"
 no_run_folders "commit and push"
 
 # an EXIT trap that the script already has still runs
