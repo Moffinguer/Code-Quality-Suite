@@ -6,7 +6,10 @@
 # written by `scripts/build-image.sh --pin`), and every apt install, here and in qs-install,
 # reads the Ubuntu archive as it was on QS_APT_SNAPSHOT (snapshot.ubuntu.com; "off" = live).
 ARG UBUNTU_IMAGE=ubuntu:24.04
-FROM ${UBUNTU_IMAGE}
+# why two stages: everything that decides which tools get installed is in "toolbase", and the engine
+# and VERSION come after it, so an image with tools can be reused when only those change
+# (scripts/build-image.sh compares the toolbase layers).
+FROM ${UBUNTU_IMAGE} AS toolbase
 ARG QS_APT_SNAPSHOT=20261001T000000Z
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -15,6 +18,8 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # types, git/curl/unzip/xz fetch and unpack tool releases.
 # why --error-on=any: apt only warns when an index fails to download, so a blocked snapshot
 # server would go unnoticed and the install would fail later.
+# why no package versions: the apt snapshot date already fixes them
+# hadolint ignore=DL3008
 RUN o=(); apt-get update -qq \
  && if [ "$QS_APT_SNAPSHOT" != off ] \
        && apt-get update -qq --error-on=any -o "APT::Snapshot=$QS_APT_SNAPSHOT"; then \
@@ -36,22 +41,28 @@ ENV QS_APT_SNAPSHOT=${QS_APT_SNAPSHOT} \
     LANG=C.UTF-8 \
     GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0=*
 
-COPY VERSION              /opt/quality-suite/VERSION
-COPY engine/              /opt/quality-suite/engine/
-COPY registry/registry.json /opt/quality-suite/registry/registry.json
-COPY schema/              /opt/quality-suite/schema/
-COPY config/              /opt/quality-suite/config/
-COPY install/qs-install   /usr/local/bin/qs-install
+COPY registry/registry.json    /opt/quality-suite/registry/registry.json
+COPY config/web/eslint.base.mjs /opt/quality-suite/config/web/eslint.base.mjs
+COPY install/qs-install        /usr/local/bin/qs-install
 
 RUN chmod 0755 /usr/local/bin/qs-install \
  && mkdir -p /opt/qs/bin /opt/qs/state /opt/npm /qs-state /workspace \
- && chmod -R a+rX /opt/quality-suite /opt/qs \
+ && chmod -R a+rX /opt/qs \
  && useradd --create-home --uid 1001 quality
 
-LABEL org.opencontainers.image.title="code-quality-suite" \
-      qs.langs="" \
+LABEL org.opencontainers.image.title="code-quality-suite"
+
+FROM toolbase
+COPY engine/              /opt/quality-suite/engine/
+COPY schema/              /opt/quality-suite/schema/
+COPY config/              /opt/quality-suite/config/
+COPY VERSION              /opt/quality-suite/VERSION
+RUN chmod -R a+rX /opt/quality-suite
+
+LABEL qs.langs="" \
       qs.layers="0"
 
-USER quality
+# why a number: a runtime can then tell that it is not root; 1001 is the user "quality"
+USER 1001
 WORKDIR /workspace
 ENTRYPOINT ["python3", "/opt/quality-suite/engine/qs.py"]
