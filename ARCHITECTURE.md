@@ -1,22 +1,21 @@
-# Arquitectura
+# Architecture
 
 <!-- Convention: arc42 (https://arc42.org/), shortened; C4 model (https://c4model.com/) levels in the diagrams. -->
 
-## 1. Objetivos y contexto
+## 1. Goals and context
 
-Una puerta de calidad local y determinista para cada repositorio de la máquina del desarrollador,
-con independencia de quién escriba el código (una persona o un agente de IA), más el flujo de
-trabajo que la rodea: modelo de ramas, versiones, releases, ficheros estándar del repositorio y
-una capa de agentes de IA que debe pasar la misma puerta.
+A local, deterministic quality gate for every repository on a developer's machine, whoever
+writes the code (a person or an AI agent), plus the workflow around it: branch model, versions,
+releases, standard repository files, and an AI-agent layer that must pass the same gate.
 
-**Estado de este documento.** Describe el sistema a fecha de **6.1.0 + 7.0.0**. No todo está
-construido todavía; cada sección indica qué parte describe:
+**Status of this document.** It describes the system as of **6.1.0 + 7.0.0**. Not everything is
+built yet; each section says which part it describes:
 
-| Marca | Significado | Fuente |
+| Mark | Meaning | Source |
 | --- | --- | --- |
-| built | en el árbol de este documento (suite 4.2.1 en `develop`) | el código |
-| 6.1.0 | flujo squash, bloque `Files:`, release de OT y de versión, sandbox TESTING (5.0.0-RC1); ramas especiales, publicar al crear, actualización de reglas, flujo de agentes (6.0.0). Desarrolladas en sus propios árboles de ramas, combinadas en 6.1.0, **aún no en `develop`** | `docs/5.0.0-RC1/spec.md`, `docs/6.0.0/spec.md` |
-| 7.0.0 | ajustes de GitHub como código, GitHub Actions que repiten las comprobaciones locales, biblioteca común de comprobaciones. **Especificado, no construido** | `docs/7.0.0/spec.md` |
+| built | in the tree of this document (suite 4.2.1 on `develop`) | the code |
+| 6.1.0 | squash flow, `Files:` block, OT and version release, TESTING sandbox (5.0.0-RC1); special branches, publish on create, rules upgrade, agent flow (6.0.0). Developed on their own branch trees, combined into 6.1.0, **not on `develop` yet** | `docs/5.0.0-RC1/spec.md`, `docs/6.0.0/spec.md` |
+| 7.0.0 | GitHub settings as code, GitHub Actions that repeat the local checks, shared check library. **Specified, not built** | `docs/7.0.0/spec.md` |
 
 ```text
  developer / AI agent ──git commit / push──> git hooks (host) ──docker run──> engine (container)
@@ -27,180 +26,177 @@ construido todavía; cada sección indica qué parte describe:
  AI agents ──LiteLLM gateway (ai-stack)──> model providers / local Ollama
 ```
 
-## 2. Restricciones
+## 2. Constraints
 
-| Restricción | Consecuencia |
+| Constraint | Consequence |
 | --- | --- |
-| El código de la clase de datos `regulated` no se envía nunca a servicios que entrenan con los prompts | la puerta corre sin conexión; los roles de IA para código real usan solo endpoints de pago sin entrenamiento o modelos locales |
-| Windows 11 + Git Bash + Docker Desktop como plataforma principal | solo bash (sin jq, sin opciones solo de GNU), rutas del anfitrión mediante `cygpath`, stubs cuando no se permiten enlaces simbólicos |
-| Sin runtimes locales en los proyectos | cada herramienta vive en la imagen; el anfitrión solo necesita git y docker |
-| Reproducible | herramientas fijadas por versión, apt desde una instantánea fechada, digest de la imagen base bloqueado |
-| Herramientas sin conexión al comprobar | red solo durante `docker build` (lenguaje nuevo) |
-| Secretos nunca en imágenes ni repositorios | `ai-stack/.env` es local; la puerta bloquea claves privadas y formatos de secreto conocidos |
+| Code of the `regulated` data class: never sent to services that train on prompts | the gate runs offline; AI roles for real code use paid no-training endpoints or local models only |
+| Windows 11 + Git Bash + Docker Desktop as the main platform | bash only (no jq, no GNU-only flags), host paths through `cygpath`, stubs when symbolic links are not allowed |
+| No local runtimes in the projects | every tool lives in the image; the host needs git and docker |
+| Reproducible | tools pinned by version, apt from a dated snapshot, base image digest lock |
+| Tools offline at check time | network only during `docker build` (new language) |
+| Secrets never in images or repositories | `ai-stack/.env` is local; the gate blocks private keys and known secret formats |
 
-## 3. Bloques de construcción
+## 3. Building blocks
 
-| Bloque | Dónde | Responsabilidad |
+| Block | Where | Responsibility |
 | --- | --- | --- |
-| Hooks | `hooks/` (una copia por máquina, enlazada en cada repositorio) | recogen los ficheros, preparan y restauran ediciones parciales, llaman al motor, bloquean |
-| Motor | `engine/qs.py` + módulos | clasifica ficheros, puerta de codificación y mojibake, fichero de reglas, configuraciones nativas, pipelines por lenguaje, comprobaciones del repositorio, herramientas de versión, changelog y ficheros estándar |
-| Catálogo | `registry/src/*.py` -> `registry.json` | lenguajes, subtipos, herramientas, roles, instalaciones, niveles |
-| Instalador | `install/qs-install`, `scripts/ensure-langs.sh`, `scripts/build-image.sh` | añade una capa de imagen con las herramientas de lenguajes nuevos, bajo un bloqueo de toda la máquina |
-| Flujo de ramas | `scripts/git-rama.sh`, `git-flow-lib.sh`, `merge-version.sh` | alias de git: árbol, integración, versiones, release, combinar; merge driver para los ficheros de versión |
-| Ficheros del repositorio | `engine/repofiles.py`, `changelog.py`, `maven.py`, `semver.py` | generan y validan README, CHANGELOG, VERSION ...; versiones en pom.xml |
-| Configuración de la máquina | `install.sh`, `bootstrap.*`, `git-integration/`, `scripts/qs-update.sh` | instalar, clonar, actualizar, reapuntar repositorios |
-| Capa de IA | `ai-template/`, `scripts/ai-*.sh`, `ai-stack/` | ficheros de agentes y skills por repositorio; pasarela de modelos con roles y alternativas |
+| Hooks | `hooks/` (one copy per machine, linked per repository) | collect the files, stage/restore partial edits, call the engine, block |
+| Engine | `engine/qs.py` + modules | classify files, encoding and mojibake gate, rules file, native configs, pipelines per language, repository checks, version/changelog/repo-file tools |
+| Catalog | `registry/src/*.py` -> `registry.json` | languages, subtypes, tools, roles, installs, levels |
+| Installer | `install/qs-install`, `scripts/ensure-langs.sh`, `scripts/build-image.sh` | add an image layer with the tools of new languages, under a machine-wide lock |
+| Branch workflow | `scripts/git-rama.sh`, `git-flow-lib.sh`, `merge-version.sh` | git aliases: tree, integration, versions, release, combine; merge driver for version files |
+| Repository files | `engine/repofiles.py`, `changelog.py`, `maven.py`, `semver.py` | generate and validate README, CHANGELOG, VERSION ...; versions in pom.xml |
+| Machine setup | `install.sh`, `bootstrap.*`, `git-integration/`, `scripts/qs-update.sh` | install, clone, update, re-point repositories |
+| AI layer | `ai-template/`, `scripts/ai-*.sh`, `ai-stack/` | agent files and skills per repository; model gateway with roles and fallbacks |
 
-### 3.1 Capas (resumen)
+### 3.1 Layers (overview)
 
-Los bloques se entregan en cuatro capas; cada una aporta valor por sí sola. Orden recomendado:
+The blocks are delivered in four layers; each adds value on its own. Recommended order:
 1, CI, 2, 3, 4.
 
-| Capa | Bloques | Qué aporta |
+| Layer | Blocks | What it gives |
 | --- | --- | --- |
-| 1 Puerta de calidad | Motor, Catálogo, Instalador | 184 lenguajes: una comprobación de sintaxis, un formateador y linters por lenguaje, al nivel fijado en `.quality-rules.json` |
-| 2 Hooks locales de Git | Hooks, Flujo de ramas, Ficheros del repositorio | `pre-commit` formatea y bloquea, `pre-push` vuelve a comprobar en modo check, `commit-msg` exige Conventional Commits, `prepare-commit-msg` precarga el mensaje |
-| 3 CI/CD | `scripts/ci-check.sh`, `examples/ci/` | el mismo motor sobre los ficheros cambiados de una PR; los hooks locales se saltan con `--no-verify`, la CI no. 7.0.0 añade GitHub Actions (sección 7) |
-| 4 Desarrollo asistido por IA | Capa de IA | todo código generado por IA pasa la misma puerta antes de entrar en el repositorio (sección 3.2) |
+| 1 Quality gate | Engine, Catalog, Installer | 184 languages: a syntax check, a formatter and linters per language, at the level set in `.quality-rules.json` |
+| 2 Local Git hooks | Hooks, Branch workflow, Repository files | `pre-commit` formats and blocks, `pre-push` re-checks in check mode, `commit-msg` enforces Conventional Commits, `prepare-commit-msg` preloads the message |
+| 3 CI/CD | `scripts/ci-check.sh`, `examples/ci/` | the same engine on the changed files of a PR; local hooks can be skipped with `--no-verify`, CI cannot. 7.0.0 adds GitHub Actions (section 7) |
+| 4 AI-assisted development | AI layer | any AI-generated code passes the same gate before entering the repository (section 3.2) |
 
-### 3.2 Esqueleto de agentes
+### 3.2 Agent skeleton
 
-*Tabla de roles copiada de `ai-template/AGENTS.md`; pasos del skill `team-flow`.* **Estado:
-construido (4.2.1).** Los permisos de 6.1.0 se marcan como tales. Los subagentes de Claude Code
-no pueden lanzar otros subagentes, así que solo la sesión principal (el lead, también analista de
-negocio) delega. Los roles viven en `.claude/agents/`; OpenCode recibe los mismos en
+*Roles table copied from `ai-template/AGENTS.md`; steps from skill `team-flow`.* **Status: built
+(4.2.1).** The 6.1.0 rights are marked as such. Claude Code
+subagents cannot start other subagents, so only the main session (the lead, also the business
+analyst) delegates. The roles live in `.claude/agents/`; OpenCode gets the same ones in
 `.opencode/agents/`.
 
-| Rol | Modelo | Qué hace | Puede ejecutar | Nunca |
+| Role | Model | Does | May run | Never |
 | --- | --- | --- | --- | --- |
-| sesión principal (lead, analista de negocio) | el más potente disponible | lee `dev_documents/`, delega, crea e integra ramas, escala al humano | `git np`, `nr`, `es`, `convertir-padre`, `integra` | escribe código extenso él mismo |
-| systems-analyst | opus | spec, plan, árbol de ramas para `git es -n`, una tarea por rama final, sugerencias para conflictos de merge | git de solo lectura; 6.1.0: ejecuta `git es`, `np`, `nr`, `integra` | edita código fuente |
-| developer | sonnet | implementa una tarea en su propia rama final; puerta y hooks antes de la revisión | commits, `git subir`, la puerta; 6.1.0: puede crear ramas CHECKPOINT | hace merge en un ORIGINAL |
-| reviewer | opus | revisa diffs contra normas y reglas de calidad | git de solo lectura; 6.1.0: commits en ramas REVIEW | edita código |
-| qa | sonnet | pruebas, ejecuciones de la puerta, comprobaciones de regresión; los hallazgos abren el ciclo `<final-branch>/bugfix` | la puerta, pruebas; 6.1.0: ejecuta `git tests` y `git revision` | cambia código de producción |
-| docs-writer | haiku | documentación a partir de recetas | commits en su rama | inventa requisitos |
-| intern | haiku | código repetitivo, renombrados, pequeñas ediciones mecánicas | commits en su rama | toca código de seguridad |
-| external-worker | haiku | entrega tareas baratas y no reguladas a otros modelos mediante la pasarela | roles de la pasarela | envía datos regulados |
+| main session (lead, business analyst) | strongest available | reads `dev_documents/`, delegates, creates and integrates branches, escalates to the human | `git np`, `nr`, `es`, `convertir-padre`, `integra` | writes large code itself |
+| systems-analyst | opus | spec, plan, branch tree for `git es -n`, one task per final branch, merge-conflict suggestions | read-only git; 6.1.0: runs `git es`, `np`, `nr`, `integra` | edits source code |
+| developer | sonnet | implements one task on its own final branch; gate and hooks before review | commits, `git subir`, the gate; 6.1.0: may create CHECKPOINT branches | merges into an ORIGINAL |
+| reviewer | opus | reviews diffs against norms and quality rules | read-only git; 6.1.0: commits on REVIEW branches | edits code |
+| qa | sonnet | tests, gate runs, regression checks; findings open the `<final-branch>/bugfix` loop | the gate, tests; 6.1.0: runs `git tests` and `git revision` | changes production code |
+| docs-writer | haiku | documentation from recipes | commits on its branch | invents requirements |
+| intern | haiku | boilerplate, renames, small mechanical edits | commits on its branch | touches security code |
+| external-worker | haiku | hands cheap, non-regulated tasks to other models through the gateway | gateway roles | sends regulated data |
 
-La columna "Puede ejecutar" resume `team-flow` y `branch-workflow`. Las filas de permisos por
-agente salen de `oc_bash_rules` en `scripts/ai-sync.sh` (y de `ai-template/.claude/settings.json`),
-no de ajustes por agente.
+The "May run" column summarises `team-flow` and `branch-workflow`. The per-agent permission rows
+come from `oc_bash_rules` in `scripts/ai-sync.sh` (and `ai-template/.claude/settings.json`), not
+from per-agent settings.
 
-*Flujo del skill `team-flow`.*
+*Flow of skill `team-flow`.*
 
 ```text
-humano ── requisitos ──> lead (analista de negocio) ── requisitos, procesos ──> systems-analyst
+human ── requirements ──> lead (business analyst) ── requirements, processes ──> systems-analyst
                                                                                      │ spec.md, plan.md
-                          el humano aprueba la spec y luego el plan <────────────────┘
-lead: git es -n, luego git es  (crea el árbol de ramas)
-  ├─> developer (un worktree por rama final): código, puerta, git subir
-  │     ├─> qa: hallazgos en docs/<v>/<req>/bugfix.md
-  │     │     └─> lead: git convertir-padre + git nr bugfix; el developer corrige; qa otra vez, hasta limpio
-  │     └─> reviewer: veredicto
-  └─> lead: git integra, de abajo arriba; el humano aprueba cada merge
-humano: git release (6.1.0: la release de OT sigue escribiendo el CHANGELOG), git publicar
+                          human approves the spec, then the plan <───────────────────┘
+lead: git es -n, then git es  (creates the branch tree)
+  ├─> developer (one worktree per final branch): code, gate, git subir
+  │     ├─> qa: findings in docs/<v>/<req>/bugfix.md
+  │     │     └─> lead: git convertir-padre + git nr bugfix; developer fixes; qa again, until clean
+  │     └─> reviewer: verdict
+  └─> lead: git integra, bottom-up; the human approves each merge
+human: git release (6.1.0: the OT release still writes the CHANGELOG), git publicar
 ```
 
-Puntos de control humanos: aprobar la spec, aprobar el plan, aprobar cada merge (de abajo arriba)
-y el merge en `develop`. El contexto compartido (`dev_documents/`, `docs/<v>/`) está ignorado por
-git y existe solo en el worktree principal: el lead pasa rutas absolutas. Los modelos distintos de
-Claude trabajan como developers mediante `role-dev` de OpenCode o `external-worker`, solo con
-datos no regulados. La pasarela (`ai-stack/`, LiteLLM) asigna roles a proveedores y alternativas;
-aún no es funcional para agentes distintos de Claude Code (trabajo en curso, véase
-[docs/AI-SETUP.md](docs/AI-SETUP.md)).
+Human checkpoints: approve the spec, approve the plan, approve each merge (bottom-up) and the
+merge into `develop`. The shared context (`dev_documents/`, `docs/<v>/`) is git-ignored and
+exists only in the main worktree: the lead passes absolute paths. Models other than Claude work
+as developers through OpenCode `role-dev` or `external-worker`, for non-regulated data only. The
+gateway (`ai-stack/`, LiteLLM) maps roles to providers and fallbacks; it is not functional yet
+for agents other than Claude Code (work in progress, see [docs/AI-SETUP.md](docs/AI-SETUP.md)).
 
-### 3.3 Comandos y ramas
+### 3.3 Commands and branches
 
-*Árbol de ramas copiado de [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) ("Modelo de ramas").*
+*Branch tree copied from [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) ("Branch model").*
 
 ```text
 develop
-├─ 6.22.6/ORIGINAL                         versión (siempre padre; Semantic Versioning)
+├─ 6.22.6/ORIGINAL                         version (always a parent; Semantic Versioning)
 │  └─ 6.22.6/188858/ORIGINAL               OT 188858
-│     └─ 6.22.6/188858/RF001/ORIGINAL      requisito RF001
-│        ├─ 6.22.6/188858/RF001/login      rama final
+│     └─ 6.22.6/188858/RF001/ORIGINAL      requirement RF001
+│        ├─ 6.22.6/188858/RF001/login      final branch
 │        └─ 6.22.6/188858/RF001/bank/ORIGINAL
 │           ├─ 6.22.6/188858/RF001/bank/bugfix
 │           └─ 6.22.6/188858/RF001/bank/payments
-└─ 6.22.6-SNAPSHOT/ORIGINAL                otro árbol de versión a su lado (git nueva-version)
+└─ 6.22.6-SNAPSHOT/ORIGINAL                another version tree next to it (git nueva-version)
    └─ 6.22.6-SNAPSHOT/188858/ORIGINAL ...
 ```
 
-*Pipeline de commit copiado de [README.md](README.md) ("Qué ocurre").*
+*Commit pipeline copied from [README.md](README.md) ("What happens").*
 
 ```text
 git commit
   └─ pre-commit hook
-       ├─ codificación de cada fichero preparado: UTF-8, sin mojibake  ── se detiene aquí si falla
-       ├─ detecta los lenguajes de los ficheros preparados (motor, sin conexión)
-       ├─ ¿faltan herramientas? → añade una capa de imagen (red, una vez por lenguaje)
+       ├─ encoding of every staged file: UTF-8, no mojibake  ── stops here on a problem
+       ├─ detect languages of the staged files (engine, offline)
+       ├─ missing tools? → add an image layer (network, once per language)
        └─ docker run --network none --read-only … engine run <files>
-            ├─ reglas: .quality-rules.json (+ configuraciones nativas generadas a partir de él)
-            ├─ por lenguaje, en paralelo: sintaxis → marcar → formatear → lint → profundo
-            ├─ comprobaciones del repositorio: secretos, marcas de conflicto, VERSION / CHANGELOG / badge del README
-            └─ los ficheros formateados se vuelven a preparar en el mismo commit; log: .git/quality-suite/
+            ├─ rules: .quality-rules.json (+ native configs generated from it)
+            ├─ per language, in parallel: syntax → mark → format → lint → deep
+            ├─ repository checks: secrets, conflict markers, VERSION / CHANGELOG / README badge
+            └─ formatted files are re-staged into the same commit; log: .git/quality-suite/
 ```
 
-Quién ejecuta cada comando y en qué nivel del árbol:
+Who runs which command, at which level of the tree:
 
-| Nivel | Comando | Quién | Efecto |
+| Level | Command | Who | Effect |
 | --- | --- | --- | --- |
-| develop -> versión | `git np <version>` (o `patch`, `minor`, `major`) | lead | crea `<v>/ORIGINAL` y su commit de versión |
-| versión, OT, requisito | `git np <name>`, `git es` | lead | ramas padre (`<carpeta>/ORIGINAL`); `git es` crea un árbol entero |
-| rama final | `git nr <name>` | lead | (built) crea la rama final; los developers nunca crean ramas; en 6.1.0 pueden crear ramas CHECKPOINT |
-| rama final | commits, `git subir` | developer (qa corrige en `bugfix` igual) | los hooks se ejecutan; `git subir` rebasa la rama final sobre su ORIGINAL |
-| final -> ORIGINAL | `git integra -m ... -m ...` | lead, tras qa y reviewer; el humano aprueba | built: merge. 6.1.0: UN commit squash con `Commits:`, `Files:`, `Refs:` por nivel, de abajo arriba |
-| fin de OT | `git release` en la OT | humano | 6.1.0: RELEASE de OT `<v>/<ot>/RELEASE` con sus líneas de CHANGELOG (la release de OT sigue escribiendo el CHANGELOG), tag `ot/<v>/<ot>`, subárbol borrado |
-| fin de versión | `git release` (6.1.0: `--version <v>`) | humano | built: `<v>/RELEASE` con VERSION, CHANGELOG.md, badge. 6.1.0: se rechaza hasta que cada OT tenga su RELEASE; tag |
-| a develop | `git publicar`, `git combinar` | humano | built: merge en develop y tag. 6.1.0: rebase sobre develop, UN commit |
+| develop -> version | `git np <version>` (or `patch`, `minor`, `major`) | lead | creates `<v>/ORIGINAL` and its version commit |
+| version, OT, requirement | `git np <name>`, `git es` | lead | parent branches (`<folder>/ORIGINAL`); `git es` creates a whole tree |
+| final branch | `git nr <name>` | lead | (built) creates the final branch; developers never create branches; in 6.1.0 they may create CHECKPOINT branches |
+| final branch | commits, `git subir` | developer (qa fixes on `bugfix` the same way) | hooks run; `git subir` rebases the final branch onto its ORIGINAL |
+| final -> ORIGINAL | `git integra -m ... -m ...` | lead, after qa and reviewer; the human approves | built: merge. 6.1.0: ONE squash commit with `Commits:`, `Files:`, `Refs:` per level, bottom-up |
+| OT end | `git release` in the OT | human | 6.1.0: OT RELEASE `<v>/<ot>/RELEASE` with its CHANGELOG lines (the OT release still writes the CHANGELOG), tag `ot/<v>/<ot>`, subtree deleted |
+| version end | `git release` (6.1.0: `--version <v>`) | human | built: `<v>/RELEASE` with VERSION, CHANGELOG.md, badge. 6.1.0: refused until every OT has its RELEASE; tag |
+| into develop | `git publicar`, `git combinar` | human | built: merge into develop and tag. 6.1.0: rebase onto develop, ONE commit |
 
-**Novedades de 6.1.0 (especificadas, aún no en `develop`).** `Files:` lista cada fichero de cada
-commit; la línea del changelog es `- <Subject> (<short hash>; <OT>)`. **TESTING**
-(`<nivel>/TESTING`) es una rama desechable que fusiona varias ramas para probarlas juntas y nunca
-se integra (`git testing crear`, `estado`, `repartir`).
+**6.1.0 additions (specified, not on `develop` yet).** `Files:` lists every file in every
+commit; the changelog line is `- <Subject> (<short hash>; <OT>)`. **TESTING**
+(`<level>/TESTING`) is a throw-away branch that merges several branches to try them together
+and is never integrated (`git testing crear`, `estado`, `repartir`).
 
-**Ramas especiales (6.1.0).** Nombres reservados en MAYÚSCULAS con reglas propias, todos leídos de
-`branches.special` en `.quality-rules.json`: MIGRATION y DOCS a nivel de versión (en 6.1.0 la
-release de OT sigue escribiendo el CHANGELOG; el modo en que DOCS escribe el changelog,
-`git changelog --escribir`, está APLAZADO a una versión posterior y no está construido);
-REFACTOR, FORMAT, TESTS y SPIKE como controles para personas; ATTEMPT-n, REVIEW-`<task>`,
-QUARANTINE-`<task>` y CHECKPOINT-`<task>` como controles para agentes; TESTING como arriba. Los
-hooks, `git arbol`, `git ayuda` y los permisos de los agentes leen la misma tabla. Cada rama que
-crea un comando de la suite se publica justo después (`publish_on_create`; CHECKPOINT nunca).
+**Special branches (6.1.0).** Reserved UPPERCASE names with their own rules, all read from
+`branches.special` in `.quality-rules.json`: MIGRATION and DOCS at version level (in 6.1.0 the OT
+release still writes the CHANGELOG; the DOCS-writes-changelog mode, `git changelog --escribir`,
+is DEFERRED to a later version and is not built); REFACTOR, FORMAT, TESTS and SPIKE as
+controls for people; ATTEMPT-n, REVIEW-`<task>`, QUARANTINE-`<task>` and CHECKPOINT-`<task>` as
+controls for agents; TESTING as above. Hooks, `git arbol`, `git ayuda` and the agent
+permissions read the same table. Every branch a suite command creates is published right after
+(`publish_on_create`; CHECKPOINT never).
 
-## 4. Vista de ejecución
+## 4. Runtime view
 
-**Commit.** `pre-commit` lista los ficheros preparados, aparta las ediciones sin preparar,
-instala los lenguajes que faltan (`ensure-langs`) y ejecuta `docker run --network none
---read-only` del motor con el repositorio en `/workspace` y el almacén de objetos de solo lectura
-en `/qs-git`. El motor comprueba primero la codificación (se detiene ante un problema y lista los
-ficheros), sincroniza el fichero de reglas, ejecuta los pipelines por lenguaje en paralelo
-(sintaxis -> marcar -> formatear -> lint -> profundo) y las comprobaciones del repositorio; el
-hook vuelve a preparar los ficheros formateados y restaura las ediciones sin preparar.
+**Commit.** `pre-commit` lists the staged files, sets unstaged edits aside, installs missing
+languages (`ensure-langs`), then `docker run --network none --read-only` the engine with the
+repository at `/workspace` and the object store read-only at `/qs-git`. The engine checks the
+encoding first (stops on a problem, listing the files), syncs the rules file, runs the pipelines
+per language in parallel (syntax -> mark -> format -> lint -> deep) and the repository checks; the
+hook re-stages the formatted files and restores the unstaged edits.
 
-**Push.** `pre-push` comprueba el modelo de ramas, exporta el árbol enviado (`git archive`),
-ejecuta el motor en modo check contra la base remota y después las pruebas del proyecto y el
-comando pesado.
+**Push.** `pre-push` checks the branch model, exports the pushed tree (`git archive`), runs the
+engine in check mode against the remote base, then the project tests and the heavy command.
 
-**Árbol de versión.** `git np 6.22.6` crea `6.22.6/ORIGINAL` y, sin hacer checkout, un commit que
-escribe la versión: los ficheros se extraen (`git archive`), el motor los edita en el contenedor
-(`version-set`) y se confirman con `git commit-tree`.
+**Version tree.** `git np 6.22.6` creates `6.22.6/ORIGINAL` and, without a checkout, a commit
+that writes the version: the files are extracted (`git archive`), edited by the engine in the
+container (`version-set`), and committed with `git commit-tree`.
 
-**Release (built).** `git release` analiza el árbol, crea `<version>/RELEASE`, confirma la versión,
-la entrada de CHANGELOG.md (a partir de los merges de integración, `release-notes`) y el badge del
-README, lo sube y borra el resto del árbol. `git publicar` lo fusiona en develop, etiqueta y lo
-borra. `git combinar` rebasa varias ramas RELEASE en un worktree temporal.
+**Release (built).** `git release` analyses the tree, creates `<version>/RELEASE`, commits the
+version, the CHANGELOG.md entry (from the integration merges, `release-notes`) and the README
+badge, pushes it and deletes the rest of the tree. `git publicar` merges it into develop, tags
+and deletes it. `git combinar` rebases several RELEASE branches in a temporary worktree.
 
-**Release (6.1.0, aún no en `develop`).** Dos pasos revisados. Una OT se cierra con una release de
-OT (`<v>/<ot>/RELEASE`: sus líneas de CHANGELOG, tag `ot/<v>/<ot>`, subárbol borrado). En 6.1.0 la
-release de OT sigue escribiendo el CHANGELOG; el modo en que DOCS escribe el changelog
-(`git changelog --escribir`) está APLAZADO a una versión posterior y no está construido. La
-release de versión se rechaza hasta que cada OT tenga su RELEASE; rebasa las RELEASE de las OT en
-`<v>/RELEASE`, comprueba el badge y, cuando llegue el modo DOCS, que DOCS contiene `CHANGELOG.md`;
-después etiqueta. `git publicar` rebasa `<v>/RELEASE` sobre develop y lo aterriza como UN commit.
-5.0.0-RC1 y 6.0.0 no se publican solas: `git combinar` las une y salen como 6.1.0.
+**Release (6.1.0, not on `develop` yet).** Two reviewed steps. An OT is closed by an OT release
+(`<v>/<ot>/RELEASE`: its CHANGELOG lines, tag `ot/<v>/<ot>`, subtree deleted). In 6.1.0 the OT
+release still writes the CHANGELOG; the DOCS-writes-changelog mode (`git changelog --escribir`) is
+DEFERRED to a later version and is not built. The version
+release is refused until every OT has its RELEASE; it rebases the OT RELEASEs into
+`<v>/RELEASE`, checks the badge and, once the DOCS mode lands, that DOCS holds `CHANGELOG.md`; then tags. `git publicar`
+rebases `<v>/RELEASE` onto develop and lands it as ONE commit. 5.0.0-RC1 and 6.0.0 are not
+published alone: `git combinar` joins them and they ship as 6.1.0.
 
-## 5. Despliegue
+## 5. Deployment
 
 ```text
 suite folder (VERSION <version>) ──> image code-quality-suite:<version> = base + one layer per language batch
@@ -208,67 +204,63 @@ suite folder (VERSION <version>) ──> image code-quality-suite:<version> = ba
 <repo>/.git/hooks/quality-suite.env   points at the suite folder
 ```
 
-Una imagen por versión de la suite, compartida por todos los repositorios; las etiquetas
-`qs.langs` y `qs.layers` registran lo que contiene. Una actualización elimina todas las imágenes
-de la suite y reconstruye la base.
+One image per suite version, shared by every repository; labels `qs.langs` and `qs.layers`
+record what it holds. An update removes every suite image and rebuilds the base.
 
-## 6. Decisiones
+## 6. Decisions
 
-| Decisión | Por qué |
+| Decision | Why |
 | --- | --- |
-| Imagen Docker con las herramientas, no herramientas del anfitrión | las mismas versiones para todos; nada que instalar en los proyectos |
-| Una imagen compartida por versión, capas por lenguaje | se instala una vez por máquina, no por repositorio |
-| `ORIGINAL` como hoja del padre | las refs de git son ficheros y carpetas: `a/b` y `a/b/c` no pueden coexistir |
-| Ramas finales rebasadas, padres fusionados | trabajo lineal por rama; las ramas compartidas nunca se reescriben |
-| Release en dos pasos con una rama RELEASE | el changelog se revisa antes de llegar a develop |
-| Semantic Versioning para las raíces de versión | el orden, la versión siguiente y las comprobaciones del changelog necesitan versiones comparables |
-| Commit de versión sin checkout (`commit-tree`) | crear árboles nunca toca el árbol de trabajo |
-| Merge driver para los ficheros de versión | cada árbol escribe su propia versión en las mismas líneas |
-| Puerta de codificación antes de cualquier herramienta | los formateadores reescribirían el texto dañado y ocultarían la causa |
-| Versión anterior desde un montaje de solo lectura del almacén de objetos | distinguir el daño nuevo del antiguo también en worktrees y árboles enviados |
-| Common Changelog generado a partir de los merges de integración | los asuntos de `git integra` están curados; el `git log` en bruto es ruido |
-| Pasarela LiteLLM con roles | los agentes nombran un rol; proveedores y alternativas cambian en un solo fichero |
-| Squash por nivel (6.1.0) | un historial corto y acotado por OT; cada integración es un commit de un solo padre |
-| Ramas especiales desde una sola tabla (6.1.0) | hooks, comandos, `git arbol` y permisos de agentes no pueden discrepar |
-| Las Actions informan, los rulesets rechazan (7.0.0) | github.com no tiene hooks pre-receive |
+| Docker image with tools, not host tools | the same versions for everyone; nothing to install in projects |
+| One shared image per version, layers per language | install once per machine, not per repository |
+| `ORIGINAL` as the parent leaf | git refs are files and folders: `a/b` and `a/b/c` cannot coexist |
+| Final branches rebased, parents merged | linear work per branch; shared branches never rewritten |
+| Release in two steps with a RELEASE branch | the changelog is reviewed before it reaches develop |
+| Semantic Versioning for version roots | ordering, next-version and changelog checks need comparable versions |
+| Version commit without checkout (`commit-tree`) | creating trees never touches the working tree |
+| Merge driver for version files | every tree writes its own version in the same lines |
+| Encoding gate before any tool | formatters would rewrite damaged text and hide the cause |
+| Previous version from a read-only object store mount | tell new damage from old in worktrees and pushed trees too |
+| Common Changelog generated from integration merges | `git integra` subjects are curated; raw `git log` is noise |
+| LiteLLM gateway with roles | agents name a role; providers and fallbacks change in one file |
+| Squash per level (6.1.0) | a short, OT-scoped history; every integration is one single-parent commit |
+| Special branches from one table (6.1.0) | hooks, commands, `git arbol` and agent permissions cannot disagree |
+| Actions report, rulesets refuse (7.0.0) | github.com has no pre-receive hooks |
 
-## 7. GitHub (7.0.0, especificado, no construido)
+## 7. GitHub (7.0.0, specified, not built)
 
-*Fuente: `docs/7.0.0/spec.md`.* github.com no tiene hooks pre-receive, así que las GitHub Actions
-se ejecutan después de aceptar un push: lo marcan en rojo, nunca lo rechazan. Solo los rulesets
-rechazan pushes.
+*Source: `docs/7.0.0/spec.md`.* github.com has no pre-receive hooks, so GitHub Actions run after
+a push is accepted: they mark it red, never refuse it. Only rulesets refuse pushes.
 
-| Pieza | Dónde | Función |
+| Piece | Where | Role |
 | --- | --- | --- |
-| Ajustes como código | `.github/repo-settings.json`, `scripts/gh-settings.sh` | opciones deseadas del repositorio, política de Actions y rulesets; el humano los aplica (`--diff`, luego `--apply`) con su propio `gh auth login`; los agentes lo tienen denegado |
-| Rulesets | aplicados desde el JSON | rechazan el borrado y el non-fast-forward de `main` y `develop`, el non-fast-forward de `**/ORIGINAL`, la creación de `CHECKPOINT-*`, y la actualización y el borrado de tags de release y `ot/**` |
-| Workflows | `.github/workflows/quality.yml`, `flow.yml`, `selftest.yml` | la puerta sobre los ficheros cambiados (solo diff hasta la limpieza de la línea base), modelo de ramas, mensajes, bloque `Files:`, guardas contra fugas de TESTING, reglas de release y de ramas especiales, las pruebas propias de la suite |
-| Biblioteca común de comprobaciones | `scripts/flow-check-lib.sh`, `scripts/ci-flow-check.sh` | las reglas nuevas (develop solo se mueve con `git publicar`, tags, sin línea de coautor IA) escritas una vez y usadas por los hooks y las Actions |
+| Settings as code | `.github/repo-settings.json`, `scripts/gh-settings.sh` | desired repository options, Actions policy and rulesets; the human applies them (`--diff`, then `--apply`) with their own `gh auth login`; agents are denied |
+| Rulesets | applied from the JSON | refuse deletion and non-fast-forward of `main` and `develop`, non-fast-forward of `**/ORIGINAL`, creation of `CHECKPOINT-*`, update and deletion of release and `ot/**` tags |
+| Workflows | `.github/workflows/quality.yml`, `flow.yml`, `selftest.yml` | gate on the changed files (diff-only until the baseline cleanup), branch model, messages, `Files:` block, TESTING leak guards, release and special-branch rules, the suite's own tests |
+| Shared check library | `scripts/flow-check-lib.sh`, `scripts/ci-flow-check.sh` | the new rules (develop moves only through `git publicar`, tags, no AI co-author line) written once, used by the hooks and the Actions |
 
 ```text
- push / PR ──> ruleset de GitHub (rechaza las violaciones a nivel de ref)
-                  └─> Actions: quality, flow, selftest ──> mismo motor, mismas reglas, check en rojo
- local:  hooks (pre-commit, commit-msg, pre-push) ──> la misma biblioteca común
+ push / PR ──> GitHub ruleset (refuses ref-level violations)
+                  └─> Actions: quality, flow, selftest ──> same engine, same rules, red check
+ local:  hooks (pre-commit, commit-msg, pre-push) ──> same shared library
 ```
 
-## 8. Riesgos y deuda técnica
+## 8. Risks and technical debt
 
-- Las herramientas basadas en Node y algunas descargas solo se verifican en un entorno con
-  conexión.
-- `git combinar` con árboles copiados entre sí depende de `--rebase-merges`; los conflictos lo
-  detienen.
-- Los checksums de descarga solo se fijan donde se conocen (`sha256=` en el catálogo).
-- Deuda de línea base: el repositorio tiene hallazgos previos de la puerta; las Actions de 7.0.0
-  son solo diff hasta que llegue una limpieza (prevista para 6.1.x).
+- Node-based tools and some downloads are verified only in a connected environment.
+- `git combinar` with trees copied from each other relies on `--rebase-merges`; conflicts stop it.
+- Download checksums are pinned only where known (`sha256=` in the catalog).
+- Baseline debt: the repository has pre-existing gate findings; the 7.0.0 Actions are diff-only
+  until a cleanup (planned for 6.1.x) lands.
 
-## 9. Glosario
+## 9. Glossary
 
-| Término | Significado |
+| Term | Meaning |
 | --- | --- |
-| OT | orden de trabajo, el segundo nivel de un nombre de rama |
-| ORIGINAL | la rama padre de una carpeta de ramas |
-| RELEASE | un árbol de versión listo para llegar a develop, en revisión |
-| rama especial | una rama con nombre reservado en MAYÚSCULAS y reglas propias (6.1.0) |
-| TESTING | rama desechable que fusiona varias ramas para probarlas juntas (6.1.0) |
-| puerta (gate) | las comprobaciones que bloquean un commit o un push |
-| rol | un alias de modelo de la pasarela (`role-lead`, `role-dev`, `role-local`...) |
+| OT | work order (orden de trabajo), the second level of a branch name |
+| ORIGINAL | the parent branch of a folder of branches |
+| RELEASE | a version tree ready to reach develop, under review |
+| special branch | a branch with a reserved UPPERCASE name and its own rules (6.1.0) |
+| TESTING | throw-away branch that merges several branches to test them together (6.1.0) |
+| gate | the checks that block a commit or a push |
+| role | a model alias of the gateway (`role-lead`, `role-dev`, `role-local`...) |

@@ -199,6 +199,16 @@ class DocsLintRules(unittest.TestCase):
 class DocsLint(unittest.TestCase):
     """The tracked documents of this repository."""
 
+    def test_root_files_are_english(self):
+        """The standard root files are in English, the common language of developers."""
+        for name in sorted(os.listdir(ROOT)):
+            if name.endswith(".md"):
+                with open(os.path.join(ROOT, name), encoding="utf-8") as handle:
+                    words = re.findall(r"[a-záéíóúñ]+", handle.read().lower())
+                spanish = sum(words.count(w) for w in ("el", "los", "las", "una", "para", "con"))
+                english = sum(words.count(w) for w in ("the", "of", "and", "to", "is", "with"))
+                self.assertLess(spanish, english, name)
+
     def test_dl1_no_glued_html_comments(self):
         bad = []
         for rel in tracked_markdown():

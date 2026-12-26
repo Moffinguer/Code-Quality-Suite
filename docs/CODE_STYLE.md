@@ -7,8 +7,9 @@ Comentarios mínimos, en inglés, fáciles de localizar con `grep`.
 - Comenta solo cuando el código NO se explica por sí mismo. Primero los nombres y la estructura;
   los comentarios son la excepción, no la regla.
 - Explica el POR QUÉ (decisiones no evidentes), nunca narres el QUÉ que el código ya dice.
-- El código, los comentarios, los docstrings y los mensajes de log van en inglés. La documentación
-  de usuario y de referencia de este repositorio va en español.
+- El código, los comentarios, los docstrings y los mensajes de log van en inglés. Los
+  ficheros estándar de la raíz (README, INSTALL...) también: es la lengua común de quien desarrolla.
+  Los manuales de `docs/` van en español.
 
 ## Anclas localizables con grep
 

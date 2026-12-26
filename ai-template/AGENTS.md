@@ -42,7 +42,8 @@ skills and in `knowledge/`.
    then in the repo root. A missing file is not an error. They are local and git-ignored; you
    may update them.
 9. **Language and doc comments.** The requirement files may be in English or Spanish; code,
-   identifiers and comments are always English. Every function, method or procedure has a doc
+   identifiers and comments are always English, and so are the standard root files (README,
+   INSTALL, CONTRIBUTING, CHANGELOG...), whatever `docs.language` says. Every function, method or procedure has a doc
    comment in its language's style (Javadoc, JSDoc, docstring, PL/SQL header, shell header)
    stating purpose, parameters, return value and errors.
 10. **Co-authors.** Human co-authors are fine. Never add Claude or any AI model as co-author

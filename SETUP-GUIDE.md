@@ -1,48 +1,48 @@
-# Guía de instalación, configuración y uso
+# Install, configuration, and usage guide
 
-Un sistema completo de desarrollo asistido por IA con control de calidad, construido en capas que
-aportan valor cada una por si sola. Orden recomendado: 1 -> CI -> 2 -> 3 -> 4.
+A full AI-assisted development system with quality control, built in layers that
+each add value on their own. Recommended order: 1 -> CI -> 2 -> 3 -> 4.
 
-## Herramientas utilizadas
+## Tools used
 
-| Area | Herramientas |
+| Area | Tools |
 | ------ | ------- |
-| Puerta de calidad | 184 lenguajes; matriz completa en `docs/LANGUAGES.md` (se instalan bajo demanda) |
-| Reglas | un fichero editable, `.quality-rules.json` (`docs/QUALITY-RULES.md`) |
-| Contenedor base | Docker, Ubuntu 24.04 + Python 3 (solo motor e instalador) |
-| Pasarela de modelos | LiteLLM (roles, respaldos, claves, presupuestos) + FreeLLMAPI (pool gratuito) + Ollama (local), `ai-stack/` |
-| Agentes de IA | Claude Code (subagentes por rol), Codex CLI, Gemini CLI; Goose como alternativa |
+| Quality gate | 184 languages; full matrix in `docs/LANGUAGES.md` (installed on demand) |
+| Rules | one editable file, `.quality-rules.json` (`docs/QUALITY-RULES.md`) |
+| Base container | Docker, Ubuntu 24.04 + Python 3 (engine and installer only) |
+| Model gateway | LiteLLM (roles, fallbacks, keys, budgets) + FreeLLMAPI (free pool) + Ollama (local), `ai-stack/` |
+| AI agents | Claude Code (subagents by role), Codex CLI, Gemini CLI; Goose as an alternative |
 
-## Capa 1 - Puerta de calidad
+## Layer 1 - Quality gate
 
-Instalación multiplataforma (ver README). Cada lenguaje recibe una comprobación de sintaxis, un
-formateador y sus linters, con el nivel de calidad definido en `.quality-rules.json`. La imagen
-arranca solo con el motor; las herramientas de cada lenguaje las instala el primer commit que lo
-contiene, y las versiones que el proyecto no revela se preguntan una vez.
+Cross-platform install (see README). Every language gets a syntax check, one
+formatter and its linters, at the quality level set in `.quality-rules.json`. The
+image starts with the engine only; each language's tools are installed by the first
+commit that contains it, and versions the project does not reveal are asked once.
 
-## Capa 2 - Hooks de Git locales
+## Layer 2 - Local Git hooks
 
-`pre-commit` formatea y analiza los ficheros preparados y bloquea si falla. `pre-push` verifica el
-rango enviado en modo comprobación (solo lectura) más una etapa pesada opcional. `commit-msg` exige
-Conventional Commits. `prepare-commit-msg` precarga una plantilla con el manifiesto de ficheros
-cambiados. Para un flujo de clonar y listo, usa `git-integration/` (init.templateDir). Los hooks
-viven una vez por máquina (`~/.config/code-quality-suite/hooks`, enlazados desde cada repositorio) y
-las herramientas en una imagen Docker por versión de la suite, compartida por todos los
-repositorios. Instalación en cinco minutos: `docs/QUICKSTART-HOOKS.md`; actualizaciones:
-`docs/UPDATING.md`.
+`pre-commit` formats + analyzes staged files and blocks on failure. `pre-push`
+verifies the pushed range in check mode (read-only) plus an optional heavy stage.
+`commit-msg` enforces Conventional Commits. `prepare-commit-msg` preloads a
+template with the changed-file manifest. For a clone-and-go flow, use
+`git-integration/` (init.templateDir). The hooks live once per machine
+(`~/.config/code-quality-suite/hooks`, linked from every repository) and the tools in one Docker
+image per suite version shared by all repositories. Five-minute setup:
+`docs/QUICKSTART-HOOKS.md`; updates: `docs/UPDATING.md`.
 
-## Capa 3 - CI/CD
+## Layer 3 - CI/CD
 
-Integra en cualquier plataforma con `scripts/ci-check.sh`, que analiza solo los ficheros cambiados
-del rango de la PR/rama actual, manteniendo rápidos los pipelines. Los hooks locales se pueden
-saltar con `--no-verify`; la CI no.
+Integrate on any platform with `scripts/ci-check.sh`, which analyzes only the
+changed files of the current PR/branch range, keeping pipelines fast. Local hooks
+can be skipped with `--no-verify`; CI cannot.
 
-## Capa 4 - Desarrollo asistido por IA
+## Layer 4 - AI-assisted development
 
-La suite actua como árbitro imparcial: todo código generado por IA debe pasar la misma puerta local
-antes de entrar en el repositorio. `scripts/ai-init.sh <repo>` añade los ficheros de agentes
-(`AGENTS.md`, skills compartidas, subagentes de Claude Code por rol, el hook de la puerta, el mapa de
-normas) y `ai-stack/` ejecuta la pasarela de modelos local. Paso a paso, desde una máquina vacía
-hasta una primera OT: `docs/AI-SETUP.md`. Skills y mapa de normas: `docs/SKILLS.md`.
+The suite acts as an impartial referee: any AI-generated code must pass the same
+local gate before entering the repo. `scripts/ai-init.sh <repo>` adds the agent files
+(`AGENTS.md`, shared skills, Claude Code subagents by role, the gate hook, the norms
+knowledge map) and `ai-stack/` runs the local model gateway. Step by step, from an empty
+machine to a first OT: `docs/AI-SETUP.md`. Skills and the norms map: `docs/SKILLS.md`.
 
-Inventario de modelos para conectar: `docs/PROVIDERS.md` y `docs/MODELS.md`.
+Model inventory to plug in: `docs/PROVIDERS.md` and `docs/MODELS.md`.

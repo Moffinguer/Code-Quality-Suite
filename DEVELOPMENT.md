@@ -1,20 +1,20 @@
-# Desarrollo
+# Development
 
 <!-- Convention: contributing.md guides (https://contributing.md/). -->
 
-Cómo trabajar en la propia suite. Usar la suite en un proyecto: [INSTALL.md](INSTALL.md).
+How to work on the suite itself. Using the suite in a project: [INSTALL.md](INSTALL.md).
 
-## 1. Entorno
+## 1. Environment
 
-- bash, git 2.38+, Python 3.12+ (el motor es Python 3 puro, biblioteca estándar + PyYAML).
-- Docker, solo para construir y probar la imagen real; las pruebas usan un `docker` falso.
-- Ajustes de VS Code para este repositorio (UTF-8, LF):
+- bash, git 2.38+, Python 3.12+ (the engine is plain Python 3, standard library + PyYAML).
+- Docker, only to build and try the real image; the tests use a fake `docker`.
+- VS Code settings for this repository (UTF-8, LF):
 
 ```json
 { "files.encoding": "utf8", "files.autoGuessEncoding": false, "files.eol": "\n" }
 ```
 
-## 2. Estructura
+## 2. Layout
 
 ```text
 code-quality-suite/
@@ -38,7 +38,7 @@ code-quality-suite/
 └── docs/        reference guides (see README.md)
 ```
 
-## 3. Pruebas
+## 3. Tests
 
 ```bash
 python3 tests/unit/test_engine.py           # engine: policy, encoding, mojibake, rules, writers (seconds)
@@ -50,52 +50,52 @@ HOOK_PART=2/3 bash tests/hooks/run.sh       # only one part, to split the cases 
 QS_TEST_DEBUG=1 bash tests/hooks/run.sh     # the same with set -x
 ```
 
-`tests/hooks/fake-docker` implementa los comandos de docker que usa la suite y ejecuta el motor en
-el anfitrión con las rutas del contenedor reasignadas (`/workspace`, `/qs-state`, `/qs-git`). Las
-pruebas de hooks necesitan `ruff`, `sqlfluff`, `shellcheck` y `shfmt` en el anfitrión:
+`tests/hooks/fake-docker` implements the docker commands the suite uses and runs the engine on the
+host with the container paths mapped back (`/workspace`, `/qs-state`, `/qs-git`). The hook tests
+need `ruff`, `sqlfluff`, `shellcheck` and `shfmt` on the host:
 
 ```bash
 pip install ruff sqlfluff shellcheck-py shfmt-py
 ```
 
-Todo cambio mantiene todas las pruebas en verde; un comportamiento nuevo recibe su comprobación en
-`tests/hooks/run.sh` (las líneas `ok`/`fail`) o en `tests/unit/test_engine.py`.
+Every change keeps all of them green; a new behaviour gets its check in `tests/hooks/run.sh` (the
+`ok`/`fail` lines) or `tests/unit/test_engine.py`.
 
-## 4. La imagen real
+## 4. The real image
 
 ```bash
 bash scripts/build-image.sh "$PWD" code-quality-suite:dev            # base only
 bash scripts/build-image.sh "$PWD" code-quality-suite:dev java xml   # + a layer of languages
-QS_REBUILD=1 bash scripts/build-image.sh "$PWD" code-quality-suite:dev   # after editing the engine or Dockerfile
+QS_REBUILD=1 bash scripts/build-image.sh "$PWD" code-quality-suite:dev   # from scratch; edits are detected without it
 QUALITY_SUITE_IMAGE=code-quality-suite:dev git commit ...            # use it in a repository
 ```
 
-`install.sh` elimina las imágenes de versiones anteriores después de construir la actual. Si
-cambias entre ramas con ficheros `VERSION` distintos y ejecutas `install.sh` en cada una, define
-`QS_KEEP_OLD_IMAGES=1` para que no se borre la imagen de la otra rama (los hooks nunca limpian, y
-una versión más nueva nunca se elimina automáticamente). Las construcciones con una etiqueta
-propia, como las de arriba, no limpian nada.
+`install.sh` removes the images of older versions after it builds the current one. If you switch
+between branches with different `VERSION` files and run `install.sh` on each, set
+`QS_KEEP_OLD_IMAGES=1` so the image of the other branch is not deleted (the hooks never clean, and
+a newer version is never removed automatically). Builds with a custom tag, like the lines above,
+clean nothing.
 
-## 5. Añadir un lenguaje o una herramienta
+## 5. Adding a language or a tool
 
-1. Descríbela en `registry/src/*.py` (`lang(...)`, `tool(...)`, fuente de instalación fijada a una
-   versión, `sha256=` cuando se conozca).
-2. `python3 tools/gen.py` regenera `registry/registry.json`, el esquema y `docs/LANGUAGES.md`, y
-   valida las referencias cruzadas.
-3. Añade un fixture `ok` y otro `bad` en `tests/noclash/` y ejecútalo con la imagen real.
-4. `python3 tools/check-versions.py` compara cada versión fijada con la última estable.
+1. Describe it in `registry/src/*.py` (`lang(...)`, `tool(...)`, install source pinned to a
+   version, `sha256=` when known).
+2. `python3 tools/gen.py` regenerates `registry/registry.json`, the schema and
+   `docs/LANGUAGES.md`, and validates the cross references.
+3. Add an `ok` and a `bad` fixture under `tests/noclash/` and run it with the real image.
+4. `python3 tools/check-versions.py` compares every pinned version with the latest stable one.
 
-## 6. Convenciones
+## 6. Conventions
 
-- Código, identificadores y comentarios en inglés; la documentación en español. Comentarios
-  mínimos, `why:` para las decisiones no obvias ([docs/CODE_STYLE.md](docs/CODE_STYLE.md)).
-- Shell: `set -euo pipefail`, todo entrecomillado, compatible con Git Bash (sin opciones solo de
-  GNU sin alternativa), rutas mediante `qs_hostpath` antes de docker.
-- El contenedor de análisis se mantiene `--network none --read-only --cap-drop ALL
-  --security-opt no-new-privileges`; todo lo que necesite red ocurre al construir la imagen.
-- Mensajes de commit: Conventional Commits, ASCII, asunto de hasta 50 caracteres.
+- Code and the standard root files in English; minimal comments, `why:` for non-obvious decisions
+  ([docs/CODE_STYLE.md](docs/CODE_STYLE.md)).
+- Shell: `set -euo pipefail`, quote everything, Git Bash compatible (no GNU-only flags without a
+  fallback), paths through `qs_hostpath` before docker.
+- The analysis container stays `--network none --read-only --cap-drop ALL
+  --security-opt no-new-privileges`; anything that needs the network happens at image build.
+- Commit messages: Conventional Commits, ASCII, subject up to 50 characters.
 
-## 7. Publicar la suite
+## 7. Releasing the suite
 
 ```bash
 echo 2.6.0 > VERSION
@@ -104,4 +104,4 @@ python3 tests/unit/test_engine.py && bash tests/hooks/run.sh && python3 tools/ge
 cd .. && zip -qr code-quality-suite.zip code-quality-suite -x '*/__pycache__/*'
 ```
 
-Los usuarios actualizan con `git actualizar-suite` ([INSTALL.md](INSTALL.md), sección 6).
+Users update with `git actualizar-suite` ([INSTALL.md](INSTALL.md), section 6).

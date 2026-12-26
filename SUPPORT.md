@@ -1,18 +1,18 @@
-# Soporte
+# Support
 
 <!-- Convention: GitHub support resources (https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-file-for-support-resources). -->
 
-## Ayúdate tú primero
+## Help yourself first
 
-| Problema | Consulta |
+| Problem | Look at |
 | --- | --- |
-| un mensaje de un hook | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), [FAQ.md](FAQ.md) |
-| instalación, actualización | [INSTALL.md](INSTALL.md), sección 10 |
-| reglas, codificación, mensajes de commit | [docs/QUALITY-RULES.md](docs/QUALITY-RULES.md) |
-| ramas, versiones, releases | [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) |
-| agentes de IA y la pasarela | [docs/AI-SETUP.md](docs/AI-SETUP.md), [docs/AI-DEMO.md](docs/AI-DEMO.md) |
+| a message of a hook | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), [FAQ.md](FAQ.md) |
+| install, update | [INSTALL.md](INSTALL.md), section 10 |
+| rules, encoding, commit messages | [docs/QUALITY-RULES.md](docs/QUALITY-RULES.md) |
+| branches, versions, releases | [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) |
+| AI agents and the gateway | [docs/AI-SETUP.md](docs/AI-SETUP.md), [docs/AI-DEMO.md](docs/AI-DEMO.md) |
 
-## Qué reunir antes de preguntar
+## What to collect before asking
 
 ```bash
 suite="$(sed -n 's/^QUALITY_SUITE_DIR="\(.*\)"/\1/p' "$(git rev-parse --git-path hooks)/quality-suite.env")"
@@ -23,10 +23,8 @@ tail -n 50 ~/.config/code-quality-suite/install.log    # the last tools install
 QUALITY_LOG_LEVEL=DEBUG git commit                     # the failing commit, with every detail
 ```
 
-Quita contraseñas, claves y datos personales de los logs antes de enviarlos.
+Remove passwords, keys and personal data from logs before sending them.
 
-## Dónde preguntar
+## Where to ask
 
-Escribe al mantenedor indicado en [MAINTAINERS.md](MAINTAINERS.md), o abre una incidencia en las
-[GitHub Issues](https://github.com/Moffinguer/Code-Quality-Suite/issues) del repositorio. Problemas de
-seguridad: solo por [SECURITY.md](SECURITY.md).
+Write to the maintainer listed in [MAINTAINERS.md](MAINTAINERS.md), or open an issue in the [GitHub Issues](https://github.com/Moffinguer/Code-Quality-Suite/issues) of the repository. Security problems: [SECURITY.md](SECURITY.md) only.

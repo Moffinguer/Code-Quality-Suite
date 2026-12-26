@@ -1,37 +1,36 @@
-# Política de seguridad
+# Security policy
 
 <!-- Convention: GitHub security policy (https://docs.github.com/en/code-security/getting-started/adding-a-security-policy-to-your-repository). -->
 
-## Versiones soportadas
+## Supported versions
 
-| Versión | Soportada |
+| Version | Supported |
 | --- | --- |
-| 2.6.x | sí |
-| anteriores | no: actualiza con `git actualizar-suite` ([INSTALL.md](INSTALL.md)) |
+| 2.6.x | yes |
+| older | no: update with `git actualizar-suite` ([INSTALL.md](INSTALL.md)) |
 
-## Notificar una vulnerabilidad
+## Reporting a vulnerability
 
-No abras una incidencia pública ni publiques detalles. Escribe al mantenedor indicado en
-[MAINTAINERS.md](MAINTAINERS.md) con la versión de la suite (`cat VERSION`), los pasos para
-reproducirla y el impacto que esperas. Recibirás respuesta en <!-- qs:fill: response time, e.g. 5 working days -->,
-y acordamos la fecha de la corrección y la de la divulgación.
+Do not open a public issue or publish details. Write to the maintainer listed in
+[MAINTAINERS.md](MAINTAINERS.md) with the suite version (`cat VERSION`), the steps to reproduce,
+and the impact you expect. You get an answer within <!-- qs:fill: response time, e.g. 5 working days -->,
+and we agree the date of the fix and of the disclosure.
 
-## Cómo protege la suite tu código
+## How the suite protects your code
 
-| Area | Medida |
+| Area | Measure |
 | --- | --- |
-| Contenedor de análisis | `--network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp`, un contenedor desechable por comprobación (`--rm`), el usuario del host en Linux |
-| Acceso al repositorio | el árbol de trabajo solo en lectura-escritura durante un commit (formateo); el almacén de objetos en solo lectura; un push comprueba una copia exportada |
-| Red | solo al construir la imagen, cuando se instala un lenguaje por primera vez; las comprobaciones son sin conexión |
-| Cadena de suministro | cada herramienta y runtime fijado a una versión, apt desde una instantánea fechada de Ubuntu, bloqueo por digest de la imagen base, fijaciones `sha256=` donde se conocen; `tools/check-versions.py` revisa las actualizaciones |
-| Secretos | la puerta bloquea claves privadas (integrado) y formatos de secretos conocidos (Gitleaks); ningún secreto entra en una imagen ni en un Dockerfile |
-| Pasarela de IA | claves solo en `ai-stack/.env` (nunca commiteado); LiteLLM fijado a una etiqueta revisada (PyPI 1.82.7 y 1.82.8 estaban comprometidas) |
+| Analysis container | `--network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp`, a throw-away container per check (`--rm`), the host user on Linux |
+| Repository access | the work tree read-write only during a commit (formatting); the object store read-only; a push checks an exported copy |
+| Network | only at image build, when a language is installed for the first time; checks are offline |
+| Supply chain | every tool and runtime pinned to a version, apt from a dated Ubuntu snapshot, base image digest lock, `sha256=` pins where known; `tools/check-versions.py` reviews updates |
+| Secrets | the gate blocks private keys (built-in) and known secret formats (Gitleaks); no secret goes into an image or a Dockerfile |
+| AI gateway | keys only in `ai-stack/.env` (never committed); LiteLLM pinned to a reviewed tag (PyPI 1.82.7 and 1.82.8 were compromised) |
 
-## Reglas para código regulado
+## Rules for regulated code
 
-- El código regulado nunca va a niveles gratuitos ni a ningún servicio que entrene con los prompts:
-  solo modelos locales (`role-local`, Ollama) o endpoints de pago que no entrenen con ellos.
-- Una suscripción de Claude solo se usa dentro del cliente oficial de Claude Code.
-- Los niveles gratuitos y la demo de IA (`LITELLM_CONFIG=demo.yaml`) son solo para código publico o
-  inventado.
-- Nunca uses claves de API filtradas o publicas.
+- Regulated code never goes to free tiers or any service that trains on prompts: only local
+  models (`role-local`, Ollama) or paid endpoints that do not train on them.
+- A Claude subscription is used only inside the official Claude Code client.
+- Free tiers and the AI demo (`LITELLM_CONFIG=demo.yaml`) are for public or invented code only.
+- Never use leaked or public API keys.
