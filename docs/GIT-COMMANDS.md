@@ -282,54 +282,86 @@ origin) nothing else can be created in it. The commands below are described when
 
 ### git migracion
 
-- **Syntax:** `git migracion` (stub: not available yet; creates `<version>/MIGRATION`)
+- **Syntax:** `git migracion [<version>]`
+- **Does:** creates `<version>/MIGRATION` at `<version>/ORIGINAL` and checks it out. It goes first:
+  while it is open, nothing else of the version can be created. `git np <version> --migracion` does
+  the same when the version is created.
+- **Use it when:** the version starts by raising a language, framework or dependency version.
 - **Who:** human only.
 
 ### git docs
 
-- **Syntax:** `git docs` (stub: not available yet; creates `<version>/DOCS`)
+- **Syntax:** `git docs`
+- **Does:** creates `<version>/DOCS` at `<version>/ORIGINAL` and checks it out. It accepts `docs` and
+  `chore` commits on documentation files, and it is integrated last.
+- **Use it when:** the work of the version is in, and its documentation is left.
 - **Who:** human only.
 
 ### git refactor
 
-- **Syntax:** `git refactor` (stub: not available yet; creates `<node>/REFACTOR`)
+- **Syntax:** `git refactor`
+- **Does:** on `<node>/ORIGINAL`, creates `<node>/REFACTOR` and checks it out. The gate runs at level
+  `strict`; it does not accept `feat` nor `fix` commits.
+- **Use it when:** the code of the node must be reordered without changing what it does.
 - **Who:** lead and systems-analyst.
 
 ### git tests
 
-- **Syntax:** `git tests` (stub: not available yet; creates `<node>/TESTS`)
+- **Syntax:** `git tests`
+- **Does:** on `<node>/ORIGINAL`, creates `<node>/TESTS` and checks it out. It accepts `test` and
+  `chore` commits on test files.
+- **Use it when:** only tests are added or changed.
 - **Who:** lead and qa.
 
 ### git formatear
 
-- **Syntax:** `git formatear [paths]` (stub: not available yet; creates `<node>/FORMAT`)
+- **Syntax:** `git formatear [paths...]`
+- **Does:** on `<node>/ORIGINAL`, creates `<node>/FORMAT` with one commit `style: format <scope>`: the
+  output of the suite formatters over every file, or over the given ones. FORMAT is never rebased:
+  after the ORIGINAL moves, run the command again.
 - **Who:** human only.
 - **Gate:** the commits and pushes of a FORMAT branch are judged on whole files
   (`QS_GATE_SCOPE=full`); other branches judge the changed lines only.
 
 ### git spike
 
-- **Syntax:** `git spike` (stub: not available yet; creates `<node>/SPIKE`)
+- **Syntax:** `git spike`, `git spike --llevar <branch> <task>`
+- **Does:** on the ORIGINAL of an OT or deeper, creates `<node>/SPIKE`: a throw-away exploration that
+  is never integrated. `--llevar` takes the commits of a SPIKE branch to a new final `<node>/<task>`.
 - **Who:** anyone.
 
 ### git intentos / git elegir
 
-- **Syntax:** `git intentos <task> <N>`, `git elegir <task>` (stub: not available yet)
+- **Syntax:** `git intentos <task> <N> [--yes]`, `git elegir <task>`
+- **Does:** `intentos` turns the final `<task>` into a parent with N attempts (`ATTEMPT-1..N`), each in
+  its own worktree. `elegir` compares them (gate, tests, size), proposes one and waits for a person;
+  the chosen one lands on `<task>/ORIGINAL` as one squash commit and the attempts are deleted.
 - **Who:** lead; the human confirms.
 
 ### git revision
 
-- **Syntax:** `git revision <task>` (stub: not available yet; creates `<node>/REVIEW-<task>`)
+- **Syntax:** `git revision <task>`, `git revision --aplicar [<commit>...] [<task>]`,
+  `git revision --descartar [<task>]`
+- **Does:** creates `<node>/REVIEW-<task>` at the tip of the task, where the reviewer commits
+  proposals. `--aplicar` brings the chosen ones (or all) into the task; `--descartar` deletes the
+  branch. It is never integrated.
 - **Who:** reviewer, author.
 
 ### git cuarentena / git aceptar
 
-- **Syntax:** `git cuarentena <task>`, `git aceptar <c...> --a <branch>` (stub: not available yet)
+- **Syntax:** `git cuarentena <task>`, `git cuarentena --borrar <task> [--yes]`,
+  `git aceptar <commit>... --a <task>`
+- **Does:** creates `<node>/QUARANTINE-<task>` for code of an outside model: every commit carries
+  `Generated-by:` and passes the strict gate. `aceptar` brings the reviewed commits into the task with
+  a `Reviewed-by:` trailer. Both refuse a repository with regulated data.
 - **Who:** external-worker; lead or human.
 
 ### git checkpoint
 
-- **Syntax:** `git checkpoint "<msg>"` (stub: not available yet; local save points)
+- **Syntax:** `git checkpoint "<msg>"`, `git checkpoint --lista`, `git checkpoint --volver <n> [--force]`
+- **Does:** saves the work tree as one more commit of the local `<node>/CHECKPOINT-<task>`; the current
+  branch does not move and no hook runs. `--volver` makes the work tree equal to a point. Never
+  pushed; deleted when the task is integrated.
 - **Who:** any agent.
 
 ## 6. Sync and integrate
