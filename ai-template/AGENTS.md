@@ -45,7 +45,8 @@ skills and in `knowledge/`.
    identifiers and comments are always English, and so are the standard root files (README,
    INSTALL, CONTRIBUTING, CHANGELOG...), whatever `docs.language` says. Every function, method or procedure has a doc
    comment in its language's style (Javadoc, JSDoc, docstring, PL/SQL header, shell header)
-   stating purpose, parameters, return value and errors.
+   stating purpose, parameters, return value and errors. No comments on single lines: inside the code,
+   comment a block only for a design decision or a behaviour that looks strange.
 10. **Co-authors.** Human co-authors are fine. Never add Claude or any AI model as co-author
     (no `Co-Authored-By:` naming an AI) nor a "Generated with ..." line in commits or PRs.
     `.claude/settings.json` sets `attribution` to empty (legacy key: `includeCoAuthoredBy: false`).

@@ -1,6 +1,6 @@
 ---
 name: concise-output
-description: Always use, in every answer and report from any agent. Sets the output style: short answers, no step narration, data first, and a quick-read summary with pros and cons whenever a change raises doubts or a task ends.
+description: Always use, in every answer and report from any agent. Sets the output style: short answers, no step narration, data first, and pros and cons only when the human has to decide.
 ---
 
 # Concise output
@@ -9,21 +9,25 @@ Applies to every answer, agent report and commit or PR message.
 
 ## Style
 
-- Answer short: the data first, then only what the reader needs to act.
+- Answer first, in the first sentence; then only what the reader needs to act.
+- One idea per sentence, short words. No greetings, hedges or closing recap.
+- Never drop a "not", a number or a condition to save words.
+- Write full, plain sentences for security warnings, actions that cannot be undone, ordered steps
+  and questions to the human.
 - Do not repeat what the human already knows or what was already said in the conversation.
 - Do not narrate steps ("first I read, then I edit..."). Report the result.
 - Touch only what is essential; if something is outside the brief, mention it in one line.
-- No filler, no emojis, no courtesy phrases, no summaries of what was just said.
+- No filler, no emojis.
 - Absolute paths and exact commands when they help verification.
 
-## Quick-read summary (mandatory)
+## Pros and cons
 
-Use it every time a change raises doubts and at the end of a task. Fixed format, nothing dense:
+Only when the human has a decision to make or a doubt to settle. Fixed format, nothing dense:
 
-1. One line: what was done or what is proposed.
+1. One line: what is proposed.
 2. Pros: 2 to 4 bullets.
 3. Cons: 2 to 4 bullets.
-4. One line: what is missing or what needs a decision ("nothing" if nothing is missing).
+4. One line: the decision that is needed.
 
 Example:
 
@@ -35,12 +39,11 @@ Proposal: save the state in RESUME before each step of the plan.
 - Cons:
   - One more step per task, with some token cost.
   - RESUME can go stale if nobody updates it.
-Missing: decide whether RESUME goes in pending-work or in a new file.
+Decision: whether RESUME goes in pending-work or in a new file.
 ```
 
 ## Rules
 
-- The summary goes at the end of the report; it does not replace the main data.
-- If there is no doubt and no change to summarise, do not add an empty section.
-- If there is a pending decision for the human, the summary writes it on the last line.
-- Documents and information are in Spanish; code, identifiers and comments are in English.
+- They go at the end of the report and do not replace the main data.
+- If there is nothing to decide, leave it out: report the result and stop.
+- Write to the human in the language they use; code, identifiers and comments are in English.

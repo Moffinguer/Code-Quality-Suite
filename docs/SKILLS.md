@@ -27,8 +27,8 @@ reads. `scripts/ai-init.sh <repo>` creates them from `ai-template/`; existing fi
 | `dev-documents` | reading or writing the four `dev_documents/` files (RF, RNF, CU, CP ids): format, ID rules, who writes what |
 | `norms-review` | review a diff against the norms, the gate and the spec |
 | `lessons-learned` | record what went wrong so the next agent does not repeat it |
-| `minimal-change` | edit only what the task needs: no drive-by refactors or renames, note what is out of scope, check the diff before committing |
-| `concise-output` | every answer and agent report: short, no narration, the data first, and the fixed pros/cons summary when a change raises doubts or ends |
+| `minimal-change` | edit only what the task needs and write the least new code: no drive-by refactors or renames, note what is out of scope, check the diff before committing |
+| `concise-output` | every answer and agent report: short, no narration, the answer first, and pros and cons only when the human has to decide |
 | `visual-report` | at the end of a wave, a version or when the human asks for status: one compact visual of the tests prepared, the functions defined (grouped by prefix) and the general strategy, data from git |
 | `lean-resources` | every session and every agent: disconnect unneeded connectors and MCP, keep a live context summary in project memory, minimum external resources (network, docker images, cheapest model that works), read only what is needed, filter command output |
 | `shared-base` | when work waits for another branch: build a stable skeleton commit and cherry-pick it into every feature branch that needs it |

@@ -82,7 +82,7 @@ Rules that apply to every developer:
 - Push right after each commit, with a plain `git push origin HEAD:<final>`. Never force: if
   the push is refused because the parent moved, stop and report (the lead decides `git subir`).
 - Never `git integra`, `git merge`, `git pull` without `--rebase`, or push an ORIGINAL branch.
-- Doc comment on every function; English only.
+- Doc comment on every function, none on single lines; English only.
 - Full run when the project has shell or hook code: copy `git archive` output into a unique
   temporary directory, use a clean container image, install the tools, `chmod +x` the files
   with a shebang, run the unit tests, the generator checks and the hook tests (commands in

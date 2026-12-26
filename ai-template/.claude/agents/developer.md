@@ -16,7 +16,8 @@ your worktree: use the absolute paths the lead gave you. Then `git switch` to th
 branch named in the plan (the lead created it, for example with `git es`); if it does not
 exist, ask the lead.
 Follow the applicable norms. Write code, identifiers and comments in English, with a doc comment
-(Javadoc, JSDoc, docstring or the language's equivalent) on every function you add or change.
+(Javadoc, JSDoc, docstring or the language's equivalent) on every function you add or change;
+inside the code, comment a block only for a design decision or a behaviour that looks strange.
 After each edit the gate must pass (Claude Code runs it by itself;
 elsewhere run `bash <SUITE>/scripts/qs-run.sh <files>`); fix every finding. Add
 or update tests. Commit in small steps with ASCII Conventional Commits and `Norms: <ids>` in the

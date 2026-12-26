@@ -37,4 +37,4 @@ Use the base and the tip of the wave (`<base>` and `<tip>`). Do not touch the wo
 - Read-only: it creates no branches, commits or report files.
 - If a piece of data cannot be obtained (base or tip missing), say so in one line. Do not invent figures.
 - The figures are the ones git returns, not estimates.
-- At the end, the quick-read summary only if there is a doubt or a pending decision for the human.
+- At the end, the pros and cons only if there is a doubt or a pending decision for the human.

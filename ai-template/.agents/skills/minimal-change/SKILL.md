@@ -14,6 +14,16 @@ Each commit does one thing and its diff can be read in a minute.
 - Do not rename or move what was not requested, even if it looks better.
 - A behaviour change and a style change go in separate commits.
 
+## How much new code to write
+
+Before writing code, stop at the first step that solves the task:
+
+1. Is it needed at all? 2. Does the project already have it? 3. The standard library?
+2. The platform or framework? 5. A dependency already installed? 6. A single line?
+3. Only then, the smallest code that works.
+
+Never save on validation, error handling, security or accessibility.
+
 ## What to do with what is out of scope
 
 If you see something that could be better, or a bug that is not the task:
@@ -45,4 +55,4 @@ Bad: the same block, plus a "reorder imports", a rename of `tmp` to `nifTemporal
 
 ## Before declaring the task done
 
-Summarise the change in a few lines, with pros and cons, so the human can read it quickly. If you are unsure about the scope, ask before touching more.
+Summarise the change in a few lines, so the human can read it quickly. If you are unsure about the scope, ask before touching more.
