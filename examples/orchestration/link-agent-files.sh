@@ -13,7 +13,10 @@ cd "$ROOT"
 }
 
 # Claude Code: an import (no duplicated content).
-if [ ! -e CLAUDE.md ]; then printf '@AGENTS.md\n' > CLAUDE.md; echo "  CLAUDE.md -> @AGENTS.md"; fi
+if [ ! -e CLAUDE.md ]; then
+	printf '@AGENTS.md\n' >CLAUDE.md
+	echo "  CLAUDE.md -> @AGENTS.md"
+fi
 
 # Gemini CLI: symlink on Linux/Mac, copy on Windows.
 if [ ! -e GEMINI.md ]; then
