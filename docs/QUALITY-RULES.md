@@ -436,6 +436,15 @@ and secret scanning (`gitleaks`, `qs-private-key`) still cover generated files.
 The mark is a trust decision: it switches off format and lint for that file, so a change
 to `.gitattributes` is reviewed like code (`/.gitattributes` has a CODEOWNERS entry).
 
+## Secrets scan (`gitleaks`)
+
+Gitleaks runs once per run, over a temporary copy of the files of the run that keeps their
+repository paths. Each finding is reported as `path:line: secret found by rule <rule>`; its
+`.gitleaksignore` fingerprint is `path:rule:line`. The root `.gitleaksignore` and the
+`gitleaks:allow` comment apply. A `.gitleaks.toml` is not read by itself: name it in the tool's
+`args` (`--config .gitleaks.toml`). If the scan fails or times out, or a file cannot be copied,
+the files concerned fail.
+
 ## Levels
 
 | Level | Runs | Typical use |
