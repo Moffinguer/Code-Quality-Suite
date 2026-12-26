@@ -56,8 +56,10 @@ quarantine.
 
 | Case | Command | Who | Result |
 | --- | --- | --- | --- |
+| Check overlap with other branches: start of a task, before review, before `git integra` | `git solape [branch]` | anyone | exit 1: shared files listed |
+| Work in another folder at the same time | `git copia <task> [branch]` (`--lista`, `--borrar <task>`, `--persona on\|off`: skill `human-ai-modes`) | lead, or an agent leaving the main folder | `../<repo>-tasks/<task>` |
 | Sync my branch | `git subir` | anyone, own branch | rebased (final) or merged (`ORIGINAL`) and pushed |
-| Integrate a branch | from the main checkout: `git integra -m "<subject>" -m "<why>"` | lead, analyst, after the human's OK | one squash commit in the parent `ORIGINAL` |
+| Integrate a branch | from a copy, or the main folder with no person in it: `git integra -m "<subject>" -m "<why>"` | lead, analyst, after the human's OK | one squash commit in the parent `ORIGINAL` |
 | Close an OT | `git release` inside the OT | human | `<v>/<ot>/RELEASE` |
 | Close a version | `git changelog` (preview), `git release` on `<v>/ORIGINAL` | preview anyone; release human | `<v>/RELEASE` |
 | Publish a version | `git publicar --version <v>` | human | one commit and a tag on `develop` |

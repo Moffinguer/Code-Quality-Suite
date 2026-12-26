@@ -3,7 +3,7 @@ name: agent-orchestration
 description: >
   Use whenever the lead (main session) runs work with subagents - the atomic workflow (isolated
   branches per module, never stop, plan with the strongest model and delegate down to cheaper
-  ones), how many agents run at once, the check before a wave, the brief and report every
+  ones), how many agents run at once, worktrees and copies, the check before a wave, the brief and report every
   developer and qa agent uses, worktree confinement, push and integration rules, rebases and
   conflicts, helper branches, and how to resume agents after a usage-limit stop. Who may do what
   with branches is in team-flow.
@@ -38,15 +38,14 @@ many agents at once.
   developer per feature (final) branch**, respecting the phase dependencies of the spec.
 - Each file has exactly one owning final branch per wave. A second branch that needs the file
   waits for the next wave or asks the owner through the spec.
-- Check overlap across sibling branches and versions before starting: `git diff --name-only
-  <ORIGINAL>...<branch>` for each sibling must show no shared file. A file touched by two
-  versions has one owner version; the other rebases after it. Independent version trees run
-  concurrently and are joined with `git combinar` (human only).
-- Run **at most 3-4 agents at a time by default** (the human may raise it; usage runs out
-  fast). Critical path first: the item that blocks
+- Check overlap with `git solape <branch>` (exit 1: shared files) at the start of a task, before
+  review and before `git integra`. A file touched by two versions has one owner version; the
+  other rebases after it (`git combinar`, human only, joins them).
+- Run at most `agents.max` agents at a time (`.quality-rules.json`, default 4). When the human asks
+  in the chat for another number, write it there. Critical path first: the item that blocks
   others, then the next phase, then later versions. Queue the rest, with the agent id, in the
   shared status file (for example `docs/<version-or-ot>/STATUS.md`) and in the lead's memory.
-- Launch all independent developers of a wave in one message, each in its own worktree. QA
+- Launch all independent developers of a wave in one message, each in its own worktree or copy. QA
   runs in parallel with them.
 - The lead creates the branches (`git es` / `git nr`) and pushes them; agents never create,
   integrate or rename branches. Every branch follows the naming model of `branch-workflow`,
@@ -73,9 +72,12 @@ Every developer and qa agent gets a brief with these fields, in this order:
 
 Rules that apply to every developer:
 
-- Name the worktree branch `agent/<version>-<ot>-<final>` (local only, never pushed; push `HEAD:<final>`).
-- Stay inside the own worktree; never touch the main checkout. Base the worktree on
-  `origin/<final>` (`git fetch origin` first) and commit there.
+- Stay inside the own worktree or copy (`git copia <task> <final>`: a real clone with its own
+  hooks, index and rules); never touch the main folder. In a worktree, name the branch
+  `agent/<version>-<ot>-<final>` (local only), base it on `origin/<final>` (`git fetch origin`
+  first) and push `HEAD:<final>`; in a copy, work on `<final>` itself.
+- Before each edit and commit, never discard or commit changes that are not yours; stop when a
+  person and you changed the same file (skill `human-ai-modes`).
 - Gate with a stable image tag. Never rebuild or retag shared images; use own tags only.
 - Atomic Conventional Commits, ASCII, subject <= 50 characters, no AI co-author, no
   `--no-verify`. Commit WIP at each AC (see Resumability).
@@ -87,7 +89,7 @@ Rules that apply to every developer:
   temporary directory, use a clean container image, install the tools, `chmod +x` the files
   with a shebang, run the unit tests, the generator checks and the hook tests (commands in
   AGENTS.md), and read the results in full.
-- Finish with `git switch --detach` and the report.
+- Finish with `git switch --detach` (worktree) and the report.
 
 QA brief: probe every acceptance criterion by hand, edge cases, regressions, doc comments,
 duplication; the same full run; read-only on production code (tests only, plain push);
@@ -116,17 +118,19 @@ Work blocked by another feature: share a skeleton commit by cherry-pick (skill `
 
 - Every worktree's hooks and aliases run the scripts of the main checkout. Never rebase or
   resolve conflicts there: a half-resolved file breaks every agent's commit. Rebase and resolve
-  in a separate worktree (`git worktree add --detach <path>`), and push from there with
+  in a copy, or a separate worktree (`git worktree add --detach <path>`), and push from there with
   `git subir`.
-- Keep the main checkout on the latest integrated ORIGINAL (stable scripts), clean.
+- Keep the main checkout on the latest integrated ORIGINAL (stable scripts), clean, unless a
+  person is working there.
 
 ## Integration (lead)
 
-Integrate from the main checkout only, where the real `.quality-rules.json` is (a worktree may
-hold a generated default with another flow). Check the `"flow"` setting, run
-`git integra -m "<subject>" -m "<why>"`, check there is one parent (`git log -1 --format=%P`)
-and the trailers (`Commits:`, `Files:`, `Refs:`, `Squashed:`), then push. Before checking a
-branch out, free it from the finished agent's worktree (`git -C <worktree> switch --detach`).
+Integrate where the real `.quality-rules.json` is: the lead's copy, or the main folder when no
+person works there; never a bare worktree (it may hold a generated default with another flow).
+Run `git solape`, check the `"flow"` setting, run `git integra -m "<subject>" -m "<why>"`, check
+there is one parent (`git log -1 --format=%P`) and the trailers (`Commits:`, `Files:`, `Refs:`,
+`Squashed:`), then push. In the main folder, first free the branch from the finished agent's
+worktree (`git -C <worktree> switch --detach`).
 
 ## Helper branches (lead)
 
@@ -147,7 +151,7 @@ branch out, free it from the finished agent's worktree (`git -C <worktree> switc
   tip, dirty files, last step, in the shared status file.
 - Resume with `SendMessage` to the same agent id ("limit reset, continue from where you
   stopped"), or start a new agent that reads `docs/<ot>/<leaf>.md`; uncommitted work is still
-  in its worktree. Resume in priority order, 3-4 at a time.
+  in its worktree. Resume in priority order, `agents.max` at a time.
 
 ## Never
 

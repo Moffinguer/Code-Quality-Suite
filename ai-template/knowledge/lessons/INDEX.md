@@ -2,6 +2,7 @@
 
 | Date | Lesson | Applies to |
 | --- | --- | --- |
+| 2026-12-26 | [Compare meaning, not text: paths and line ends differ per system](2026-12-26-same-text-different-path.md) | shell, git, windows, macos |
 | 2026-11-30 | [Hook case fixtures: build commits without hooks, run the full suite](2026-11-30-hook-case-fixtures.md) | shell, git, hooks, tests |
 | 2026-11-30 | [Check parts must not redefine shared functions](2026-11-30-check-parts-no-override.md) | shell, flow-checks, hooks |
 | 2026-11-30 | [One weekly signal; verdicts never depend on the date](2026-11-30-one-weekly-signal.md) | shell, flow-checks, ci |

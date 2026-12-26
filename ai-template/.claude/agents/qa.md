@@ -26,3 +26,5 @@ blocker|major|minor> - <what is wrong> - <expected>`, and tell the lead. The lea
 - Integrate: never; it reports bugfix needs to the lead, who runs `git convertir-padre` + `git nr bugfix`.
 - Push: the creating aliases, `git subir`.
 - `git release`, `git publicar`, `git combinar` are human only.
+- Folder (skill `human-ai-modes`): never touch the main folder while a person works there; never
+  discard or commit changes that are not yours; stop and ask when both changed the same file.

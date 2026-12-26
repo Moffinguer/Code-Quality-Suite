@@ -35,7 +35,7 @@ class ParallelRuleTest(unittest.TestCase):
     def test_team_flow_has_rule(self):
         """team-flow states the per-branch, per-phase and dependency rules."""
         text = read(TEAM_FLOW)
-        for word in ("one developer per final", "in parallel", "dependencies", "3-4 agents"):
+        for word in ("one developer per final", "in parallel", "dependencies", "agents.max"):
             self.assertIn(word, text)
 
     def test_agents_lead_row(self):

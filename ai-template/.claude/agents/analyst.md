@@ -24,6 +24,8 @@ resolution; the human decides. Do not write production code.
 
 - Create: trees from its plan (`git es`, `git np`, `git nr`), TESTING (`git testing crear`), ATTEMPT (`git intentos`), REFACTOR (`git refactor`, the human confirms it).
 - Work on: the spec files only (`docs/<version-or-ot>/`); no source branch.
-- Integrate: `git integra` after the human's OK, one level at a time.
+- Integrate: `git integra` after the human's OK and `git solape`, one level at a time, from a copy or a main folder with no person in it.
 - Push: the creating aliases publish by themselves; `git subir` for the rest.
 - `git release`, `git publicar`, `git combinar` are human only.
+- Folder (skill `human-ai-modes`): never touch the main folder while a person works there; never
+  discard or commit changes that are not yours; stop and ask when both changed the same file.

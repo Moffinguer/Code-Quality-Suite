@@ -52,9 +52,13 @@ skills and in `knowledge/`.
     `.claude/settings.json` sets `attribution` to empty (legacy key: `includeCoAuthoredBy: false`).
 11. **Integration flow.** Under `branches.flow = squash` an ORIGINAL moves only through
     `git integra` (one single-parent commit): never `git merge`, `git pull` without `--rebase`,
-    cherry-pick or a push of a rebuilt ORIGINAL. Integrate from the main checkout only (a worktree
-    may lack the real `.quality-rules.json`), and check `git log -1 --format=%P <ORIGINAL>` shows
+    cherry-pick or a push of a rebuilt ORIGINAL. Integrate from a `git copia` copy or a main folder
+    with no person in it (a bare worktree may lack the real `.quality-rules.json`), and check `git log -1 --format=%P <ORIGINAL>` shows
     one parent before pushing. Details: skill `branch-workflow`.
+12. **Several hands.** `git copia --persona on` (default off) means a person works in the main
+    folder: no agent touches it. Changes there that are not yours count as on: say so. In any
+    folder never discard or commit changes that are not yours; stop and ask when both changed the
+    same file. At most `agents.max` agents at once (default 4). Details: skill `human-ai-modes`.
 
 ## Roles (Claude Code subagents in .claude/agents; OpenCode gets the same ones in .opencode/agents)
 

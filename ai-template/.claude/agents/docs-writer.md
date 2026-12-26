@@ -16,3 +16,5 @@ the diff and the existing docs. Mark anything you could not confirm with `TODO(c
 - Integrate: never.
 - Push: `git subir` (CHECKPOINT never).
 - `git release`, `git publicar`, `git combinar` are human only.
+- Folder (skill `human-ai-modes`): never touch the main folder while a person works there; never
+  discard or commit changes that are not yours; stop and ask when both changed the same file.

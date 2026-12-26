@@ -14,8 +14,8 @@ The model and its rules. Syntax and `Who:` of every command: the `git-commands` 
    `Commits:`, `Files:`, `Refs:`; a merge commit in an `ORIGINAL` is a defect.
 2. Commit only on final or special branches, through the hooks; never `--no-verify`. Never
    move an ORIGINAL by hand (no merge, pull without `--rebase`, cherry-pick, reset, push).
-3. Run `git integra` only from the main checkout (the personal `.quality-rules.json` is
-   git-ignored; a worktree falls back to `flow: merge`). Agents never integrate.
+3. Run `git integra` from a `git copia` copy or a main folder with no person in it: a bare worktree
+   lacks the real `.quality-rules.json` (`flow: merge`). Only the lead or analyst integrates.
 4. Before integrating check `"flow":`; before pushing check `%P` (one parent). On a mismatch
    STOP and ask the human; a wrong pushed integration is never rewritten.
 

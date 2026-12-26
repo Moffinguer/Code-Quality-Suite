@@ -19,3 +19,5 @@ credentials or personal data into a prompt.
 - Integrate: never.
 - Push: the creating alias, `git subir`.
 - `git release`, `git publicar`, `git combinar` are human only.
+- Folder (skill `human-ai-modes`): never touch the main folder while a person works there; never
+  discard or commit changes that are not yours; stop and ask when both changed the same file.

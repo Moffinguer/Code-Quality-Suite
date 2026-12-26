@@ -3,7 +3,7 @@ name: human-ai-modes
 description: >-
   Use at the start of every new feature or version: ask the human how it will be built -
   full-auto AI or shared with human developers - and plan the branches and hand-offs for
-  that mode
+  that mode; also when a person and agents work on the repository at the same time
 ---
 
 # Human-AI modes
@@ -26,6 +26,18 @@ Never assume a mode. Wait for the answer and record it in the plan.
   - pain points: parts of the code that are fragile, slow or often broken;
   - test cases worth testing by humans: manual, exploratory or judgment-based;
   - business situations where the change can break: real cases the tests may miss.
+
+## Folders: a person and agents at once (both modes)
+
+- `git copia --persona on|off`: a person is working in the main folder. Default off.
+- Off: one agent may use the main folder. On: no agent touches it; that agent moves to a copy.
+- Changes in the main folder that are not yours: act as if it were on, and say so.
+- Every other agent works in its own worktree or copy: `git copia <task> [branch]` makes a clone
+  in `../<repo>-tasks/<task>`. `git copia --lista` shows them; `git copia --borrar <task>` removes
+  one (it refuses unsaved or unpushed work: never delete the folder by hand).
+- A person may open an agent's copy and commit on its branch. Before each edit and commit, the
+  agent looks for changes that are not its own (`git status`, `git log`), never discards or
+  commits them, and stops to ask when both changed the same file.
 
 ## Mode A steps
 

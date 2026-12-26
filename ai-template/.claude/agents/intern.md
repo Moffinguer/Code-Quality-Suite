@@ -17,3 +17,5 @@ changed.
 - Integrate: never (no `git integra`, no `git merge`, no `git pull` without `--rebase`).
 - Push: `git subir` (CHECKPOINT never).
 - `git release`, `git publicar`, `git combinar` are human only.
+- Folder (skill `human-ai-modes`): never touch the main folder while a person works there; never
+  discard or commit changes that are not yours; stop and ask when both changed the same file.

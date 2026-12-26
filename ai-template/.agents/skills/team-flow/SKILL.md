@@ -41,10 +41,9 @@ CHECKPOINT, plus TESTING. The creating aliases push by themselves (`publish_on_c
 2. **Analyst** (opus). Writes `spec.md` and `plan.md` (the tree for `git es -n`, one
    task per final branch). **Human checkpoint: approve the spec, then the plan.** Then the tree
    is created (`git es`, or `git np` / `git nr`).
-3. **Developers**, one per final branch, each in its own worktree (`developer`, sonnet; other
-   models only for non-regulated data). Give each the branch, task and absolute paths. Once the
-   human approves the spec, the lead creates the tree and launches **one developer per final
-   branch**, all branches of the current phase in parallel (see "Parallel development").
+3. **Developers** (`developer`, sonnet; other models only for non-regulated data). Once the human
+   approves the spec, the lead creates the tree and launches **one developer per final branch**,
+   the current phase in parallel, each with its branch, task and absolute paths.
 4. **Gate before review.** Each developer runs the gate and lets the hooks pass (`git subir`).
 5. **QA** writes findings to `<req>/bugfix.md` and never edits production code. Bugfix loop,
    run by the lead: `git convertir-padre` (`<final>` -> `<final>/ORIGINAL`), then
@@ -52,12 +51,12 @@ CHECKPOINT, plus TESTING. The creating aliases push by themselves (`publish_on_c
    `<final>/bugfix`; qa reviews again until it finds nothing; then the `reviewer` gives its
    verdict. Branches are on origin (publish on create): `git convertir-padre` renames them
    there too and asks the human only if the lease fails.
-6. **Integration**, bottom-up, one level at a time, one squash per level (`Commits:`,
-   `Files:` in the body): `git integra -m "<subject>" -m "<why>"`. **Human checkpoint:
-   approve each merge.** `git release` (OT RELEASE, version RELEASE), `git publicar` and
-   `git combinar` are human only; `git limpiar-unmerged` cleans what a release set aside.
-   Integrate only from the main checkout (it holds the real `.quality-rules.json`): check `"flow":`
-   before, and `git log -1 --format='%P' <ORIGINAL>` (one parent) before pushing.
+6. **Integration**, bottom-up, one level at a time, one squash per level (`Commits:`, `Files:` in
+   the body): `git integra -m "<subject>" -m "<why>"`, from a copy or a main folder with no person
+   in it (both hold the real `.quality-rules.json`), never a bare worktree. Check `"flow":` before,
+   `git log -1 --format='%P' <ORIGINAL>` (one parent) before pushing. **Human checkpoint: approve
+   each merge.** `git release` (OT RELEASE, version RELEASE), `git publicar` and `git combinar` are
+   human only; `git limpiar-unmerged` cleans what a release set aside.
 7. **Merge conflicts.** The `analyst` suggests a resolution; the human decides.
 
 ## Rules every agent follows here
@@ -65,16 +64,17 @@ CHECKPOINT, plus TESTING. The creating aliases push by themselves (`publish_on_c
 - Read the requirement files first; code, identifiers and comments in English with doc comments.
 - Commits: Conventional, ASCII, subject <= 50 characters; never an AI co-author, never
   `--no-verify`. Regulated data only to local models or paid no-training endpoints.
-- Developers never merge into an ORIGINAL; only the lead and the analyst integrate.
 - A bug found in a released version: first `git bug-conocido "<where>" "<symptom>"` (the row in
   `KNOWN_BUGS.md` reaches every open branch), then the fix commits; the fix updates the row.
 
 ## Parallel development
 
-- The lead plans; each agent gets one final branch, never two on one; at most 3-4 agents at once.
+- The lead plans; each agent gets one final branch, never two on one; at most `agents.max` agents at
+  once (`.quality-rules.json`, default 4; the human can change it from the chat).
 - A phase starts only when the branches it depends on are integrated; never launch a developer
   on a branch whose dependencies are not integrated.
-- If the agent tools confine an agent to its own worktree, it commits there based on
-  `origin/<final>` and pushes `HEAD:<final>`; it never creates or renames branches.
-- Every branch follows the naming model, even local-only ones; delete helper branches after use.
-- Before a release, audit every branch: integrated -> delete; needed -> integrate or `unmerged/`.
+- Each agent works in its own worktree or copy (`git copia <task> <final>`). A person in the main
+  folder, or changes that are not yours: skill `human-ai-modes`.
+- `git solape` (files shared with other branches): start of a task, before review and `git integra`.
+- An agent confined to a worktree commits based on `origin/<final>` and pushes `HEAD:<final>`.
+  Agents never create or rename branches; every branch follows the naming model.
