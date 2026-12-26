@@ -10,6 +10,4 @@ Status: `open`; `fixing: <branch>`; `deferred: <version>`.
 
 | Date | Where | Symptom | Status |
 | --- | --- | --- | --- |
-| 2026-11-15 | gate, other temp-copy tools | juliaformatter, mh-style, bicep-format, ktlint, rubocop, sqlfluff... may lose project config in check mode | deferred: documented in TROUBLESHOOTING |
-| 2026-11-14 | first push to GitHub | pre-push found 328 pre-existing gate findings in 268 files | deferred: baseline cleanup 6.1.x |
-| 2026-11-22 | `git publicar --version` | the develop commit and the tag were made locally but origin kept the old state | open: not reproduced |
+| 2026-11-14 | first push to GitHub | old code still has gate findings (268 files at first, about 40 now); a push only judges changed lines | deferred: 8.2.0 |

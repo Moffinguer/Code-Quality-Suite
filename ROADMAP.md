@@ -1,64 +1,53 @@
 # Roadmap
 
-Ideas and goals for the suite. They are not tied to a version; planned work lives in each
-version's spec and the changelog records what shipped.
+What comes after the current version, in order. The order and the contents of a version can change
+until its spec is approved; the changelog records what shipped.
 
-## Branch model and releases
+## 8.2.0: a faster gate with current tools
 
-- Temporary branch cleanup: `git integra` deletes finals at once; `git release` audits the tree.
+- ShellCheck in parallel and Gitleaks in one pass: 113 s to 26 s on 333 files in a prototype.
+- Lint and format rules, and tool versions, brought up to date: a study of the catalogue first, then
+  one branch per language, the languages in use before the rest.
+- A formatter for JSP and PL/SQL, if that study finds a reliable one.
+- The `sha256` of every download of the catalogue is pinned.
+- `.quality-tests`: the fast tests on push, all of them in CI.
+- Engine: `detect_languages` skips files whose language is already known.
+- Last, the cleanup of the findings in old code (about 40 files), with the new rules.
+
+## 8.3.0: branch types
+
+- HOTFIX: born from `main`, closes a patch version and goes back to `main` and `develop`.
+- BUG branches born from `develop`; REPRO to reproduce a defect; BACKPORT to take a fix to an older
+  version.
+- `snapshot`, `beta` and `experimental` branches.
 - `FEAT_` and `BUG_` branches outside the version trees, gathered into a version on demand.
-- HOTFIX, REPRO and BACKPORT branches (decide the main-branch policy first).
-- Discuss new branch types: snapshot, beta, experimental.
-- Overlap detector `git solape`, if it is not built yet.
-- Extra Conventional Commit types beyond the current set.
-- Forge integration (set aside 2026-12-21 as overkill for now): issues, milestones and Projects per OT and feature, on top of the 8.0.0 forge layer; research and MVP in [docs/research/forge-github.md](docs/research/forge-github.md).
-- Hybrid flow (`branches.flow: hybrid`), after the 7.1.1, 7.2.1 and 8.0.0 versions in flight are integrated: squash only the leaves (each task final is one commit) and cross every boundary to its ORIGINAL with `merge --no-ff` (module, OT, version, develop), so the graph shows where every change came from even after the branches are deleted, and `git log --first-parent` lists one entry per component, OT or version; tags mark when a version reached develop and main. Needs `git integra`, `git publicar`, `git release` and the FG4/G1 checks adapted.
-- Real Maven repository trial of the release flow: `pom.xml` version and the merge driver.
+- `git solape`: warns when two open branches change the same file.
+- The DOCS branch writes the changelog.
+- More Conventional Commit types, if their study finds one worth adding.
+- Trial of the release flow on a small Maven repository: `pom.xml` version and the merge driver.
 
-## Quality gate
+## 8.4.0: agents
 
-- Test battery in the hooks (`.quality-tests`): fast set on pre-push, full run in CI.
-- Baseline cleanup of the findings the gate already reports on old code.
-- Other temp-copy tools in check mode.
-- Formatters for JSP and PL/SQL when a reliable one exists.
-- Engine: `detect_language` skips files whose language is already detected.
-- Pilot: one branch per language that rewrites linter and formatter configs from community ones.
-- Pilot: BUG_ branches for open known bugs.
-- Deferred work: `refactor_tests` and `format_branch`.
-- Retrospective: novelty, gaps, more quality levels, own tools and parsers.
+- One clone per task in `<repo>-tasks/`, with a number of agents that is a setting and can be changed
+  from the chat; agents that touch the same file are told about each other.
+- A model catalogue in a plain file that is easy to reorder, and a way to change the provider.
+- Regulated data goes only to local models or to paid endpoints that do not train on it.
+- Shorter instructions: the skills that only agents read, in a more compact language.
+- Optional tools, off by default: Skylos (it only warns), Graphify, Archify diagrams.
+- An optional local converter of shared files (PDF, Word) to Markdown.
+- Client notifications reach `knowledge/` by themselves, and the skills read them from there.
+- OpenCode and the model gateway at the same level as Claude Code.
 
-## AI and agents
+## 9.0.0: hybrid flow
 
-- Parallel agents and prompt engineering.
-- Agent support beyond Claude Code: OpenCode, other models, the gateway and the AI-stack DB.
-- AI layer ([docs/AI-SETUP.md](docs/AI-SETUP.md)): feed client notifications into the inbox.
-- Skills that read the knowledge inbox once it is fed.
-- LangGraph flywheel [step 4](docs/KNOWLEDGE-FLYWHEEL.md): triage, worker, gate, lessons.
-- Micro-task orchestration: the lead plans atomic tasks for cheap agents, one test run per batch.
-- Agent hierarchy by change risk, with paid models only at the top levels.
-- A model catalog in a database, so models are defined and reordered without editing YAML.
-- Every session of the AI setup uses the ponytail and caveman plugins.
-- Plugins that call models from other platforms, to improve performance and cost.
-- A project-memory tool or plugin so agents keep the project state across sessions.
-- A Claude-integrated tool or plugin that converts every shared file to Markdown.
+- `branches.flow: hybrid`: a finished task is one squash commit, and every level above it (module, OT,
+  version, `develop`) joins with `merge --no-ff`. The graph then shows where each change came from
+  after its branch is deleted, and `git log --first-parent` lists one entry per component. It needs
+  `git integra`, `git release`, `git publicar` and the checks FG4 and G1 adapted.
+- One command that combines the prepared versions and publishes them.
 
-## Forge and CI
+## Later
 
-- Rulesets and remote hook checks on the server side.
-- Forge integration, GitHub first: one provider module per forge; unknown hosts stay off.
-- Project view per version, an issue per feature branch, a milestone per version.
-- Research the GitHub API limits first.
-- Server-side checks of the branch model and repository files in Azure DevOps pipelines.
-
-## Platforms and install
-
-- Full Linux, Windows and macOS support.
-- Central config folder per machine, symlinked into each repo (copy if symlinks are blocked).
-- Windows 11 install per [INSTALL.md](INSTALL.md): check whether hooks become symlinks or stubs.
-- Image cleanup that keeps the images in use; `rules_upgrade` runs it.
-- Pin the `sha256` of every download once the first real build prints them.
-
-## Documentation
-
-- Changelog writer chain: DOCS writes the changelog.
-- Full user manual.
+- LangGraph flywheel ([step 4](docs/KNOWLEDGE-FLYWHEEL.md)): triage, worker, gate, lessons.
+- Study: more quality levels, and tools and parsers of our own.
+- An experiment line in parallel with `develop` (`nightly`).
