@@ -7,7 +7,7 @@ description: Use when the main session runs a version or work order (OT) with th
 
 The main session is the lead and the **business analyst**: Claude Code subagents cannot start
 other subagents, so only the main session delegates. The branch model is `branch-workflow`;
-command syntax and `Who:` lines are in `git-commands` (`git ayuda <cmd>`).
+command syntax and `Who:` lines are in `git-commands` (`git ayuda <cmd>`); case -> branch: `which-branch`.
 
 ## Shared context (git-ignored: only in the main worktree)
 
