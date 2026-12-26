@@ -115,8 +115,21 @@ class SplitTools(unittest.TestCase):
             with (
                 mock.patch.dict(os.environ, {"QS_JOBS": value}),
                 mock.patch.object(runner.os, "cpu_count", return_value=cpus),
+                mock.patch.object(runner, "CGROUP_CPU_MAX", os.path.join(self.root, "none")),
             ):
                 self.assertEqual(runner.max_jobs(), want)
+
+    def test_cpu_quota_of_the_container(self):
+        """A CPU quota lowers the count; no quota keeps it."""
+        path = os.path.join(self.root, "cpu.max")
+        for text, want in (("400000 100000", 4), ("50000 100000", 1), ("max 100000", 8)):
+            with open(path, "w", encoding="ascii") as fh:
+                fh.write(text + "\n")
+            with (
+                mock.patch.object(runner.os, "cpu_count", return_value=8),
+                mock.patch.object(runner, "CGROUP_CPU_MAX", path),
+            ):
+                self.assertEqual(runner.cpu_count(), want)
 
     def test_limit_is_shared_by_all_callers(self):
         """Processes started from different threads never exceed the limit."""

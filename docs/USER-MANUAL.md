@@ -22,7 +22,7 @@ live in the references:
   fix it. Never use `--no-verify`.
 - The quality gate runs inside a container image that the suite builds, so Docker must be
   running.
-- The gate runs several tools at once: as many processes as CPUs, at most 16. `QS_JOBS=<n>`
+- The gate runs several tools at once: one process per CPU of the container, at most 16. `QS_JOBS=<n>`
   in the environment of the engine sets another limit (`QS_JOBS=1`: one at a time).
 
 ## 1. Clean install

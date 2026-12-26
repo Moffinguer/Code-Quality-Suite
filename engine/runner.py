@@ -35,6 +35,23 @@ ROLE_ORDER = {"syntax": 0, "marker": 1, "format": 2, "lint": 3, "deep": 4}
 CONFIG_SUFFIXES = (".cfg", ".ini", ".json", ".jsonc", ".toml", ".yaml", ".yml")
 
 MAX_JOBS = 16
+CGROUP_CPU_MAX = "/sys/fs/cgroup/cpu.max"
+
+
+def cpu_count():
+    """CPUs this process may use.
+
+    Returns:
+        int: the CPU count, lowered to the CPU quota of the container (cgroup v2) when it has one.
+    """
+    cpus = os.cpu_count() or 1
+    try:
+        with open(CGROUP_CPU_MAX, encoding="ascii") as fh:
+            quota, period = fh.read().split()
+        return max(1, min(cpus, int(quota) // int(period)))
+    except (OSError, ValueError, ZeroDivisionError):
+        # why: no cgroup file outside Linux containers, and "max" means no quota
+        return cpus
 
 
 def max_jobs():
@@ -46,7 +63,7 @@ def max_jobs():
     wanted = os.environ.get("QS_JOBS", "").strip()
     if wanted.isdecimal() and int(wanted) > 0:
         return int(wanted)
-    return min(os.cpu_count() or 1, MAX_JOBS)
+    return min(cpu_count(), MAX_JOBS)
 
 
 # why: one limit for the whole process: languages and the groups of a split tool all take their
