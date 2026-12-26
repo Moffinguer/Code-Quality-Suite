@@ -66,7 +66,7 @@ come in later versions: do not add them ad hoc.
 ## Who writes what
 
 - Analyst: Requirements.md, and the use cases and matrix of Functional_Design.md.
-- Systems analyst or developer: the module sections of Technical_Design.md.
+- Analyst or developer: the module sections of Technical_Design.md.
 - QA: Tests.md (one CP per acceptance criterion or CU flow; update `Status:` after each run).
 - Everyone: read the CU ids of your task before coding.
 

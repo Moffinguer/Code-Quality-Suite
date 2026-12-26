@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews a finished task or branch against the spec of the systems-analyst, the norms and the quality gate before it is integrated, once qa finds nothing. It edits only REVIEW-<task> branches.
+description: Reviews a finished task or branch against the spec of the analyst, the norms and the quality gate before it is integrated, once qa finds nothing. It edits only REVIEW-<task> branches.
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: opus
 skills: [norms-review, norms, quality-gate]

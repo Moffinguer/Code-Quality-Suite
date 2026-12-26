@@ -1,6 +1,6 @@
 ---
 name: team-flow
-description: Use when the main session runs a version or work order (OT) with the agent team - business analyst (main session), systems-analyst, developers in worktrees, qa bugfix loop and bottom-up integration with human approval. Defines who does what, in which order, which branches each role may create, work on, integrate and push, and where the shared context lives.
+description: Use when the main session runs a version or work order (OT) with the agent team - business analyst (main session), analyst, developers in worktrees, qa bugfix loop and bottom-up integration with human approval. Defines who does what, in which order, which branches each role may create, work on, integrate and push, and where the shared context lives.
 ---
 
 # Team flow
@@ -14,7 +14,7 @@ command syntax and `Who:` lines are in `git-commands` (`git ayuda <cmd>`); case 
 - `dev_documents/` (repo root as fallback): `Requirements.md`, `Functional_Design.md`,
   `Technical_Design.md`, `Tests.md`; written by the human.
 - `docs/<version-or-ot>/`: `spec.md`, `plan.md`, optional `<branch-leaf>.md`; written by the
-  systems-analyst and developers. `docs/<version-or-ot>/<req>/bugfix.md`: qa findings.
+  analyst and developers. `docs/<version-or-ot>/<req>/bugfix.md`: qa findings.
 - Ignored folders do not exist in other worktrees: pass every agent their **absolute paths**.
 
 ## Who may do what with branches
@@ -22,7 +22,7 @@ command syntax and `Who:` lines are in `git-commands` (`git ayuda <cmd>`); case 
 | Role | Create | Work on | Integrate | Push |
 | --- | --- | --- | --- | --- |
 | lead | trees (`git np`, `git nr`, `git es`, `git nv`, `git convertir-padre`), TESTING, ATTEMPT, REFACTOR, TESTS, SPIKE | any branch | `git integra` after the human's OK; `git aceptar` | creating aliases, `git subir` |
-| systems-analyst | trees (`git es`, `np`, `nr`), TESTING, ATTEMPT, REFACTOR | spec files only | `git integra` after the human's OK | creating aliases |
+| analyst | trees (`git es`, `np`, `nr`), TESTING, ATTEMPT, REFACTOR | spec files only | `git integra` after the human's OK | creating aliases |
 | developer | CHECKPOINT-<task> | its final branch or ATTEMPT-<n> | never | `git subir` (CHECKPOINT never pushed) |
 | qa | TESTS, REVIEW-<task> | TESTS, REVIEW-<task> | never; reports bugfix needs | creating aliases, `git subir` |
 | reviewer | REVIEW-<task> | REVIEW-<task> only | never | creating alias, `git subir` |
@@ -37,8 +37,8 @@ CHECKPOINT, plus TESTING. The creating aliases push by themselves (`publish_on_c
 ## Steps
 
 1. **Business analyst (main session).** Read `dev_documents/`; pass requirements to the
-   `systems-analyst`.
-2. **Systems analyst** (opus). Writes `spec.md` and `plan.md` (the tree for `git es -n`, one
+   `analyst`.
+2. **Analyst** (opus). Writes `spec.md` and `plan.md` (the tree for `git es -n`, one
    task per final branch). **Human checkpoint: approve the spec, then the plan.** Then the tree
    is created (`git es`, or `git np` / `git nr`).
 3. **Developers**, one per final branch, each in its own worktree (`developer`, sonnet; other
@@ -58,14 +58,14 @@ CHECKPOINT, plus TESTING. The creating aliases push by themselves (`publish_on_c
    `git combinar` are human only; `git limpiar-unmerged` cleans what a release set aside.
    Integrate only from the main checkout (it holds the real `.quality-rules.json`): check `"flow":`
    before, and `git log -1 --format='%P' <ORIGINAL>` (one parent) before pushing.
-7. **Merge conflicts.** The `systems-analyst` suggests a resolution; the human decides.
+7. **Merge conflicts.** The `analyst` suggests a resolution; the human decides.
 
 ## Rules every agent follows here
 
 - Read the requirement files first; code, identifiers and comments in English with doc comments.
 - Commits: Conventional, ASCII, subject <= 50 characters; never an AI co-author, never
   `--no-verify`. Regulated data only to local models or paid no-training endpoints.
-- Developers never merge into an ORIGINAL; only the lead and the systems-analyst integrate.
+- Developers never merge into an ORIGINAL; only the lead and the analyst integrate.
 - A bug found in a released version: first `git bug-conocido "<where>" "<symptom>"` (the row in
   `KNOWN_BUGS.md` reaches every open branch), then the fix commits; the fix updates the row.
 

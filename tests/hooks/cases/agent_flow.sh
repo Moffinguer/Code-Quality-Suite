@@ -16,7 +16,7 @@ line() {
 }
 
 # AF1/AF2: the four lines in each of the 7 agents, the human-only line, and the matrix content.
-for r in systems-analyst developer qa reviewer docs-writer intern external-worker; do
+for r in analyst developer qa reviewer docs-writer intern external-worker; do
 	grep -qx '## Branches' "$A/$r.md" || fail "AF1 $r has no ## Branches"
 	for l in Create "Work on" Integrate Push; do line "$A/$r.md" "$l" >/dev/null; done
 	grep -q 'human only' "$A/$r.md" && grep -F 'git release' "$A/$r.md" | grep 'git publicar' >/dev/null &&
@@ -30,8 +30,8 @@ line "$A/qa.md" Create | grep TESTS >/dev/null && line "$A/qa.md" Create | grep 
 line "$A/reviewer.md" Create | grep REVIEW >/dev/null && ok "AF1 reviewer" || fail "AF1 reviewer"
 line "$A/external-worker.md" Create | grep QUARANTINE >/dev/null &&
 	line "$A/external-worker.md" Create | grep regulated >/dev/null && ok "AF1 external-worker" || fail "AF1 external-worker"
-line "$A/systems-analyst.md" Create | grep 'git es' >/dev/null &&
-	line "$A/systems-analyst.md" Integrate | grep "human's OK" >/dev/null && ok "AF1 systems-analyst" || fail "AF1 systems-analyst"
+line "$A/analyst.md" Create | grep 'git es' >/dev/null &&
+	line "$A/analyst.md" Integrate | grep "human's OK" >/dev/null && ok "AF1 analyst" || fail "AF1 analyst"
 
 # AF3: tools.
 grep -q '^tools:.*Write, Edit' "$A/reviewer.md" && grep -q '^tools:.*Bash' "$A/docs-writer.md" &&
@@ -71,19 +71,19 @@ oc="$R/.opencode/agents"
 # Arguments: $1 agent name (file under $oc without .md), $2 command pattern of the row, $3 allow or
 # deny. Return: 0 when the exact row "    \"PATTERN\": VALUE" is in the file, 1 otherwise.
 has() { grep -qxF -- "    \"$2\": $3" "$oc/$1.md"; }
-for r in systems-analyst developer qa reviewer docs-writer intern external-worker; do
+for r in analyst developer qa reviewer docs-writer intern external-worker; do
 	grep -qx '## Branches' "$oc/$r.md" || fail "AF6 $r copy lacks Branches"
 done
 ! grep -q 'edit: deny' "$oc/reviewer.md" && ! grep -q 'shell: deny' "$oc/docs-writer.md" || fail "AF6 deny edit/shell"
 for c in "git integra*" "git np*" "git nr*" "git convertir-padre*" "git push*"; do has developer "$c" deny || fail "AF6 developer $c"; done
 has developer "git checkpoint*" allow && has qa "git tests*" allow && has reviewer "git revision*" allow &&
 	has external-worker "git cuarentena*" allow || fail "AF6 allow rows"
-for c in "git es*" "git np*" "git nr*" "git integra*"; do has systems-analyst "$c" allow || fail "AF6 analyst $c"; done
-for r in developer qa reviewer docs-writer intern external-worker systems-analyst; do
+for c in "git es*" "git np*" "git nr*" "git integra*"; do has analyst "$c" allow || fail "AF6 analyst $c"; done
+for r in developer qa reviewer docs-writer intern external-worker analyst; do
 	for c in "git release*" "git publicar*" "git combinar*" "git push --no-verify*"; do has "$r" "$c" deny || fail "AF6 $r $c"; done
 done
 ok "AF6 OpenCode copies: sections and permission.bash"
 
 # AF7: templates.
-! grep 'systems-analyst |' "$SUITE/ai-template/AGENTS.md" | grep 'creates branches' >/dev/null &&
+! grep 'analyst |' "$SUITE/ai-template/AGENTS.md" | grep 'creates branches' >/dev/null &&
 	! grep -q 'only on a branch NOT on origin' "$SUITE/ai-template/CLAUDE.md" && ok "AF7 role rows" || fail "AF7"

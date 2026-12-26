@@ -36,17 +36,18 @@ echo "[ai-sync] $(find "$src" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') skill
 # agent: the git command matrix (role-scoped commands allowed to their roles, human-only ones
 # denied to everyone) and the PG1 GitHub allow and deny lists. OpenCode applies the last matching
 # pattern, so denies come last.
-# AGENT is the file name without .md; systems-analyst acts as the lead. No errors.
+# AGENT is the file name without .md; analyst acts as the lead. No errors.
 oc_bash_rules() {
-	local me="$1" lead=deny c
-	[ "$me" = systems-analyst ] && lead=allow
+	local me="$1" lead=deny confirm=deny c
+	[ "$me" = analyst ] && lead=allow confirm=ask
 	# rule PATTERN VERDICT: print one permission.bash entry of the OpenCode agent file.
-	# Arguments: $1 command pattern; $2 the verdict (allow or deny). Returns: 0. Errors: none.
+	# Arguments: $1 command pattern; $2 the verdict (allow, ask or deny). Returns: 0. Errors: none.
 	rule() { printf '    "%s": %s\n' "$1" "$2"; }
 	rule "git checkpoint*" allow
 	rule "git spike*" allow
 	for c in "git intentos*" "git testing*" "git aceptar*" "git push*" "git integra*" \
 		"git convertir-padre*" "git es*" "git np*" "git nr*" "git nv*"; do rule "$c" "$lead"; done
+	rule "git refactor*" "$confirm"
 	case "$me" in
 	reviewer | qa) rule "git revision*" allow ;;
 	developer)
@@ -64,7 +65,7 @@ oc_bash_rules() {
 	*) rule "git cuarentena*" "$lead" ;;
 	esac
 	for c in "git release*" "git publicar*" "git combinar*" "git migracion*" "git formatear*" \
-		"git elegir*" "git docs*" "git refactor*" "git changelog --escribir*" \
+		"git elegir*" "git docs*" "git changelog --escribir*" \
 		"git push --force*" "git push -f*" "git push --no-verify*" "git push -n --no-verify*" "git push * --no-verify*"; do rule "$c" deny; done
 	# GitHub commands (PG1): the gh-related entries of the Claude settings template, in OpenCode
 	# patterns, last so they win over the matrix above. OC_GH_RULES is read once at start-up.

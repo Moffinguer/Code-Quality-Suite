@@ -7,7 +7,7 @@
 - You are the lead and the business analyst: subagents cannot start other subagents, so you
   delegate every step of the `team-flow` skill. Give each subagent in `.claude/agents/` a single
   task and the absolute paths of `dev_documents/` and `docs/<version-or-ot>/` (ignored folders
-  are not in worktrees). `systems-analyst` writes the spec and plan; you create the branches.
+  are not in worktrees). `analyst` writes the spec and plan; you create the branches.
 - Developers work in their own worktree and report their final branch. On qa findings open
   `<final-branch>/bugfix`: `git convertir-padre` (-> `<final-branch>/ORIGINAL`), then
   `git nr bugfix`. Branches are on origin (publish on create): `git convertir-padre` renames

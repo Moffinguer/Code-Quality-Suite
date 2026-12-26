@@ -12,7 +12,7 @@ import json, sys
 p = json.load(open(sys.argv[1]))["permissions"]
 want = {
     "allow": ["checkpoint", "revision", "tests", "spike"],
-    "ask": ["intentos", "testing", "cuarentena", "aceptar"],
+    "ask": ["intentos", "testing", "cuarentena", "aceptar", "refactor"],
     "deny": ["changelog --escribir", "migracion", "formatear", "elegir", "docs", "publicar", "combinar"],
 }
 for kind, cmds in want.items():
@@ -29,18 +29,20 @@ echo '{}' >"$R/opencode.json"
 bash "$SUITE/scripts/ai-sync.sh" "$R" >/dev/null
 oc="$R/.opencode/agents"
 # has ROLE PATTERN VALUE: check that the OpenCode copy of an agent has the permission row.
-# Arguments: $1 agent name (file under $oc without .md), $2 command pattern of the row, $3 allow or
-# deny. Return: 0 when the exact row "    \"PATTERN\": VALUE" is in the file, 1 otherwise.
+# Arguments: $1 agent name (file under $oc without .md), $2 command pattern of the row, $3 allow, ask
+# or deny. Return: 0 when the exact row "    \"PATTERN\": VALUE" is in the file, 1 otherwise.
 has() { grep -qxF -- "    \"$2\": $3" "$oc/$1.md"; }
-has systems-analyst "git aceptar*" allow && has systems-analyst "git intentos*" allow &&
+has analyst "git aceptar*" allow && has analyst "git intentos*" allow &&
 	ok "PM2 lead allows aceptar and intentos" || fail "PM2 lead rows"
+has analyst "git refactor*" ask && has developer "git refactor*" deny &&
+	ok "PM2 git refactor asks the human" || fail "PM2 refactor rows"
 has developer "git aceptar*" deny && has developer "git intentos*" deny &&
 	ok "PM2 developer denies aceptar and intentos" || fail "PM2 developer rows"
 has developer "git checkpoint*" allow && has developer "git revision --aplicar*" allow &&
 	ok "PM2 developer allows checkpoint and revision --aplicar" || fail "PM2 developer allow"
 has qa "git tests*" allow && has reviewer "git revision*" allow &&
 	has external-worker "git cuarentena*" allow && ok "PM2 qa, reviewer, external-worker rows" || fail "PM2 role rows"
-for a in developer qa reviewer external-worker systems-analyst intern; do
+for a in developer qa reviewer external-worker analyst intern; do
 	for c in "git release*" "git publicar*" "git combinar*" "git migracion*" "git push --no-verify*" "git push --force*" "git push -f*"; do
 		has "$a" "$c" deny || fail "PM2 $a does not deny $c"
 	done

@@ -52,7 +52,8 @@
       "Bash(git testing:*)",
       "Bash(git cuarentena:*)",
       "Bash(git aceptar:*)",
-      "Bash(git push:*)"
+      "Bash(git push:*)",
+      "Bash(git refactor:*)"
     ],
     "deny": [
       "Bash(git push --force:*)",
@@ -68,7 +69,6 @@
       "Bash(git formatear:*)",
       "Bash(git elegir:*)",
       "Bash(git docs:*)",
-      "Bash(git refactor:*)",
       "Read(./.env)",
       "Read(./.env.*)",
       "Bash(git configurar-github:*)",

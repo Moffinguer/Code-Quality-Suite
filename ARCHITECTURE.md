@@ -73,7 +73,7 @@ analyst) delegates. The roles live in `.claude/agents/`; OpenCode gets the same 
 | Role | Model | Does | May run | Never |
 | --- | --- | --- | --- | --- |
 | main session (lead, business analyst) | strongest available | reads `dev_documents/`, delegates, creates and integrates branches, escalates to the human | `git np`, `nr`, `es`, `convertir-padre`, `integra` | writes large code itself |
-| systems-analyst | opus | spec, plan, branch tree for `git es -n`, one task per final branch, merge-conflict suggestions | read-only git; 6.1.0: runs `git es`, `np`, `nr`, `integra` | edits source code |
+| analyst | opus | spec, plan, branch tree for `git es -n`, one task per final branch, merge-conflict suggestions | read-only git; 6.1.0: runs `git es`, `np`, `nr`, `integra` | edits source code |
 | developer | sonnet | implements one task on its own final branch; gate and hooks before review | commits, `git subir`, the gate; 6.1.0: may create CHECKPOINT branches | merges into an ORIGINAL |
 | reviewer | opus | reviews diffs against norms and quality rules | read-only git; 6.1.0: commits on REVIEW branches | edits code |
 | qa | sonnet | tests, gate runs, regression checks; findings open the `<final-branch>/bugfix` loop | the gate, tests; 6.1.0: runs `git tests` and `git revision` | changes production code |
@@ -88,7 +88,7 @@ from per-agent settings.
 *Flow of skill `team-flow`.*
 
 ```text
-human ── requirements ──> lead (business analyst) ── requirements, processes ──> systems-analyst
+human ── requirements ──> lead (business analyst) ── requirements, processes ──> analyst
                                                                                      │ spec.md, plan.md
                           human approves the spec, then the plan <───────────────────┘
 lead: git es -n, then git es  (creates the branch tree)

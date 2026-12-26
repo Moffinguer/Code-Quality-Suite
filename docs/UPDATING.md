@@ -277,17 +277,17 @@ The `dev-documents` skill (format and IDs of the `dev_documents/` files) reaches
 `.claude/settings.json`) and adds the new ones (the `team-flow` skill). It never deletes a file
 and never rewrites `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `opencode.json` or `knowledge/`.
 
-- **`analyst` is now `systems-analyst`.** Delete the stale copy, then regenerate the OpenCode
-  agents (it removes `.opencode/agents/analyst.md`):
+- **One analyst.** 3.0.0 to 8.1.0 called it `systems-analyst`; it is `analyst` again. Delete the
+  stale copy, then regenerate the OpenCode agents:
 
   ```bash
   git ia --actualizar
-  rm -f .claude/agents/analyst.md
+  rm -f .claude/agents/systems-analyst.md
   bash <suite>/scripts/ai-sync.sh
   ```
 
-  Replace `analyst` with `systems-analyst` in your own prompts and notes.
-- **`AGENTS.md` is yours.** Update its roles table by hand: `analyst` -> `systems-analyst`, the
+  Replace `systems-analyst` with `analyst` in your own prompts and notes.
+- **`AGENTS.md` is yours.** Update its roles table by hand: the analyst is `analyst`, the
   main session is also the business analyst, and the flow is the `team-flow` skill (compare with
   `<suite>/ai-template/AGENTS.md`). The same for the delegation lines of `CLAUDE.md`. For 5.0.0,
   rule 5 of `AGENTS.md` gains the exception for `git integra` on a `<F>/ORIGINAL` (squash flow).

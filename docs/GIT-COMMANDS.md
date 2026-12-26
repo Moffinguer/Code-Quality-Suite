@@ -186,7 +186,7 @@ git add -A && git commit -m "chore: initial project skeleton"
   `ORIGINAL`, `RELEASE`, `TESTING`. Checks the new branch out.
 - **Use it when:** starting a version (from `develop`), an OT, or a group of tasks that will have
   several final branches.
-- **Who:** lead and systems-analyst (a version: human only).
+- **Who:** lead and analyst (a version: human only).
 
 ```bash
 git checkout develop && git np patch      # 6.22.7/ORIGINAL
@@ -199,7 +199,7 @@ git np 188858                             # 6.22.7/188858/ORIGINAL
 - **Does:** a new **final** branch `<F>/<name>` from the current `ORIGINAL` (or `--from`).
 - **Use it when:** starting one task. In an agent worktree (the `ORIGINAL` is checked out
   elsewhere) always pass `--from`.
-- **Who:** lead and systems-analyst; developers never (the lead creates their branch).
+- **Who:** lead and analyst; developers never (the lead creates their branch).
 
 ```bash
 git nr login --from 6.22.7/188858/ORIGINAL
@@ -220,7 +220,7 @@ git nr login --from 6.22.7/188858/ORIGINAL
   are only checked (`=`, with `N behind` when they need `git subir`); a new version gets its
   version commit. Validates everything before creating anything. `-n` shows the plan only.
 - **Use it when:** planning an OT with several tasks at once, or copying a structure.
-- **Who:** `-n` anyone; creating: lead and systems-analyst (after the approved plan).
+- **Who:** `-n` anyone; creating: lead and analyst (after the approved plan).
 
 ```bash
 printf '6.22.7\n  188858\n    login\n    bank/\n      bugfix\n' | git es -n
@@ -235,7 +235,7 @@ printf '6.22.7\n  188858\n    login\n    bank/\n      bugfix\n' | git es -n
   source tree.
 - **Use it when:** a test or pre-release copy (`6.22.7-SNAPSHOT`, `6.22.7-rc.1`) that must live
   apart from the main tree.
-- **Who:** lead and systems-analyst (a version: human only).
+- **Who:** lead and analyst (a version: human only).
 
 ### git promover
 
@@ -303,7 +303,7 @@ origin) nothing else can be created in it. The commands below are described when
 - **Does:** on `<node>/ORIGINAL`, creates `<node>/REFACTOR` and checks it out. The gate runs at level
   `strict`; it does not accept `feat` nor `fix` commits.
 - **Use it when:** the code of the node must be reordered without changing what it does.
-- **Who:** lead and systems-analyst.
+- **Who:** lead and analyst; the human confirms it.
 
 ### git tests
 
@@ -395,7 +395,7 @@ origin) nothing else can be created in it. The commands below are described when
   worktree may use the default `flow: merge` and create a merge commit). Check `"flow":` first and
   `git log -1 --format=%P <ORIGINAL>` (one parent) before pushing.
 - **Use it when:** a task (or a whole OT) is finished, reviewed and passes the gate.
-- **Who:** lead and systems-analyst, after the human's OK (into an `ORIGINAL`). A version is not integrated into `develop` with it: use
+- **Who:** lead and analyst, after the human's OK (into an `ORIGINAL`). A version is not integrated into `develop` with it: use
   the release commands.
 
 ```bash
@@ -436,7 +436,7 @@ git checkout 6.22.7/188858/login && git integra -m "feat(login): add certificate
   repartir`." Pushing it to its own name is allowed. The reserved leaf is `TESTING` under the
   squash flow only; under `flow = merge` the command refuses to run.
 - **Use it when:** you want to build or test several branches together without merging them.
-- **Who:** lead and systems-analyst (create); anyone works in a TESTING sandbox.
+- **Who:** lead and analyst (create); anyone works in a TESTING sandbox.
 
 ```bash
 git testing crear 6.22.7/188858/login 6.22.7/188858/menu
