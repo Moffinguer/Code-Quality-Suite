@@ -76,7 +76,8 @@ pin_suite() {
 		return 0
 	}
 	top="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
-	[ -n "$top" ] && [ "$(cd "$top" && pwd)" = "$SCRIPT_DIR" ] || {
+	# why -ef: git prints the resolved path (/private/tmp, C:/...), so the texts may differ
+	[ -n "$top" ] && [ "$top" -ef "$SCRIPT_DIR" ] || {
 		printf '%s' "$SCRIPT_DIR"
 		return 0
 	}

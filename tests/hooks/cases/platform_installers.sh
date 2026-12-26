@@ -65,11 +65,12 @@ done
 [ "$n" = 9 ] && [ -f "$R/.git/hooks/quality-suite.env" ] && git -C "$R" config alias.np >/dev/null &&
 	ok "space and accent: 9 hooks, env and aliases" || fail "space and accent: $n hooks"
 
-crlf="$(cd "$CK" && grep -rl "$(printf '\r')" hooks scripts git-integration install.sh bootstrap.sh bootstrap.command 2>/dev/null || true)"
+# why -U: without it grep drops the CR of each line on Windows
+crlf="$(cd "$CK" && grep -rlU "$(printf '\r')" hooks scripts git-integration install.sh bootstrap.sh bootstrap.command 2>/dev/null || true)"
 [ -z "$crlf" ] && ok "autocrlf: hooks and scripts keep LF" || fail "autocrlf: CRLF in $crlf"
-grep -q "$(printf '\r')" "$CK/bootstrap.bat" && ok "autocrlf: bootstrap.bat keeps CRLF" || fail "bootstrap.bat without CRLF"
+grep -qU "$(printf '\r')" "$CK/bootstrap.bat" && ok "autocrlf: bootstrap.bat keeps CRLF" || fail "bootstrap.bat without CRLF"
 PIN="$(sed -n 's/^QUALITY_SUITE_DIR="\(.*\)"$/\1/p' "$R/.git/hooks/quality-suite.env")"
-[ "$PIN" != "$CK" ] && ! grep -q "$(printf '\r')" "$PIN/hooks/pre-commit" && ok "autocrlf: pinned copy keeps LF" ||
+[ "$PIN" != "$CK" ] && ! grep -qU "$(printf '\r')" "$PIN/hooks/pre-commit" && ok "autocrlf: pinned copy keeps LF" ||
 	fail "pinned copy: $PIN"
 
 # ---- pre-commit marks shebang files (and only them) as executable
