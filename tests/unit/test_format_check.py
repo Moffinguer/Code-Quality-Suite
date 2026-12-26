@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "engine"))
@@ -101,6 +102,49 @@ class FormatCheckAgreesWithFix(unittest.TestCase):
             self.assertIn("/tmp/c/ruff.toml", cmd)
         flat = [t for s in runner._seqs(tool["cmd"]["fix"]) + pipe for t in s]
         self.assertFalse([t for t in flat if "src" in t], "an inline src overrides the project's")
+
+
+class ScopedCheck(unittest.TestCase):
+    """The check judges the same lines the fix may format: only the changed ones."""
+
+    TEXT = "one\ntwo\nthree\n"
+
+    def _run(self, cmd, mode, ranges):
+        """Run a fake formatter that writes upper case under a hunk scope.
+
+        Args:
+            cmd: the cmd entry of the fake tool.
+            mode: "check" or "fix".
+            ranges: the changed line ranges of the file.
+
+        Returns:
+            tuple: (status of the file, its text after the run).
+        """
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "a.txt")
+            _write(p, self.TEXT)
+            ctx = runner.Ctx(d, mode, d, {}, set())
+            ctx.scope = {"a.txt": ranges}
+            tool = {"id": "fake", "role": "format", "stdin": True, "cmd": cmd}
+            step = (tool, {}, ["a.txt"])
+            lang = mock.Mock(languages={"text": None})
+            res = runner.run_language(lang, "text", [step], ctx, None)[0]
+            with open(p, encoding="utf-8", newline="") as fh:
+                return res.status["a.txt"], fh.read()
+
+    def test_check_accepts_what_the_fix_leaves(self):
+        """A file whose changed lines are formatted passes, whatever its old lines look like."""
+        upper = [sys.executable, "-c", UPPER]
+        for cmd in ({"fix": ["true"], "check": {"pipe": [upper]}}, {"stdout": upper}):
+            with self.subTest(cmd=sorted(cmd)):
+                self.assertEqual(self._run(cmd, "check", [])[0], "SUCCESS")
+                self.assertEqual(self._run(cmd, "check", [(2, 2)])[0], "ERROR")
+                self.assertEqual(self._run(cmd, "check", None)[0], "ERROR")
+
+    def test_stdout_fix_formats_only_the_changed_lines(self):
+        """A formatter that prints its result rewrites the changed line and nothing else."""
+        cmd = {"stdout": [sys.executable, "-c", UPPER]}
+        self.assertEqual(self._run(cmd, "fix", [(2, 2)]), ("SUCCESS", "one\nTWO\nthree\n"))
 
 
 class PipeCheck(unittest.TestCase):

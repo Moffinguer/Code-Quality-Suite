@@ -595,6 +595,21 @@ def _paths(tool, ctx, unit, work=None):
     return unit if tool.get("cwd", "root") == "root" else [os.path.join(root, f) for f in unit]
 
 
+def _formatted(ctx, path, cur, new):
+    """Tell whether a formatter leaves the changed lines of a file as they are.
+
+    Args:
+        ctx: the run context (ctx.scope: {file: ranges or None}).
+        path: the repository-relative file.
+        cur: the bytes of the file.
+        new: the bytes the formatter produced.
+
+    Returns:
+        bool: True when no changed line would be rewritten.
+    """
+    return cur == scope.merge_bytes(cur, new, ctx.scope.get(path))
+
+
 # why: shared engine call contract; a parameter object would change every caller
 def _stdout_format(tool, settings, ctx, files, version, res, env, timeout, args, extra):  # noqa: PLR0913, PLR0917
     """Formatter that prints the formatted file on stdout (xmllint --format, latexindent -s ...)."""
@@ -603,18 +618,17 @@ def _stdout_format(tool, settings, ctx, files, version, res, env, timeout, args,
     for f in files:
         p = os.path.join(ctx.root, f)
         cmd = expand(seq, ctx, tool, [p], args, version, extra)
-        stdin = builtin.slurp(p).decode("utf-8", "replace") if tool.get("stdin") else None
-        rc, out, err = _run(cmd, _cwd(tool, ctx, ctx.root, [f]), env, timeout, stdin)
+        cur = builtin.slurp(p)
+        stdin = cur if tool.get("stdin") else b""
+        rc, out, err = _run_bytes(cmd, _cwd(tool, ctx, ctx.root, [f]), env, timeout, stdin)
         if rc not in ok_codes or not out.strip():
             res.status[f] = "ERROR"
-            res.output += [
-                f"{f}: {line}" for line in (err or out or f"exit {rc}").splitlines() if line.strip()
-            ][:40]
+            text = err or out.decode("utf-8", "replace") or f"exit {rc}"
+            res.output += [f"{f}: {line}" for line in text.splitlines() if line.strip()][:40]
             continue
-        cur = builtin.slurp(p).decode("utf-8", "replace")
-        if "\r\n" in cur and "\r\n" not in out:
-            out = out.replace("\n", "\r\n")  # why: keep the file's line endings
-        if out == cur:
+        if b"\r\n" in cur and b"\r\n" not in out:
+            out = out.replace(b"\n", b"\r\n")  # why: keep the file's line endings
+        if _formatted(ctx, f, cur, out):
             res.status[f] = "SUCCESS"
         elif ctx.mode == "fix":
             with open(p, "wb") as fh:
@@ -796,8 +810,9 @@ def _pipe_check(tool, ctx, groups, version, res, env, timeout, args, extra):  # 
                     res.output += [f"{f}: exit {rc}"] if not err.strip() else []
                     failed = True
                     break
-            res.status[f] = "SUCCESS" if not failed and data == cur else "ERROR"
-            if not failed and data != cur:
+            same = not failed and _formatted(ctx, f, cur, data)
+            res.status[f] = "SUCCESS" if same else "ERROR"
+            if not failed and not same:
                 res.output.append(f"{f}: not formatted (a commit formats it)")
     return res
 
@@ -886,7 +901,7 @@ def _diff_check(tool, ctx, groups, version, res, env, timeout, args, extra):  # 
         if res.status.get(f) == "ERROR":
             continue
         cur = builtin.slurp(os.path.join(ctx.root, f))
-        same = cur == scope.merge_bytes(cur, builtin.slurp(os.path.join(work, f)), ctx.scope.get(f))
+        same = _formatted(ctx, f, cur, builtin.slurp(os.path.join(work, f)))
         res.status[f] = "SUCCESS" if same else "ERROR"
         if not same:
             res.output.append(f"{f}: not formatted (a commit formats it)")
