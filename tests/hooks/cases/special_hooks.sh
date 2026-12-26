@@ -7,6 +7,8 @@ set -euo pipefail
 # shellcheck source=tests/hooks/case-lib.sh
 . "$SUITE/tests/hooks/case-lib.sh"
 case_sandbox squash
+# why: with autocrlf a restored README has CRLF, and the LF lines added below would mix both
+git config core.autocrlf false
 
 OUT=""
 
