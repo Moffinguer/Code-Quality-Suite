@@ -13284,7 +13284,9 @@
       "build",
       "ci",
       "chore",
-      "revert"
+      "revert",
+      "deps",
+      "security"
      ]
     },
     "subject_max": {
@@ -13582,7 +13584,9 @@
             "docs",
             "chore",
             "ci",
-            "style"
+            "style",
+            "deps",
+            "security"
            ],
            "description": "Conventional Commits types allowed; ['*'] = all, [] = no own commits"
           },

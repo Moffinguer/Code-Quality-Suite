@@ -102,6 +102,10 @@ charset are never reformatted, so the bytes stay as they are.
 The commit message check reads `commit`. Keep `charset` as `ascii` unless the team agrees
 otherwise. Raising `subject_max` is a team decision: the default 50 is the team norm.
 
+The default types include `deps` (dependency update) and `security` (vulnerability fix). A rules
+file that lists its own `types` keeps that list, also after an upgrade: add the two names to it to
+use them. `build(deps)` and `chore(deps)` stay valid.
+
 ```json
 {
   "commit": {

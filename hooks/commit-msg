@@ -11,7 +11,7 @@ set -euo pipefail
 . "$(dirname "$0")/../scripts/hook-lib.sh"
 qs_hook_env
 if ! qs_hook_flow_lib; then
-	QS_COMMIT_CHARSET=ascii QS_COMMIT_TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+	QS_COMMIT_CHARSET=ascii QS_COMMIT_TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|deps|security'
 	QS_COMMIT_SUBJECT_MAX=50 QS_COMMIT_CONVENTIONAL=1
 fi
 

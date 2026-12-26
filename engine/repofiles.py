@@ -1072,7 +1072,8 @@ def t_contributing(f):
             "",
             "- Conventional Commits, ASCII only, subject up to 50 characters: `feat(login): add "
             "certificate login`.",
-            "- Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.",
+            "- Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert, "
+            "deps, security.",
             "- One logical change per commit; the hooks reformat the staged files.",
             "- Files must be UTF-8: the commit stops when a file was saved in another encoding",
             "  (`git encoding --fix <file>` repairs it).",
