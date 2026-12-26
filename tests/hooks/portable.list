@@ -14,6 +14,7 @@
 # flow_guard: not verified on Windows yet
 # format: not verified on Windows yet
 # image_cleanup: not verified on Windows yet
+# image_layers: not verified on Windows yet
 # integra: not verified on Windows yet
 # known_bug: not verified on Windows yet
 # known_bug_pr: not verified on Windows yet

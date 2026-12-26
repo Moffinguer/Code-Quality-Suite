@@ -168,6 +168,10 @@ in each repository reinstalls its tools. It runs `git ia --actualizar` for you: 
 files (skills, subagents, this manual) are rewritten, and your `AGENTS.md`, `CLAUDE.md`,
 `knowledge/` and `dev_documents/` are never touched. Details: [GIT-COMMANDS.md section 4](GIT-COMMANDS.md#4-global-commands-any-folder).
 
+`install.sh` run from a new version keeps the installed tools when that version installs the same
+ones (same base, registry and installer): only the engine is replaced. `git actualizar-suite` is a
+clean install and downloads them again.
+
 ### 2.4 After an update
 
 ```bash
