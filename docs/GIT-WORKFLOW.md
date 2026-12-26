@@ -579,19 +579,27 @@ versions. Joined branches stay as `unmerged/<v>/RELEASE` until removed by hand.
 
 ## The nightly line: experiments parallel to develop
 
-`nightly/ORIGINAL` is a long-lived base branch (created by hand from `develop`, pushed once),
+`nightly/ORIGINAL` is the base branch of the line (`git nightly --crear`, from `develop`),
 parallel to `main` and `develop`. Experiments to try later live in trees WITHOUT a version:
 `nightly/<ot>/ORIGINAL`, `nightly/<ot>/<final>`, sub-ORIGINALs. The rules are those of a version
 tree: `git np <ot>` / `git nr` from `nightly/ORIGINAL`, `git es` (a root line `nightly`),
 `git subir`, `git integra` of a final into its ORIGINAL (flow squash, one commit), the same
 checks. Differences:
 
-- `nightly/ORIGINAL` is protected like `develop`: never deleted, no force push, no commits.
+- `nightly/ORIGINAL`: no force push, no commits; only `git nightly --cerrar` deletes it.
 - An OT ORIGINAL is NOT integrated into `nightly/ORIGINAL` (`git integra` points to
   `git promover`), and `git release` / `git publicar` refuse on the nightly line.
 - To reach `develop`, `git promover <ot> --version <v>` moves the tree to `<v>/<ot>/...`,
   rebased onto `<v>/ORIGINAL` (see GIT-COMMANDS). The name `nightly` is the policy key
   `branches.nightly` and replaces the version only as first segment.
+
+Life cycle: there is one nightly line at a time. It is born from `develop`; each OT ends in a
+version (`git promover`) or is dropped (`git nightly --descartar <ot>`, kept as
+`unmerged/nightly/<ot>/...`); then `git nightly --cerrar` deletes the line, and the next one is
+born again from `develop`. `git nightly` shows what is left. Dropping and closing are human only.
+
+No hook, flow check or ruleset blocks a deletion of `nightly/ORIGINAL`, so the closing needs no
+exception; a `git push origin :nightly/ORIGINAL` typed by hand passes too.
 
 ## Configuration (`.quality-rules.json` -> `branches`)
 
