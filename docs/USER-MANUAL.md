@@ -132,6 +132,18 @@ of keeping its own copies. A new install replaces the shared files for every lin
 turns it off. Details: [GIT-COMMANDS.md, git ia](GIT-COMMANDS.md#git-ia) and
 [UPDATING.md](UPDATING.md#shared-ai-home-720).
 
+#### Guard against destructive agent actions
+
+`git ia` (in an existing project: `git ia --actualizar`) adds a Claude Code hook that runs before
+the agent's edits and commands. It refuses, for the agent only: changes that weaken
+`.quality-rules.json`, the hooks or the agent settings (stricter ones pass); `git reset --hard`,
+`git checkout -- .` or `git restore .` over uncommitted changes; `git clean -f`; forced pushes;
+`--no-verify`; `core.hooksPath`; recursive removal of `.git`, of the whole project or outside it
+(temporary folders are allowed). The refusal tells the agent to ask you, and you can always do it by
+hand. It is a safety net, not a sandbox: what a program written by the agent does is not inspected.
+It needs Python 3; without it, or when it fails, it warns and lets the call pass. OpenCode does not
+have it.
+
 ### 2.2.3 Installers
 
 All of them run `bootstrap.sh`, which clones the repository when you give it a URL, installs the

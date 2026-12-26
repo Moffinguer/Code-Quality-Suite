@@ -80,6 +80,7 @@ ci_tags_refs
 ci_tags_release
 forge_github
 gate_mode_only
+guard_hooks
 image_fingerprint
 install_mode
 install_pinned
