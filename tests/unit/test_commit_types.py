@@ -33,6 +33,52 @@ class DefaultTypesTest(unittest.TestCase):
         self.assertEqual(data["commit"]["types"], ["feat", "fix"])
 
 
+class MigrationTest(unittest.TestCase):
+    """The upgrade of a rules file written before the two types existed."""
+
+    def rules(self, types):
+        """Rules data of a model 6 file.
+
+        Args:
+            types: its commit.types.
+
+        Returns:
+            dict: the rules data.
+        """
+        return {"commit": {"types": list(types)}, "branches": {"model": 6}}
+
+    def test_suite_list_gets_the_types_once(self):
+        """The old default list, in any order, gets both types with one message."""
+        for data in (
+            self.rules(policy.OLD_COMMIT_TYPES),
+            self.rules(reversed(policy.OLD_COMMIT_TYPES)),
+            {"commit": {"types": list(policy.OLD_COMMIT_TYPES)}},
+        ):
+            changes = policy.upgrade(data)
+            self.assertEqual(data["commit"]["types"][-2:], list(NEW_TYPES))
+            self.assertEqual(changes.count("migrated commit.types: added deps, security"), 1)
+            self.assertEqual(policy.upgrade(data), [])
+
+    def test_project_list_is_untouched(self):
+        """A list that differs in any member stays as written."""
+        for types in (
+            policy.OLD_COMMIT_TYPES[1:],
+            (*policy.OLD_COMMIT_TYPES, "wip"),
+            (*policy.OLD_COMMIT_TYPES[1:], "wip"),
+        ):
+            data = self.rules(types)
+            policy.upgrade(data)
+            self.assertEqual(data["commit"]["types"], list(types))
+
+    def test_removed_types_stay_removed(self):
+        """Removing the two types after the migration is not undone."""
+        data = self.rules(policy.OLD_COMMIT_TYPES)
+        policy.upgrade(data)
+        data["commit"]["types"] = list(policy.OLD_COMMIT_TYPES)
+        self.assertEqual(policy.upgrade(data), [])
+        self.assertEqual(data["commit"]["types"], list(policy.OLD_COMMIT_TYPES))
+
+
 class ChangelogTypesTest(unittest.TestCase):
     """Sections and version step of the new types."""
 

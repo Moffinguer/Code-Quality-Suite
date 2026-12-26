@@ -13391,7 +13391,7 @@
     },
     "model": {
      "type": "integer",
-     "default": 6,
+     "default": 7,
      "description": "marker of the one-time migration to the 5.x branch model"
     },
     "flow": {

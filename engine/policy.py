@@ -262,7 +262,7 @@ DEFAULTS: dict[str, Any] = {
         ],
         "segment": r"^[A-Za-z0-9][A-Za-z0-9_-]*$",
         "allow": [],
-        "model": 6,  # marker of the one-time migration to the 6.x branch model (migrate)
+        "model": 7,  # marker of the one-time migrations of a rules file (migrate)
         "flow": "squash",  # squash (5.x) | merge (4.x, deprecated)
         "ot_ref": "refs/ot/{version}/{ot}",  # hidden ref at the OT release; empty = none
         "testing_leaf": "TESTING",  # reserved leaf of the TESTING sandbox '<level>/TESTING'
@@ -301,6 +301,12 @@ DOCS_NOTICE = (
 )
 
 
+# commit.types as the suite wrote it into rules files before `deps` and `security`
+OLD_COMMIT_TYPES = (
+    "feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert",
+)  # fmt: skip
+
+
 def migrate(data):
     """One-time migration of a rules file to the current branch model. Run before populate.
 
@@ -310,7 +316,8 @@ def migrate(data):
     Step 6 (model below 6): `branches.special.DOCS.on_release` is added as `optional`, so the
     5.x changelog writer (OT RELEASE) keeps working until the project switches to `required`
     (never written over an existing value or over `"DOCS": false`); the model is set to 6.
-    A 4.x file goes through both steps. A second run changes nothing. Never weakens a rule.
+    Step 7 (model below 7): see _migrate_commit_types; the model is set to 7.
+    A 4.x file goes through every step. A second run changes nothing. Never weakens a rule.
 
     Args:
         data: the parsed rules file (dict), changed in place.
@@ -321,7 +328,8 @@ def migrate(data):
     """
     br = data.get("branches") if isinstance(data, dict) else None
     if not isinstance(br, dict):
-        return []
+        # why: without `branches` there is no marker yet; populate writes it after this run
+        return _migrate_commit_types(data) if isinstance(data, dict) else []
     msgs = _migrate_docs(data)
     model = br.get("model")
     if not isinstance(model, int) or isinstance(model, bool):
@@ -337,11 +345,35 @@ def migrate(data):
             br["flow"] = "merge"
             msgs.append(f"migrated branches.flow: merge ({FLOW_NOTICE})")
         msgs.append("migrated branches.model: 5")
-    msgs += _migrate_special(br)
-    msgs += _migrate_ot_ref(br)
+    if model < 6:
+        msgs += _migrate_special(br)
+        msgs += _migrate_ot_ref(br)
+    msgs += _migrate_commit_types(data)
     br["model"] = MODEL
     msgs.append(f"migrated branches.model: {MODEL}")
     return msgs
+
+
+def _migrate_commit_types(data):
+    """Step 7 of migrate: add `deps` and `security` to a commit.types the suite wrote.
+
+    Only a list with exactly the old default members (any order) is the suite's; a list that
+    differs in any member is the project's choice and stays.
+
+    Args:
+        data: the parsed rules file (dict), changed in place.
+
+    Returns:
+        list[str]: the one message of the change, empty when nothing was added.
+    """
+    commit = data.get("commit")
+    types = commit.get("types") if isinstance(commit, dict) else None
+    if not isinstance(types, list) or not all(isinstance(t, str) for t in types):
+        return []
+    if sorted(types) != sorted(OLD_COMMIT_TYPES):
+        return []
+    types += ["deps", "security"]
+    return ["migrated commit.types: added deps, security"]
 
 
 def _migrate_docs(data):

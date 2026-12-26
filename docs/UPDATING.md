@@ -237,6 +237,12 @@ working checkout.
 - **Off:** `QS_SHARED=0` (for one command, or for the install): repositories keep plain copies.
   There is no config key.
 
+## Commit types `deps` and `security`
+
+A rules file whose `commit.types` is exactly the previous default list is migrated once
+(`branches.model` becomes 7) and gets `deps` and `security`. Any other list stays as it is, and
+removing the two types afterwards is kept.
+
 ## Special branches table (6.0.0)
 
 `branches.special` (see `docs/QUALITY-RULES.md`) holds the rules of the reserved branch types.
