@@ -63,16 +63,16 @@ qs_reusable_image() {
 qs_reuse_tools() {
 	local from fp
 	docker image inspect "$QUALITY_SUITE_IMAGE" >/dev/null 2>&1 && return 0
-	qs_lock
 	from="$(qs_reusable_image)"
-	if [ -n "$from" ]; then
-		fp="$(qs_fingerprint)"
-		echo "[build] reusing the tools of ${from}"
-		# why the explicit refresh: a pinned copy has no fingerprint, so qs_ensure_image would take
-		# the retagged image as current and keep the old engine
-		if ! { qs_build_base "$fp" && docker tag "$from" "$QUALITY_SUITE_IMAGE" && qs_refresh_image "$fp"; }; then
-			docker image rm "$QUALITY_SUITE_IMAGE" >/dev/null 2>&1 || true
-		fi
+	[ -n "$from" ] || return 0
+	fp="$(qs_fingerprint)"
+	echo "[build] reusing the tools of ${from}"
+	qs_build_base "$fp" || return 0
+	qs_lock
+	# why the explicit refresh: a pinned copy has no fingerprint, so qs_ensure_image would take the
+	# retagged image as current and keep the old engine
+	if ! { docker tag "$from" "$QUALITY_SUITE_IMAGE" && qs_refresh_image "$fp"; }; then
+		docker image rm "$QUALITY_SUITE_IMAGE" >/dev/null 2>&1 || true
 	fi
 	qs_unlock
 }

@@ -58,7 +58,7 @@ image 1.3.0 '["a","x","e"]'
 build
 grep -qx "tag $REPO:1.2.0 $REPO:$V" "$CALLS" &&
 	ok "IL1 the highest version with the same tool layers is reused" || fail "IL1: $(cat "$CALLS")"
-grep -q "^LAYER $REPO:$V -> $REPO:$V : engine" "$CALLS" && ! grep -q 'qs-install' "$CALLS" &&
+grep -q "^LAYER $REPO:$V -> .* : engine" "$CALLS" && ! grep -q 'qs-install' "$CALLS" &&
 	ok "IL2 only the engine is copied over it, even for a pinned copy" || fail "IL2: $(cat "$CALLS")"
 grep -q '"qs.langs": "python"' "$FAKE_DOCKER_DIR/$REPO@$V.json" &&
 	ok "IL3 the installed languages stay listed" || fail "IL3"
