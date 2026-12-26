@@ -10,7 +10,10 @@
   </description>
 
   <rule ref="category/java/errorprone.xml"/>
-  <rule ref="category/java/bestpractices.xml"/>
+  <!-- why: a loop or an if in a test is often fine, so it must not block a commit -->
+  <rule ref="category/java/bestpractices.xml">
+    <exclude name="ControlFlowInTest"/>
+  </rule>
   <!-- why: LawOfDemeter and LoosePackageCoupling are mostly noise in practice -->
   <rule ref="category/java/design.xml">
     <exclude name="LawOfDemeter"/>

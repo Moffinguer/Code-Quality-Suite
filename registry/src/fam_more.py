@@ -6,15 +6,42 @@ opt-in (default_enabled=False): they are installed only once the rules file enab
 Helpers live in engine/helpers (qs_parse.py, qs_check.rb, qs_check.php, FtlCheck.java...) and
 engine/js/qs-node.mjs.
 """
-from core import (A_X64, A_X86, apt, deep_tool, extend, fmt_tool, gh, jar, lint_tool, npm, phar, pip, script,
-                  subtype, syntax_tool, tool, url)
+
+from core import (
+    A_X64,
+    CHECKSTYLE,
+    PMD,
+    apt,
+    extend,
+    fmt_tool,
+    gh,
+    jar,
+    lint_tool,
+    npm,
+    phar,
+    pip,
+    script,
+    subtype,
+    syntax_tool,
+    tool,
+    url,
+)
 
 H = "{suite}/engine/helpers"
 NODE = ["node", "{suite}/engine/js/qs-node.mjs"]
-PMD_URL = ("https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.28.0/pmd-dist-7.28.0-bin.zip")
-PMD = url(PMD_URL, ["pmd"], arch=None)
-WASM_TOOLS = gh("bytecodealliance/wasm-tools", "v1.261.0", "wasm-tools-{ver}-{arch}-linux.tar.gz", ["wasm-tools"])
-SCHEMAT = gh("raviqqe/schemat", "v0.5.12", "schemat_{ver}_linux_{arch}.tar.gz", ["schemat"], arch={"amd64": "amd64"})
+WASM_TOOLS = gh(
+    "bytecodealliance/wasm-tools",
+    "v1.261.0",
+    "wasm-tools-{ver}-{arch}-linux.tar.gz",
+    ["wasm-tools"],
+)
+SCHEMAT = gh(
+    "raviqqe/schemat",
+    "v0.5.12",
+    "schemat_{ver}_linux_{arch}.tar.gz",
+    ["schemat"],
+    arch={"amd64": "amd64"},
+)
 JSB = npm("js-beautify@2.0.3")
 TS_PY = pip("tree-sitter==0.26.0", "qs-py-ts=bin/python3")
 # why a script: the grammar pack is .tar.zst (needs zstd) and only 8 of its ~170 grammars are kept
@@ -122,8 +149,15 @@ syntax_tool("mermaid-validate", "mermaid parser (jsdom)", ["mermaid-validate", "
             default_enabled=False, notes="opt-in (179 MB): official mermaid.parse without a browser")
 extend("mermaid", ["mermaid-validate"], candidates=["mermaid-cli (renders; needs headless Chromium, ~400 MB)"])
 
-lint_tool("org-lint", "org-lint (Emacs batch)", ["emacs", "-Q", "--batch", "-l", f"{H}/qs-org-lint.el", "{files}"],
-          bin="emacs", install=[apt("emacs-nox")], default_enabled=False, notes="opt-in (~120 MB Emacs)")
+lint_tool(
+    "org-lint",
+    "org-lint (Emacs batch)",
+    ["emacs", "-Q", "--batch", "-l", f"{H}/qs-org-lint.el", "{files}"],
+    bin="emacs",
+    install=[apt("emacs-nox")],
+    default_enabled=False,
+    notes="opt-in (~120 MB Emacs)",
+)
 extend("org", ["org-lint"])
 
 PANACHE = gh("jolars/panache", "v3.15.0", "panache-{arch}-unknown-linux-musl.tar.gz", ["panache"])
@@ -136,30 +170,72 @@ fmt_tool("panache-format", "panache format", ["panache", "format", ["--config", 
          notes="opt-in: moves chunk options to '#|' lines (knitr >= 1.35) and rewrites hard breaks as '\\'")
 extend("rmarkdown", ["panache-lint", "panache-format"])
 
-lint_tool("pmd-jsp", "PMD (JSP rules)",
-          ["pmd", "check", "--no-cache", "--no-progress", "--no-fail-on-error", "--format", "text",
-           ["-R", "{config}"], "{args}", "-d", "{files}"], bin="pmd", needs=["java"], install=[PMD],
-          config={"file": "pmd-jsp.xml", "format": "pmd", "base": "pmd-jsp.xml"},
-          notes="--no-fail-on-error: PMD's JSP grammar rejects some valid JSP (scriptlets inside start tags); "
-                "those files are skipped, not failed")
-fmt_tool("djlint-format-jsp", "djLint (reformat JSP)", ["djlint", "--reformat", "--quiet", "{args}", "{files}"],
-         check=["djlint", "--check", "--quiet", "{args}", "{files}"], bin="djlint",
-         install=[pip("djlint==1.46.4", "djlint")], rule_args={"joiner": "="}, success_fix=[0, 1],
-         defaults={"--profile": "html", "--indent": 2}, default_enabled=False,
-         notes="opt-in: the only formatter that kept JSP semantics in tests; drops type=\"text/javascript\" and "
-               "lowercases method=POST (same meaning in HTML5)")
-extend("jsp", ["pmd-jsp", "djlint-format-jsp"],
-       notes="balanced <% %> check, PMD JSP rules; djLint formatting is opt-in",
-       candidates=["Jasper JspC translation (strongest JSP check; needs every taglib jar of the project)"])
+lint_tool(
+    "pmd-jsp",
+    "PMD (JSP rules)",
+    [
+        "pmd",
+        "check",
+        "--no-cache",
+        "--no-progress",
+        "--no-fail-on-error",
+        "--format",
+        "text",
+        ["-R", "{config}"],
+        "{args}",
+        "-d",
+        "{files}",
+    ],
+    bin="pmd",
+    needs=["java"],
+    install=[PMD],
+    config={"file": "pmd-jsp.xml", "format": "pmd", "base": "pmd-jsp.xml"},
+    notes="--no-fail-on-error: PMD's JSP grammar rejects some valid JSP "
+    "(scriptlets inside start tags); "
+    "those files are skipped, not failed",
+)
+fmt_tool(
+    "djlint-format-jsp",
+    "djLint (reformat JSP)",
+    ["djlint", "--reformat", "--quiet", "{args}", "{files}"],
+    check=["djlint", "--check", "--quiet", "{args}", "{files}"],
+    bin="djlint",
+    install=[pip("djlint==1.46.4", "djlint")],
+    rule_args={"joiner": "="},
+    success_fix=[0, 1],
+    defaults={"--profile": "html", "--indent": 2},
+    default_enabled=False,
+    notes="opt-in: the only formatter that kept JSP semantics in tests; "
+    'drops type="text/javascript" and '
+    "lowercases method=POST (same meaning in HTML5)",
+)
+extend(
+    "jsp",
+    ["pmd-jsp", "djlint-format-jsp"],
+    notes="balanced <% %> check, PMD JSP rules; djLint formatting is opt-in",
+    candidates=[
+        "Jasper JspC translation (strongest JSP check; needs every taglib jar of the project)"
+    ],
+)
 
-lint_tool("checkstyle-translation", "Checkstyle Translation (i18n bundles)",
-          ["checkstyle", ["-c", "{config}"], "{dirs}"], bin="checkstyle", needs=["java"],
-          install=[jar("https://github.com/checkstyle/checkstyle/releases/download/checkstyle-14.3.0/"
-                       "checkstyle-14.3.0-all.jar", "checkstyle", java_opts=["-Dfile.encoding=UTF-8"])],
-          config={"file": "checkstyle-translation.xml", "format": "checkstyle", "base": "checkstyle-translation.xml"},
-          env={"JAVA_TOOL_OPTIONS": "-Dcheckstyle.charset={charset}"}, default_enabled=False,
-          notes="opt-in: keys missing in a locale variant (messages_es.properties vs messages.properties); "
-                "checks whole directories so every file of a bundle is compared")
+lint_tool(
+    "checkstyle-translation",
+    "Checkstyle Translation (i18n bundles)",
+    ["checkstyle", ["-c", "{config}"], "{dirs}"],
+    bin="checkstyle",
+    needs=["java"],
+    install=[CHECKSTYLE],
+    config={
+        "file": "checkstyle-translation.xml",
+        "format": "checkstyle",
+        "base": "checkstyle-translation.xml",
+    },
+    env={"JAVA_TOOL_OPTIONS": "-Dcheckstyle.charset={charset}"},
+    default_enabled=False,
+    notes="opt-in: keys missing in a locale variant (messages_es.properties vs "
+    "messages.properties); "
+    "checks whole directories so every file of a bundle is compared",
+)
 extend("properties", ["checkstyle-translation"])
 
 # ------------------------------------------------------------------ Lisp family, functional, proof

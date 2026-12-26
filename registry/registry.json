@@ -1154,7 +1154,7 @@
    "install": [
     {
      "jar": {
-      "url": "https://github.com/checkstyle/checkstyle/releases/download/checkstyle-14.3.0/checkstyle-14.3.0-all.jar",
+      "url": "https://github.com/checkstyle/checkstyle/releases/download/checkstyle-14.5.0/checkstyle-14.5.0-all.jar",
       "bin": "checkstyle",
       "java_opts": [
        "-Dfile.encoding=UTF-8"
@@ -1228,7 +1228,7 @@
    "install": [
     {
      "url": {
-      "url": "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.28.0/pmd-dist-7.28.0-bin.zip",
+      "url": "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.30.0/pmd-dist-7.30.0-bin.zip",
       "bins": [
        "pmd"
       ],
@@ -1248,6 +1248,7 @@
    "defaults": {
     "category/java/errorprone.xml": true,
     "category/java/bestpractices.xml": true,
+    "category/java/bestpractices.xml/ControlFlowInTest": false,
     "category/java/design.xml": true,
     "category/java/design.xml/LawOfDemeter": false,
     "category/java/design.xml/LoosePackageCoupling": false,
@@ -1766,7 +1767,7 @@
    "install": [
     {
      "url": {
-      "url": "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.28.0/pmd-dist-7.28.0-bin.zip",
+      "url": "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.30.0/pmd-dist-7.30.0-bin.zip",
       "bins": [
        "pmd"
       ],
@@ -9324,7 +9325,7 @@
    "install": [
     {
      "url": {
-      "url": "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.28.0/pmd-dist-7.28.0-bin.zip",
+      "url": "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.30.0/pmd-dist-7.30.0-bin.zip",
       "bins": [
        "pmd"
       ],
@@ -9827,7 +9828,7 @@
    "install": [
     {
      "url": {
-      "url": "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.28.0/pmd-dist-7.28.0-bin.zip",
+      "url": "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.30.0/pmd-dist-7.30.0-bin.zip",
       "bins": [
        "pmd"
       ],
@@ -9921,7 +9922,7 @@
    "install": [
     {
      "jar": {
-      "url": "https://github.com/checkstyle/checkstyle/releases/download/checkstyle-14.3.0/checkstyle-14.3.0-all.jar",
+      "url": "https://github.com/checkstyle/checkstyle/releases/download/checkstyle-14.5.0/checkstyle-14.5.0-all.jar",
       "bin": "checkstyle",
       "java_opts": [
        "-Dfile.encoding=UTF-8"

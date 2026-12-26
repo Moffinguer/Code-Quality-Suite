@@ -1669,6 +1669,7 @@
      "default": {
       "category/java/errorprone.xml": true,
       "category/java/bestpractices.xml": true,
+      "category/java/bestpractices.xml/ControlFlowInTest": false,
       "category/java/design.xml": true,
       "category/java/design.xml/LawOfDemeter": false,
       "category/java/design.xml/LoosePackageCoupling": false,

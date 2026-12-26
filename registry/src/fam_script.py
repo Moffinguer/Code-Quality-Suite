@@ -792,27 +792,18 @@ lang(
 )
 
 PS = "{suite}/engine/helpers/qs-ps.ps1"
+PWSH = ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", PS]
 syntax_tool(
     "ps-parse",
     "PowerShell parser",
-    ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", PS, "syntax", "{files}"],
+    [*PWSH, "syntax", "{files}"],
     bin="pwsh",
     needs=["pwsh"],
 )
 fmt_tool(
     "ps-format",
     "Invoke-Formatter (PSScriptAnalyzer)",
-    [
-        "pwsh",
-        "-NoLogo",
-        "-NoProfile",
-        "-NonInteractive",
-        "-File",
-        PS,
-        "format",
-        "{config}",
-        "{files}",
-    ],
+    [*PWSH, "format", "{config}", "{files}"],
     check="diff",
     bin="pwsh",
     needs=["pwsh"],
@@ -836,17 +827,7 @@ fmt_tool(
 lint_tool(
     "psscriptanalyzer",
     "PSScriptAnalyzer",
-    [
-        "pwsh",
-        "-NoLogo",
-        "-NoProfile",
-        "-NonInteractive",
-        "-File",
-        PS,
-        "lint",
-        "{config}",
-        "{files}",
-    ],
+    [*PWSH, "lint", "{config}", "{files}"],
     bin="pwsh",
     needs=["pwsh"],
     config={"file": "PSScriptAnalyzerSettings.psd1", "format": "psd1"},

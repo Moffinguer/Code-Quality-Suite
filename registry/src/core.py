@@ -131,6 +131,19 @@ def phar(u, bin_name):
     return {"phar": {"url": u, "bin": bin_name}}
 
 
+CHECKSTYLE = jar(
+    "https://github.com/checkstyle/checkstyle/releases/download/checkstyle-14.5.0/checkstyle-14.5.0-all.jar",
+    "checkstyle",
+    java_opts=["-Dfile.encoding=UTF-8"],
+)
+PMD = url(
+    "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.30.0/pmd-dist-7.30.0-bin.zip",
+    ["pmd"],
+    arch=None,
+)
+PMD_CHECK = ["pmd", "check", "--no-cache", "--no-progress", "--format", "text"]
+
+
 def script(code):
     """Shell (bash) run as root during the image build, network allowed. Must be idempotent."""
     return {"script": code}
