@@ -87,7 +87,7 @@ def reason(code, data):
     if code == 429 or "rate limit" in low or "quota" in low or "exhausted" in low:
         return "quota or rate limit (try later)"
     if code == 404 or "not found" in low or "does not exist" in low or "decommissioned" in low:
-        return "model not found: renamed? (providers.yaml)"
+        return "model not found: renamed? (ai-stack/models.md)"
     if "ollama" in low and ("connect" in low or "refused" in low or "resolve" in low):
         return "Ollama not running (docker compose --profile local up -d)"
     if code == 0:
@@ -105,6 +105,8 @@ if code != 200:
 # all sharing the route's id; the models of providers.yaml and the roles have an id of their own
 data = info.get("data", [])
 ids = collections.Counter((d.get("model_info") or {}).get("id") for d in data)
+# why: Bytez is reached with the "openai/" prefix, so its key is known by the endpoint
+BYTEZ = {d["model_name"] for d in data if "api.bytez.com" in str(d.get("litellm_params", {}).get("api_base"))}
 deps = [(d["model_name"], d.get("litellm_params", {}).get("model", "")) for d in data
         if "*" not in d["model_name"] and ids[(d.get("model_info") or {}).get("id")] == 1]
 ask = {"messages": [{"role": "user", "content": "Reply with the word OK."}], "max_tokens": 5,
@@ -116,7 +118,7 @@ if what in ("all", "providers"):
     for name, model in deps:
         if "*" in name or name.startswith("role-"):
             continue
-        var = KEY.get(model.split("/")[0], "")
+        var = "BYTEZ_API_KEY" if name in BYTEZ else KEY.get(model.split("/")[0], "")
         if var and not env.get(var):
             print(f"{name:<22} {model:<38} -- no key ({var} empty)")
             continue

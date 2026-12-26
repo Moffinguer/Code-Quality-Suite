@@ -3,6 +3,15 @@
 > Work in progress: AI-agent development is only tested and configured with Claude Code.
 > OpenCode and other models, the model gateway and the ai-stack database are not functional yet.
 
+The providers that the gateway uses, their data class and whether they are on are in
+[`ai-stack/models.md`](../ai-stack/models.md). Checked on 2026-12-22:
+
+- **Bytez** (`BYTEZ_API_KEY`): OpenAI-compatible; the free plan serves open models up to 7B, one
+  request at a time. No data terms found, so public data only.
+- **NVIDIA NIM**: the trial trains on prompts and forbids production use. Public tests only.
+- **DeepSeek**: servers in China and may train on prompts. Public data only; paid.
+- **Cerebras**: no permanent free tier any more; treated as paid.
+
 Reference for feeding the router and the DB. **Limits change every few weeks**;
 figures are indicative (verified ~Aug 2026). Keep it current with the aggregators
 at the end.

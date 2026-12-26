@@ -2,7 +2,7 @@
 # ai-ask.sh - one prompt to a role alias of the local model gateway (LiteLLM, OpenAI API).
 #   ai-ask.sh <alias> "<prompt>" [--file path]...     e.g. ai-ask.sh role-intern "Summarise..."
 # Env: QS_GATEWAY_URL (default http://localhost:4000), QS_GATEWAY_KEY (a LiteLLM virtual key).
-# The alias decides the model and its fallbacks (ai-stack/litellm/config.yaml); data rules:
+# The alias decides the model and its fallbacks (ai-stack/models.md, scripts/ai-models.py); data rules:
 # role-local never leaves this machine.
 set -euo pipefail
 SUITE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

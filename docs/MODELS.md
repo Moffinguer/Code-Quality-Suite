@@ -3,6 +3,45 @@
 > Work in progress: AI-agent development is only tested and configured with Claude Code.
 > OpenCode and other models, the model gateway and the ai-stack database are not functional yet.
 
+## Gateway catalogue and commands
+
+The models that the gateway really uses are one table, [`ai-stack/models.md`](../ai-stack/models.md):
+the line order is the preference, and it states the data class of each model. The files in
+`ai-stack/litellm/` are generated from it. The rest of this page is background reading.
+
+```bash
+python3 scripts/ai-models.py list                      # every model
+python3 scripts/ai-models.py list --role role-dev      # who answers a role, in order (--demo)
+python3 scripts/ai-models.py use role-long groq-gpt-oss    # pin the first model; '-' unpins
+python3 scripts/ai-models.py generate                  # after editing the table
+python3 scripts/ai-models.py check                     # fail when the generated files are stale
+```
+
+Data classes: regulated data goes only to local models or to paid endpoints that do not train;
+free tiers, Bytez, NVIDIA NIM and DeepSeek receive public data only; no class stated means public.
+The generator refuses a role whose chain breaks this, so a request fails instead of falling back to
+a weaker endpoint. Paid models are off, so `role-lead`, `role-dev` and `role-review` answer with the
+local model (`docker compose --profile local up -d`) until you turn one on. Models added in the
+gateway UI are not checked.
+
+### Claude Code through the gateway
+
+The default is your subscription. Per project, and only when you ask:
+
+```bash
+python3 <suite>/scripts/ai-models.py claude on --data internal           # prints the setting
+python3 <suite>/scripts/ai-models.py claude on --data internal --write   # .claude/settings.local.json
+python3 <suite>/scripts/ai-models.py claude off --write                  # back to the subscription
+```
+
+`--data` says what the project holds, and no Claude model name is mapped to a role below it. Add
+`--demo` when the gateway runs `demo.yaml`. Set `ANTHROPIC_AUTH_TOKEN` to your gateway virtual key
+in your own shell; the command never reads or writes it. See
+[Claude Code: connect to a gateway](https://code.claude.com/docs/en/llm-gateway-connect): Anthropic
+does not support non-Claude models behind a gateway.
+
+## Inventory
+
 Classified as requested: **free only**, **free and paid (freemium)**, **paid
 only**, and **local**. Figures are indicative -- they change almost monthly.
 
