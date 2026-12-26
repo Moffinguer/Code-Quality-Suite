@@ -3,7 +3,10 @@
 python3 -m unittest discover -s tests/unit -v
 """
 
+import ast
 import os
+import random
+import re
 import sys
 import tempfile
 import unittest
@@ -41,6 +44,46 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(scope.merge(OLD, new, [(2, 2)]), "a  =1\nb=2\nc  =3\n")
         self.assertEqual(scope.merge(OLD, new, []), OLD)
         self.assertEqual(scope.merge(OLD, new, None), new)
+
+    def test_merge_never_loses_a_line_of_a_reindented_block(self):
+        old = "def f(a, b):\n  if a:\n    a()\n  a()\n"
+        new = "def f(a, b):\n    if a:\n        a()\n    a()\n"
+        self.assertEqual(scope.merge(old, new, [(4, 4)], "x.py"), new)
+        self.assertEqual(scope.merge(old, new, [(4, 4)], "x.js").count("a()"), 2)
+
+    def test_merge_takes_a_moved_line_whole(self):
+        old, new = "import b\nx  = 1\nimport a\n", "import a\nimport b\nx = 1\n"
+        self.assertEqual(scope.merge(old, new, [(3, 3)], "x.js"), "import a\nimport b\nx  = 1\n")
+
+    def test_merge_leaves_other_indented_groups_alone(self):
+        old = "def f():\n  a()\n\ndef g():\n  b()\n"
+        new = "def f():\n    a()\n\ndef g():\n    b()\n"
+        want = "def f():\n  a()\n\ndef g():\n    b()\n"
+        self.assertEqual(scope.merge(old, new, [(5, 5)], "x.py"), want)
+
+    def test_merge_keeps_the_meaning_after_random_edits(self):
+        """Random edits of a 2-space module formatted to 4 spaces keep the same syntax tree."""
+        rnd = random.Random(1)  # noqa: S311 - reproducible test data, not a secret
+        base = []
+        for n in range(6):
+            body = ["  if a:", "    a()", "    b(a)", "  a()", "", "  for x in a:", "    b(a)"]
+            base += [f"def f{n}(a, b):", *body, ""]
+        checked = 0
+        for _ in range(400):
+            lines = list(base)
+            i, j = rnd.randrange(len(lines)), rnd.randrange(len(lines))
+            lines[i] = rnd.choice([lines[j], lines[i].replace("a", "c"), ""])
+            old = "\n".join(lines) + "\n"
+            try:
+                tree = ast.dump(ast.parse(old))
+            except SyntaxError:
+                continue
+            new = re.sub(r"(?m)^ +", lambda m: m.group() * 2, old)
+            ranges = scope.changed_ranges([f"{ln}\n" for ln in base], old.splitlines(keepends=True))
+            got = scope.merge(old, new, ranges, "x.py")
+            self.assertEqual(ast.dump(ast.parse(got)), tree, old)
+            checked += 1
+        self.assertGreater(checked, 100)
 
     def test_filter_drops_hunks_outside_the_ranges(self):
         kept, seen = scope.filter_output(SHFMT_DIFF, {"x.sh": [(3, 3)]})
