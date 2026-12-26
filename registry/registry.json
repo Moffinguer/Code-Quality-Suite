@@ -2165,6 +2165,8 @@
    "rule_args": {
     "joiner": "="
    },
+   "split": true,
+   "split_if_rule": "--external-sources",
    "notes": "no formatting rules: never clashes with shfmt"
   },
   "bash-n": {

@@ -4,6 +4,7 @@ Step order per language: syntax -> marker -> format -> lint -> deep. A file that
 fails the syntax step is dropped from the later steps (its errors would be noise).
 """
 
+import concurrent.futures as cf
 import contextlib
 import copy
 import fnmatch
@@ -13,6 +14,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 
 import builtin
 import generated
@@ -31,6 +33,25 @@ ROLE_ORDER = {"syntax": 0, "marker": 1, "format": 2, "lint": 3, "deep": 4}
 
 # why: by name shape, not by a list per tool, so a new tool needs no change here
 CONFIG_SUFFIXES = (".cfg", ".ini", ".json", ".jsonc", ".toml", ".yaml", ".yml")
+
+MAX_JOBS = 16
+
+
+def max_jobs():
+    """Number of tool processes that may run at the same time.
+
+    Returns:
+        int: QS_JOBS when it is a positive integer, else the CPU count, at most MAX_JOBS.
+    """
+    wanted = os.environ.get("QS_JOBS", "").strip()
+    if wanted.isdecimal() and int(wanted) > 0:
+        return int(wanted)
+    return min(os.cpu_count() or 1, MAX_JOBS)
+
+
+# why: one limit for the whole process: languages and the groups of a split tool all take their
+# slot here, so nested pools cannot multiply the number of processes
+_SLOTS = threading.BoundedSemaphore(max_jobs())
 
 
 class Ctx:
@@ -280,17 +301,18 @@ def _run(cmd, cwd, env, timeout, stdin=None):
     """
     try:
         # why: a tool that falls back to reading stdin must see EOF, never hang the commit
-        p = subprocess.run(
-            cmd,
-            cwd=cwd,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            errors="replace",
-            check=False,
-            **({"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}),
-        )
+        with _SLOTS:
+            p = subprocess.run(
+                cmd,
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                errors="replace",
+                check=False,
+                **({"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}),
+            )
         return p.returncode, p.stdout, p.stderr
     except FileNotFoundError as e:
         return 127, "", str(e)
@@ -716,23 +738,39 @@ def run_tool(tool, settings, lang, ctx, files, version, lid=None):  # noqa: C901
     seqs = _seqs(seq)
     batch = tool.get("batch", True)
     pats = (tool.get("offline_skip") or []) + (tool.get("skip_on") or [])
+    # why split_if_rule: without that rule the tool reads the other files of its command line,
+    # so its findings would depend on the grouping
+    split = tool.get("split", False) and (
+        not tool.get("split_if_rule") or rules.get(tool["split_if_rule"])
+    )
     for gdir, gfiles in groups.items():
         units = [gfiles] if batch else [[f] for f in gfiles]
         for unit in units:
-            ok_all, out_all = True, ""
             gextra = dict(extra, group=gdir or ctx.root)
-            for s in seqs:
-                cmd = expand(s, ctx, tool, _paths(tool, ctx, unit), args, version, gextra)
-                rc, out, err = _run(cmd, _cwd(tool, ctx, gdir or ctx.root, unit), env, timeout)
-                out_all += out + err
-                if (
-                    rc not in ok_codes
-                    or (tool.get("fail_on_output") and not fixing and out.strip())
-                    or (tool.get("fail_regex") and re.search(tool["fail_regex"], out + err, re.M))
-                ):
-                    # why fail_regex: some linters (CFLint, bibtool, Royale) exit 0 and only print
-                    ok_all = False
-                    break
+            run = functools.partial(
+                _run_unit,
+                tool,
+                ctx,
+                seqs,
+                cwd_dir=gdir or ctx.root,
+                version=version,
+                env=env,
+                args=args,
+                extra=gextra,
+                ok_codes=ok_codes,
+                fixing=fixing,
+            )
+            parts = _split_by_size(ctx.root, unit, max_jobs()) if split else [unit]
+            if len(parts) > 1:
+                with cf.ThreadPoolExecutor(max_workers=len(parts)) as ex:
+                    done = list(ex.map(run, parts))
+                ok_all = all(ok for ok, _ in done)
+                lines = _in_file_order(tool, ctx, unit, [out for _, out in done])
+                out_all = "".join(line + "\n" for line in lines)
+            else:
+                done = [run(unit)]
+                ok_all, out_all = done[0]
+                lines = out_all.splitlines()
             if not ok_all and pats and any(re.search(p, out_all, re.I) for p in pats):
                 for f in unit:
                     res.status[f] = "SKIP"
@@ -744,8 +782,131 @@ def run_tool(tool, settings, lang, ctx, files, version, lid=None):  # noqa: C901
                 )
                 continue
             _attribute(res, unit, ok_all, out_all)
-            res.output += [line for line in out_all.splitlines() if line.strip()]
+            if len(parts) > 1:
+                _fail_silent_parts(res, parts, done)
+            res.output += [line for line in lines if line.strip()]
     return res
+
+
+# why: shared engine call contract; a parameter object would change every caller
+def _run_unit(  # noqa: PLR0913
+    tool, ctx, seqs, unit, *, cwd_dir, version, env, args, extra, ok_codes, fixing
+):
+    """Run the commands of a tool over one set of files, stopping at the first failure.
+
+    Args:
+        tool: the registry tool.
+        ctx: the run context.
+        seqs: the command templates, run in order.
+        unit: the files of the run.
+        cwd_dir: the group folder.
+        version: the language version.
+        env: the environment.
+        args: the arguments made from the rules.
+        extra: more variables for the command templates.
+        ok_codes: exit codes that mean success.
+        fixing: True when the commands rewrite the files.
+
+    Returns:
+        tuple: (True when every command succeeded, stdout and stderr of the commands run).
+    """
+    timeout = tool.get("timeout", 300)
+    out_all = ""
+    for s in seqs:
+        cmd = expand(s, ctx, tool, _paths(tool, ctx, unit), args, version, extra)
+        rc, out, err = _run(cmd, _cwd(tool, ctx, cwd_dir, unit), env, timeout)
+        out_all += out + err
+        if (
+            rc not in ok_codes
+            or (tool.get("fail_on_output") and not fixing and out.strip())
+            or (tool.get("fail_regex") and re.search(tool["fail_regex"], out + err, re.M))
+        ):
+            # why fail_regex: some linters (CFLint, bibtool, Royale) exit 0 and only print
+            return False, out_all
+    return True, out_all
+
+
+def _split_by_size(root, files, count):
+    """Divide files into groups of similar total size.
+
+    Args:
+        root: the repository root.
+        files: repo-relative files.
+        count: the largest number of groups.
+
+    Returns:
+        list: non-empty groups, the biggest first; each keeps the order of files.
+    """
+    count = min(count, len(files))
+    if count < 2:
+        return [files]
+
+    def size(f):
+        """Bytes of a file, 0 when it cannot be read.
+
+        Args:
+            f: the repo-relative path.
+
+        Returns:
+            int: the size.
+        """
+        try:
+            return os.path.getsize(os.path.join(root, f))
+        except OSError:
+            return 0
+
+    sizes = {f: size(f) for f in files}
+    loads = [0] * count
+    owner = {}
+    # why: biggest first into the lightest group; the longest group bounds the run time
+    for f in sorted(files, key=sizes.get, reverse=True):
+        i = loads.index(min(loads))
+        owner[f] = i
+        loads[i] += sizes[f] + 1
+    order = sorted(range(count), key=loads.__getitem__, reverse=True)
+    return [[f for f in files if owner[f] == i] for i in order]
+
+
+def _in_file_order(tool, ctx, files, outputs):
+    """Merge the outputs of the groups of a split tool as one run over all files prints them.
+
+    Args:
+        tool: the registry tool.
+        ctx: the run context.
+        files: every file, in order.
+        outputs: the output text of each group.
+
+    Returns:
+        list: the lines sorted by the file they start with; a line that names no file stays
+        with the line before it.
+    """
+    prefixes = [p + ":" for p in _paths(tool, ctx, files)]
+    keyed = []
+    for out in outputs:
+        key = -1
+        for line in out.splitlines():
+            key = next((i for i, p in enumerate(prefixes) if line.startswith(p)), key)
+            keyed.append((key, line))
+    return [line for _, line in sorted(keyed, key=lambda k: k[0])]
+
+
+def _fail_silent_parts(res, parts, done):
+    """Mark as ERROR every file of a failed group whose output names none of them.
+
+    A crash or a timeout of one group must not pass because another group reported findings.
+
+    Args:
+        res: the StepResult to update.
+        parts: the file groups.
+        done: (success, output) of each group.
+    """
+    for part, (ok, out) in zip(parts, done, strict=True):
+        if ok:
+            continue
+        own = StepResult(res.tool_id, res.role)
+        _attribute(own, part, ok, out)
+        if all(status == "ERROR" for status in own.status.values()):
+            res.status.update(own.status)
 
 
 def _seqs(seq):
@@ -768,9 +929,10 @@ def _run_bytes(cmd, cwd, env, timeout, data):
         124 on timeout. Bytes keep the line endings, which text mode would rewrite.
     """
     try:
-        p = subprocess.run(
-            cmd, cwd=cwd, env=env, capture_output=True, timeout=timeout, input=data, check=False
-        )
+        with _SLOTS:
+            p = subprocess.run(
+                cmd, cwd=cwd, env=env, capture_output=True, timeout=timeout, input=data, check=False
+            )
         return p.returncode, p.stdout, p.stderr.decode("utf-8", "replace")
     except FileNotFoundError as e:
         return 127, b"", str(e)
