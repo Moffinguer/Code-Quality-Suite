@@ -10,6 +10,9 @@
 #   qs-run.sh --encoding [--fix] [FILE...]   (git encoding) encoding + mojibake report of the files,
 #                                    default: every changed or new file; --fix repairs them in place
 # Exit: 0 clean, 1 findings (printed), 2 in --hook mode = findings fed back to the agent.
+# why: shellcheck takes the run folder variables for changes made in the subshells that source the
+# libraries; they are set by qs_run_dir_open in this shell
+# shellcheck disable=SC2031
 set -euo pipefail
 HOOK=0 MODE=fix START="$PWD" ENC=0 ENCFIX=0
 [ "${1:-}" = --full ] && {
@@ -113,9 +116,11 @@ done
 files=("${rel[@]}")
 cd "$ROOT"
 
+# shellcheck source=scripts/qs-common.sh
+. "${QUALITY_SUITE_DIR}/scripts/qs-common.sh"
 STATE="$(qs_state_dir)"
-mkdir -p "$STATE"
-LIST="${STATE}/agent-files.lst"
+qs_run_dir_open "$STATE"
+LIST="${QS_RUN_DIR}/agent-files.lst"
 printf '%s\0' "${files[@]}" >"$LIST"
 if [ "$ENC" = 1 ]; then
 	ENCARGS=()
@@ -125,12 +130,12 @@ if [ "$ENC" = 1 ]; then
 		echo "[quality-suite] cannot build the image; see ${QS_HOME}/install.log" >&2
 		exit 1
 	}
-	ENVF="$(qs_env_file "$ENV_FILE" "${STATE}/agent-docker.env")"
+	ENVF="$(qs_env_file "$ENV_FILE" "${QS_RUN_DIR}/agent-docker.env")"
 	qs_docker_opts
 	qs_git_opts
 	rc=0
 	docker run "${QS_DOCKER_OPTS[@]}" ${QS_GIT_OPTS[@]+"${QS_GIT_OPTS[@]}"} --env-file "$(qs_hostpath "$ENVF")" \
-		-e QS_PERSIST=0 -e QS_STATE=/qs-state -e QS_FILES_FROM=/qs-state/agent-files.lst -e QS_BASE_REV=HEAD \
+		-e QS_PERSIST=0 -e QS_STATE=/qs-state -e QS_FILES_FROM="/qs-state/${QS_RUN_NAME}/agent-files.lst" -e QS_BASE_REV=HEAD \
 		-e QUALITY_LOG_FILE=/qs-state/quality-suite.log -e QUALITY_LOG_CONSOLE=ERROR \
 		-v "$(qs_hostpath "$ROOT"):/workspace" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 		"$QUALITY_SUITE_IMAGE" encoding ${ENCARGS[@]+"${ENCARGS[@]}"} || rc=$?
@@ -144,10 +149,10 @@ SP_LEVEL="$( (
 	# shellcheck disable=SC1091
 	. "${QUALITY_SUITE_DIR}/scripts/git-flow-lib.sh" && qs_policy_load && special_gate_level "$(git branch --show-current 2>/dev/null || true)"
 ) 2>/dev/null || true)"
-ENVF="$(qs_env_file "$ENV_FILE" "${STATE}/agent-docker.env")"
+ENVF="$(qs_env_file "$ENV_FILE" "${QS_RUN_DIR}/agent-docker.env")"
 qs_docker_opts
 out="$(docker run "${QS_DOCKER_OPTS[@]}" --env-file "$(qs_hostpath "$ENVF")" \
-	-e QUALITY_MODE="$MODE" -e QS_GATE_LEVEL="$SP_LEVEL" -e QS_BASE_REV=HEAD -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-hunks}" -e QS_PERSIST=0 -e QS_STATE=/qs-state -e QS_FILES_FROM=/qs-state/agent-files.lst \
+	-e QUALITY_MODE="$MODE" -e QS_GATE_LEVEL="$SP_LEVEL" -e QS_BASE_REV=HEAD -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-hunks}" -e QS_PERSIST=0 -e QS_STATE=/qs-state -e QS_FILES_FROM="/qs-state/${QS_RUN_NAME}/agent-files.lst" \
 	-e QUALITY_LOG_FILE=/qs-state/quality-suite.log -e QUALITY_LOG_CONSOLE=ERROR \
 	-v "$(qs_hostpath "$ROOT"):/workspace" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 	"$QUALITY_SUITE_IMAGE" run 2>&1)" && rc=0 || rc=$?

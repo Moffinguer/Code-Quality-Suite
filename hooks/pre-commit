@@ -4,6 +4,9 @@
 # The rules come from .quality-rules.json (repo root, git-ignored, created on first use).
 # What is checked is exactly what is committed: unstaged edits of partially staged files
 # are set aside during the run and restored afterwards.
+# why: shellcheck takes the run folder variables for changes made in the subshells that source the
+# libraries; they are set by qs_run_dir_open in this shell
+# shellcheck disable=SC2031
 set -euo pipefail
 
 # shellcheck disable=SC1091
@@ -27,7 +30,8 @@ qs_hook_docker_lib
 
 REPO_ROOT="$(qs_repo_root)"
 STATE="$(qs_state_dir)"
-mkdir -p "$STATE"
+# why: the lists and env files of this run are its own, another gate may run in this checkout
+qs_run_dir_open "$STATE"
 : "${QUALITY_LOG_FILE:=${STATE}/quality-suite.log}"
 export QUALITY_LOG_FILE QUALITY_LOG_LEVEL QUALITY_LOG_FORMAT
 cd "$REPO_ROOT"
@@ -75,7 +79,7 @@ if qs_hook_flow_lib; then
 fi
 
 # Staged files as a NUL-separated list (spaces, accents and long lists are safe).
-LIST="${STATE}/files.lst"
+LIST="${QS_RUN_DIR}/files.lst"
 qs_changed_files . --cached >"$LIST"
 # why: qs_read_list (sets QS_FILES) comes from scripts/qs-docker-lib.sh, loaded by qs_hook_docker_lib
 qs_read_list "$LIST"
@@ -98,13 +102,13 @@ if [ -f "$ENV_FILE" ]; then
 fi
 
 # Executable bits from the index (scripts get a shebang during formatting).
-: >"${STATE}/exec-files.txt"
+: >"${QS_RUN_DIR}/exec-files.txt"
 git diff --cached --raw -z --diff-filter=ACMR | {
 	while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
 		case "$meta" in *" R"* | *" C"*) IFS= read -r -d '' path ;; esac # rename/copy: source, then target
 		case "$meta" in :??????" 100755 "*) printf '%s\n' "$path" ;; esac
 	done
-} >>"${STATE}/exec-files.txt"
+} >>"${QS_RUN_DIR}/exec-files.txt"
 
 # Partially staged files: set the unstaged edits aside so the check sees the commit content.
 PATCH="${STATE}/unstaged.patch"
@@ -134,7 +138,7 @@ restore_unstaged() {
 
 # why: whatever happens below (success, gate failure, error, signal) the unstaged edits come back;
 # the traps are armed BEFORE the edits are set aside, so no exit path can lose them.
-trap 'restore_unstaged >/dev/null 2>&1 || true' EXIT
+trap 'restore_unstaged >/dev/null 2>&1 || true; qs_run_dir_close' EXIT
 trap 'restore_unstaged >/dev/null 2>&1 || true; exit 130' INT
 trap 'restore_unstaged >/dev/null 2>&1 || true; exit 143' TERM HUP
 
@@ -145,13 +149,13 @@ if [ -s "$PATCH" ]; then
 	ASIDE=1
 fi
 
-ENVF="$(qs_env_file "$ENV_FILE" "${STATE}/docker.env")"
+ENVF="$(qs_env_file "$ENV_FILE" "${QS_RUN_DIR}/docker.env")"
 qs_docker_opts
 qs_git_opts
 rc=0
 docker run "${QS_DOCKER_OPTS[@]}" ${QS_GIT_OPTS[@]+"${QS_GIT_OPTS[@]}"} --env-file "$(qs_hostpath "$ENVF")" \
-	-e QUALITY_MODE=fix -e QS_PERSIST=1 -e QS_STATE=/qs-state -e QS_EXEC_FILES=/qs-state/exec-files.txt \
-	-e QS_FILES_FROM=/qs-state/files.lst -e QUALITY_LOG_FILE=/qs-state/quality-suite.log \
+	-e QUALITY_MODE=fix -e QS_PERSIST=1 -e QS_STATE=/qs-state -e QS_EXEC_FILES="/qs-state/${QS_RUN_NAME}/exec-files.txt" \
+	-e QS_FILES_FROM="/qs-state/${QS_RUN_NAME}/files.lst" -e QUALITY_LOG_FILE=/qs-state/quality-suite.log \
 	-e QS_BASE_REV=HEAD -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-${SP_SCOPE:-hunks}}" -e QS_GATE_LEVEL="$SP_LEVEL" -e QS_SCHEMA_REF="$(qs_schema_uri)" -e QS_BRANCH="$(git branch --show-current 2>/dev/null || true)" \
 	-v "$(qs_hostpath "$REPO_ROOT"):/workspace" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 	"$QUALITY_SUITE_IMAGE" run || rc=$?

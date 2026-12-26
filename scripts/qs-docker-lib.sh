@@ -72,10 +72,10 @@ qs_read_list() {
 	while IFS= read -r -d '' f; do if [ -n "$f" ]; then QS_FILES+=("$f"); fi; done <"$1"
 }
 
-# Machine-wide lock around image changes: two repositories committing at the same time must not
-# build layers from the same parent (the last tag would drop the other's tools). mkdir is atomic
-# everywhere (Git Bash included). Re-entrant; a lock whose process is gone, or older than
-# QS_LOCK_STALE seconds (default 3600), is taken over. Scripts call qs_lock_release on EXIT.
+# Machine-wide lock around image changes: images are built without it and published with it, so two
+# repositories cannot drop each other's tools. mkdir is atomic everywhere (Git Bash included).
+# Re-entrant; a lock whose process is gone, or older than QS_LOCK_STALE seconds (default 3600), is
+# taken over. Scripts call qs_lock_release on EXIT.
 QS_LOCK_DEPTH=0
 # qs_lock: take the machine-wide image lock, waiting while another repository holds it.
 # Arguments: none. Returns: 0 once the lock is held. Errors: none; a stale lock is taken over.
@@ -88,8 +88,11 @@ qs_lock() {
 		pid="$(cat "$d/pid" 2>/dev/null || true)"
 		since="$(cat "$d/since" 2>/dev/null || date +%s)"
 		if { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; } || [ $(($(date +%s) - since)) -gt "${QS_LOCK_STALE:-3600}" ]; then
-			rm -rf "$d"
-			continue
+			if [ -n "$pid" ]; then
+				qs_lock_break "$d" pid "$pid" && continue
+			else
+				qs_lock_break "$d" since "$since" && continue
+			fi
 		fi
 		[ "$waited" = 0 ] && echo "[quality-suite] Another repository is changing the image (pid ${pid:-?}); waiting..." >&2
 		waited=1
@@ -97,6 +100,20 @@ qs_lock() {
 	done
 	echo "$$" >"$d/pid"
 	date +%s >"$d/since"
+}
+
+# qs_lock_break DIR FILE VALUE: remove the stale lock DIR. Only one waiter can: it renames FILE of
+# the lock, which is atomic, and gives it back when a new owner had written it meanwhile.
+# Arguments: $1 lock folder; $2 pid, or since when the lock has no pid; $3 the content found stale.
+# Returns: 0 when this process removed the lock, 1 when it must keep waiting.
+qs_lock_break() {
+	local claim="$1/claim.$$"
+	mv "$1/$2" "$claim" 2>/dev/null || return 1
+	if [ "$(cat "$claim" 2>/dev/null)" != "$3" ]; then
+		mv "$claim" "$1/$2" 2>/dev/null || true
+		return 1
+	fi
+	rm -rf "$1"
 }
 # qs_unlock: leave one level of the image lock; the lock folder is removed at the outermost level.
 # Arguments: none. Returns: 0. Errors: none; does nothing when the lock is not held.
@@ -115,7 +132,7 @@ qs_lock_release() {
 # Suite images of other versions still on disk (after an update), one per line.
 qs_old_images() {
 	docker image ls --filter "label=$QS_IMAGE_LABEL" --format '{{.Repository}}:{{.Tag}}' 2>/dev/null |
-		grep -v ':<none>$' | grep -vxF -e "$QUALITY_SUITE_IMAGE" -e "$QS_BASE_IMAGE" || true
+		grep -v -e ':<none>$' -e ':tmp-[0-9-]*$' | grep -vxF -e "$QUALITY_SUITE_IMAGE" -e "$QS_BASE_IMAGE" || true
 }
 
 # Compare two semantic versions (MAJOR.MINOR.PATCH with an optional -prerelease).
@@ -262,6 +279,14 @@ qs_clean_run() {
 	while IFS= read -r tag; do
 		[ -n "$tag" ] || continue
 		name="${tag##*:}"
+		case "$name" in
+		tmp-*)
+			# why: a build in progress keeps its tag; a killed one leaves it behind
+			user="${name#tmp-}"
+			kill -0 "${user%%-*}" 2>/dev/null || rm_tags="${rm_tags}${tag}"$'\n'
+			continue
+			;;
+		esac
 		if ! ver="$(qs_tag_version "$name")"; then
 			kept="${kept}note|${tag} (not a version tag; remove it by hand: docker image rm ${tag})"$'\n'
 			continue
@@ -396,6 +421,32 @@ qs_image_current() {
 	[ -z "$2" ] || [ "$have" = "$2" ]
 }
 
+# qs_tmp_tag: print a tag of its own for an image that is built before it is published.
+# Arguments: none. Returns: 0.
+qs_tmp_tag() { printf '%s:tmp-%s-%s' "${QUALITY_SUITE_IMAGE%:*}" "$$" "$RANDOM"; }
+
+# qs_image_id IMAGE: print the id of a local image.
+# Arguments: $1 image. Returns: 0. Errors: none; an unknown image prints nothing.
+qs_image_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
+
+# qs_publish SOURCE IMAGE [PREVIOUS]: under the lock, give IMAGE the content of SOURCE and drop the
+# temporary tag SOURCE. With PREVIOUS (the id IMAGE had when SOURCE was built, empty when it did
+# not exist) nothing is published if IMAGE changed since.
+# Arguments: $1 temporary tag or base image; $2 image; $3 optional previous id.
+# Returns: 0 published, 2 IMAGE changed (build again), 1 docker tag failed.
+qs_publish() {
+	local rc=0
+	qs_lock
+	if [ "$#" -gt 2 ] && [ "$(qs_image_id "$2")" != "$3" ]; then
+		rc=2
+	else
+		docker tag "$1" "$2" || rc=1
+	fi
+	qs_unlock
+	case "$1" in *:tmp-*) docker image rm "$1" >/dev/null 2>&1 || true ;; esac
+	return "$rc"
+}
+
 # Build the base image (engine + installer only) when missing or built from other inputs.
 #   qs_build_base [fingerprint]
 qs_build_base() {
@@ -408,44 +459,69 @@ qs_build_base() {
 	[ -n "${1:-}" ] && args+=(--label "qs.inputs=$1")
 	[ -n "${QS_APT_SNAPSHOT:-}" ] && args+=(--build-arg "QS_APT_SNAPSHOT=${QS_APT_SNAPSHOT}")
 	echo "[quality-suite] Building base image ${QS_BASE_IMAGE}..." >&2
-	docker build ${nc[@]+"${nc[@]}"} ${QS_BUILD_OPTS[@]+"${QS_BUILD_OPTS[@]}"} ${args[@]+"${args[@]}"} -q -t "$QS_BASE_IMAGE" "$(qs_hostpath "$QUALITY_SUITE_DIR")" >/dev/null
-	local old
+	local tmp old
+	tmp="$(qs_tmp_tag)"
+	docker build ${nc[@]+"${nc[@]}"} ${QS_BUILD_OPTS[@]+"${QS_BUILD_OPTS[@]}"} ${args[@]+"${args[@]}"} -q -t "$tmp" "$(qs_hostpath "$QUALITY_SUITE_DIR")" >/dev/null || return 1
+	qs_publish "$tmp" "$QS_BASE_IMAGE" || return 1
 	old="$(qs_old_images | tr '\n' ' ')"
 	[ -z "$old" ] || echo "[quality-suite] Images of other suite versions are still on disk: ${old}(free the space: git actualizar-suite or bash ${QUALITY_SUITE_DIR}/install.sh)" >&2
+}
+
+# qs_publish_engine SOURCE FINGERPRINT PREVIOUS: qs_publish of the suite image, refused when the
+# base no longer holds these inputs (another suite folder published its own meanwhile).
+# Arguments: $1 temporary tag or base image; $2 fingerprint; $3 id of the suite image before.
+# Returns: as qs_publish.
+qs_publish_engine() {
+	local rc=0
+	qs_lock
+	if qs_image_current "$QS_BASE_IMAGE" "$2"; then
+		qs_publish "$1" "$QUALITY_SUITE_IMAGE" "$3" || rc=$?
+	else
+		rc=2
+		case "$1" in *:tmp-*) docker image rm "$1" >/dev/null 2>&1 || true ;; esac
+	fi
+	qs_unlock
+	return "$rc"
 }
 
 # qs_refresh_image FINGERPRINT: point the suite image at the current base, keeping installed tools.
 # why: the tools sit above the engine layers, so the new engine is copied over them; rm first so
 # deleted files do not linger. Past QS_MAX_LAYERS the tools are dropped and installed on demand.
-# Arguments: $1 fingerprint of the base. Returns: the status of docker. Errors: docker's messages.
+# Arguments: $1 fingerprint of the base. Returns: 0 done, 2 the image changed meanwhile (call
+# again), 1 docker failed. Errors: docker's messages.
 qs_refresh_image() {
-	local layers
+	local layers before tmp
+	before="$(qs_image_id "$QUALITY_SUITE_IMAGE")"
 	layers="$(qs_label "$QUALITY_SUITE_IMAGE" qs.layers)"
 	layers="${layers:-0}"
 	if [ -z "$(qs_label "$QUALITY_SUITE_IMAGE" qs.langs)" ] || [ "$layers" -ge "$QS_MAX_LAYERS" ]; then
-		docker tag "$QS_BASE_IMAGE" "$QUALITY_SUITE_IMAGE"
+		qs_publish_engine "$QS_BASE_IMAGE" "$1" "$before"
 		return
 	fi
 	echo "[quality-suite] Updating the engine of ${QUALITY_SUITE_IMAGE} (installed tools are kept)..." >&2
+	tmp="$(qs_tmp_tag)"
 	printf 'FROM %s\nUSER root\nRUN rm -rf /opt/quality-suite\nCOPY --from=%s /opt/quality-suite /opt/quality-suite\nCOPY --from=%s /usr/local/bin/qs-install /usr/local/bin/qs-install\nUSER quality\n' \
 		"$QUALITY_SUITE_IMAGE" "$QS_BASE_IMAGE" "$QS_BASE_IMAGE" |
-		docker build ${QS_BUILD_OPTS[@]+"${QS_BUILD_OPTS[@]}"} -q -t "$QUALITY_SUITE_IMAGE" \
-			--label "qs.inputs=$1" --label "qs.layers=$((layers + 3))" - >/dev/null
+		docker build ${QS_BUILD_OPTS[@]+"${QS_BUILD_OPTS[@]}"} -q -t "$tmp" \
+			--label "qs.inputs=$1" --label "qs.layers=$((layers + 3))" - >/dev/null || return 1
+	qs_publish_engine "$tmp" "$1" "$before"
 }
 
 # The image of this suite version exists and matches the suite; tools are added by qs_install_langs.
 qs_ensure_image() {
-	local fp
+	local fp rc
 	fp="$(qs_fingerprint)"
-	qs_image_current "$QUALITY_SUITE_IMAGE" "$fp" && return 0
-	qs_lock
-	if ! qs_image_current "$QUALITY_SUITE_IMAGE" "$fp"; then
-		if ! { qs_build_base "$fp" && { qs_image_current "$QUALITY_SUITE_IMAGE" "$fp" || qs_refresh_image "$fp"; }; }; then
-			qs_unlock
-			return 1
-		fi
-	fi
-	qs_unlock
+	until qs_image_current "$QUALITY_SUITE_IMAGE" "$fp"; do
+		qs_build_base "$fp" || return 1
+		qs_image_current "$QUALITY_SUITE_IMAGE" "$fp" && return 0
+		rc=0
+		qs_refresh_image "$fp" || rc=$?
+		case "$rc" in
+		0) return 0 ;;
+		2) ;;
+		*) return 1 ;;
+		esac
+	done
 }
 
 # Read-only view of the repository's object store, for the previous version of each file.
@@ -521,18 +597,33 @@ qs_engine_query() {
 # rebuilt from the base in one layer (Docker caps layers at ~127). --progress=plain keeps
 # the installer's messages visible; tools that failed are reported (and retried with
 # QS_RETRY_FAILED=1) instead of blocking the commit.
+# Arguments: the languages and tools. Returns: 0, or 1 when the build fails.
 qs_install_langs() {
-	local have want layers from all nc=() t todo=()
-	qs_lock
+	local tries=0 rc
+	while :; do
+		tries=$((tries + 1))
+		# why: after two builds lost to other publishers, build holding the lock so this one ends
+		[ "$tries" != 3 ] || qs_lock
+		rc=0
+		qs_install_layer "$@" || rc=$?
+		[ "$rc" = 2 ] || break
+	done
+	[ "$tries" -lt 3 ] || qs_unlock
+	return "$rc"
+}
+
+# qs_install_layer LANG...: one try of qs_install_langs: build the layer on the current image and
+# publish it. Arguments: the languages and tools. Returns: 0 done or nothing missing, 1 the build
+# failed, 2 the image changed while building (try again).
+qs_install_layer() {
+	local have want layers from all nc=() t todo=() before tmp rc=0
+	before="$(qs_image_id "$QUALITY_SUITE_IMAGE")"
 	have="$(qs_label "$QUALITY_SUITE_IMAGE" qs.langs)"
-	# why: another repository may have installed some of them while this one waited for the lock
+	# why: another repository may have installed some of them meanwhile
 	for t in "$@"; do
 		case " $have " in *" $t "*) [ "${QS_RETRY_FAILED:-0}" = 1 ] && todo+=("$t") ;; *) todo+=("$t") ;; esac
 	done
-	if [ "${#todo[@]}" -eq 0 ]; then
-		qs_unlock
-		return 0
-	fi
+	[ "${#todo[@]}" -gt 0 ] || return 0
 	set -- "${todo[@]}"
 	layers="$(qs_label "$QUALITY_SUITE_IMAGE" qs.layers)"
 	layers="${layers:-0}"
@@ -548,27 +639,29 @@ qs_install_langs() {
 	fi
 	[ "${QS_REBUILD:-0}" = "1" ] && nc=(--no-cache)
 	echo "[quality-suite] Installing tools for: ${*} (one-time, needs network)..." >&2
-	local before log="$QS_HOME/install.log"
-	before="$(docker image inspect -f '{{.Id}}' "$QUALITY_SUITE_IMAGE" 2>/dev/null || true)"
+	local log="$QS_HOME/install.log"
+	mkdir -p "$QS_HOME"
+	tmp="$(qs_tmp_tag)"
 	printf 'FROM %s\nUSER root\nRUN qs-install %s\nUSER quality\n' "$from" "$want" |
-		docker build ${nc[@]+"${nc[@]}"} ${QS_BUILD_OPTS[@]+"${QS_BUILD_OPTS[@]}"} --progress=plain -t "$QUALITY_SUITE_IMAGE" \
+		docker build ${nc[@]+"${nc[@]}"} ${QS_BUILD_OPTS[@]+"${QS_BUILD_OPTS[@]}"} --progress=plain -t "$tmp" \
 			--label "qs.langs=${all}" --label "qs.layers=$((layers + 1))" - 2>&1 |
-		tee "$log" | grep -E '\[qs-install\] (WARN|ERROR|INFO installed)' >&2 || true
+		tee "$log.$$" | grep -E '\[qs-install\] (WARN|ERROR|INFO installed)' >&2 || true
+	mv -f "$log.$$" "$log"
 	# why: a failed build keeps the previous image; say so instead of retrying silently every commit
-	if [ "$(docker image inspect -f '{{.Id}}' "$QUALITY_SUITE_IMAGE" 2>/dev/null || true)" = "$before" ]; then
+	if [ -z "$(qs_image_id "$tmp")" ]; then
 		echo "[quality-suite] ERROR: the tools for '${*}' could not be added to the image; built-in checks run" \
 			"meanwhile and the next commit retries. Full log: $log" >&2
 		grep -vE '^#[0-9]+ (sha256|extracting|DONE|CACHED|\[internal\])' "$log" | tail -n 8 | sed 's/^/    /' >&2
-		qs_unlock
 		return 1
 	fi
+	qs_publish "$tmp" "$QUALITY_SUITE_IMAGE" "$before" || rc=$?
+	[ "$rc" = 0 ] || return "$rc"
 	local failed
 	failed="$(docker run --rm --entrypoint sh "$QUALITY_SUITE_IMAGE" -c \
 		'ls /opt/qs/state 2>/dev/null | sed -n "s/^failed\.//p"' 2>/dev/null | tr '\n' ' ')"
 	if [ -n "$failed" ]; then
 		echo "[quality-suite] WARN: not installed: ${failed}(built-in checks cover them; retry: QS_RETRY_FAILED=1 git commit)" >&2
 	fi
-	qs_unlock
 }
 
 # file:// URI of the JSON Schema on the host, so editors validate .quality-rules.json.
