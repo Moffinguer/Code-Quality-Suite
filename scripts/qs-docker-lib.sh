@@ -549,18 +549,18 @@ qs_docker_opts() {
 	fi
 }
 
-# Env file for docker: version knobs and log settings from quality-suite.env (quotes stripped).
+# Env file for docker: version knobs, parallel jobs and log settings from quality-suite.env (quotes stripped).
 qs_env_file() {
 	# why: on Windows the file must have a path docker.exe understands, so callers pass one
 	# inside the repository's git dir (mktemp would give an MSYS /tmp path).
 	local src="$1" out="${2:-$(mktemp)}"
 	: >"$out"
 	if [ -f "$src" ]; then
-		grep -E '^(QUALITY_LEVEL|QUALITY_LOG_LEVEL|QUALITY_LOG_FORMAT|QUALITY_LOG_CONSOLE|[A-Z0-9_]*(VERSION|DIALECT|EDITION|_STD))=' "$src" |
+		grep -E '^(QUALITY_LEVEL|QUALITY_LOG_LEVEL|QUALITY_LOG_FORMAT|QUALITY_LOG_CONSOLE|QS_JOBS|[A-Z0-9_]*(VERSION|DIALECT|EDITION|_STD))=' "$src" |
 			grep -v '^QUALITY_SUITE' | sed -E 's/^([A-Z0-9_]+)="(.*)"$/\1=\2/' >>"$out" || true
 	fi
 	local v
-	for v in QUALITY_LEVEL QUALITY_LOG_LEVEL QUALITY_LOG_FORMAT QUALITY_LOG_CONSOLE QS_NO_PROMPT; do
+	for v in QUALITY_LEVEL QUALITY_LOG_LEVEL QUALITY_LOG_FORMAT QUALITY_LOG_CONSOLE QS_NO_PROMPT QS_JOBS; do
 		[ -n "${!v:-}" ] && printf '%s=%s\n' "$v" "${!v}" >>"$out"
 	done
 	echo "$out"

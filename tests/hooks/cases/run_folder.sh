@@ -123,6 +123,15 @@ wait "$a" && wait "$b" || fail "waiter failed: $(cat "$T/rf-w0.log" "$T/rf-w1.lo
 grep -q 'waiting' "$T/rf-w1.log" && ok "the other waiter says that it waits" || fail "no waiting message"
 [ ! -e "$QS_HOME/image.lock" ] && ok "lock released" || fail "lock left"
 
+# the limit of parallel processes reaches the container, from the settings file or the environment
+printf 'QS_JOBS="3"\n' >"$T/rf-jobs.env"
+# shellcheck disable=SC2016 # why: expanded by the inner shell
+env -u QS_JOBS bash -c '. "$1/scripts/qs-docker-lib.sh"; qs_env_file "$2" "$3"' _ "$SUITE" "$T/rf-jobs.env" "$T/rf-jobs.out" >/dev/null
+grep -qx 'QS_JOBS=3' "$T/rf-jobs.out" && ok "QS_JOBS of quality-suite.env passed" || fail "env file: $(cat "$T/rf-jobs.out")"
+# shellcheck disable=SC2016 # why: expanded by the inner shell
+QS_JOBS=5 bash -c '. "$1/scripts/qs-docker-lib.sh"; qs_env_file /dev/null "$2"' _ "$SUITE" "$T/rf-jobs.out" >/dev/null
+grep -qx 'QS_JOBS=5' "$T/rf-jobs.out" && ok "QS_JOBS of the environment passed" || fail "env file: $(cat "$T/rf-jobs.out")"
+
 # two installs at once: built without the lock, and the second publication keeps the first tools
 export QUALITY_SUITE_IMAGE=qs-run_folder:t
 # lib CODE: run CODE with the docker library loaded.

@@ -36,6 +36,7 @@ Files can also come from a NUL-separated list: `QS_FILES_FROM=/qs-state/files.ls
 | `QUALITY_MODE` | engine | `fix` (commit) or `check` (push, CI) |
 | `QUALITY_LEVEL` | engine | overrides the rules file level |
 | `QUALITY_LOG_LEVEL` / `_FORMAT` / `_FILE` / `_CONSOLE` | engine, hooks | logging ([docs/LOGGING.md](docs/LOGGING.md)) |
+| `QS_JOBS` | engine; passed by the hooks and `qs-run.sh` | limit of parallel processes (environment or `quality-suite.env`) |
 | `QS_ROOT`, `QS_RULES`, `QS_STATE` | engine | repository root, rules file, state folder |
 | `QS_BASE_REV` | engine | revision of the previous version (encoding: old damage only warns) |
 | `QS_GIT_DIR` | engine | read-only object store (the hooks mount it at `/qs-git`) |
