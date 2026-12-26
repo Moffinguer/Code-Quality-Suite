@@ -10,4 +10,4 @@ Status: `open`; `fixing: <branch>`; `deferred: <version>`.
 
 | Date | Where | Symptom | Status |
 | --- | --- | --- | --- |
-| 2026-11-14 | first push to GitHub | old code still has gate findings (268 files at first, about 40 now); a push only judges changed lines | deferred: 8.2.0 |
+| 2026-11-14 | first push to GitHub | old code still has gate findings (268 files at first, about 40 now); a push only judges changed lines | deferred: 9.1.0 |
