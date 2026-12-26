@@ -7,22 +7,14 @@
 # arbol_one_pass: not verified on Windows yet
 # autopublish: not verified on Windows yet
 # autopublish_qa: not verified on Windows yet
-# ci_gate: fails on Windows ("rules default not used")
-# ci_names: fails on Windows: two branch names differ only in case (R8)
-# ci_prepush_stage: fails on Windows, cause not analysed
-# ci_settings: fails on Windows: Python cannot start the fake gh script (WinError 2)
 # ci_tags_trace: failed on Windows with the unfixed fake docker, not run again
 # combine_contained: not verified on Windows yet
 # combine_tags: not verified on Windows yet
 # delivery: failed on Windows with the unfixed fake docker, not run again
 # flow_guard: not verified on Windows yet
-# forge_github: not verified on Windows yet
 # format: not verified on Windows yet
-# gate_mode_only: not verified on Windows yet
 # image_cleanup: not verified on Windows yet
-# install_pinned: not verified on Windows yet
 # integra: not verified on Windows yet
-# integra_stale: not verified on Windows yet
 # known_bug: not verified on Windows yet
 # known_bug_pr: not verified on Windows yet
 # log: not verified on Windows yet
@@ -31,8 +23,6 @@
 # migration: not verified on Windows yet
 # nightly: not verified on Windows yet
 # no_direct_python: fails on every system on this tree (python3 calls in scripts/)
-# platform_installers: not verified on Windows yet
-# precommit_unstaged: not verified on Windows yet
 # prepush_sha_src: not verified on Windows yet
 # publish_link: not verified on Windows yet
 # publish_mainline: not verified on Windows yet
@@ -50,27 +40,19 @@
 # release_empty_ot: not verified on Windows yet
 # release_squash_chain: not verified on Windows yet
 # review: not verified on Windows yet
-# rules_upgrade: not verified on Windows yet
-# shared_link: not verified on Windows yet
 # special_hooks: not verified on Windows yet
 # special_integra: not verified on Windows yet
 # special_merge_msg: not verified on Windows yet
 # special_create: not verified on Windows yet
-# special_names: not verified on Windows yet
 # special_release: not verified on Windows yet
-# special_table: not verified on Windows yet
-# spike: not verified on Windows yet
-# temp_cleanup: not verified on Windows yet
 # testing: not verified on Windows yet
 # testing_copies: not verified on Windows yet
 # testing_flow: not verified on Windows yet
 # testing_guards: not verified on Windows yet
 # testing_release: not verified on Windows yet
 # testing_squash: not verified on Windows yet
-# trace_rule: not verified on Windows yet
-# unmerged_clean: not verified on Windows yet
+# trace_rule: fails on Windows ("version release 9.2.0"), cause not analysed
 # versions_trailer: not verified on Windows yet
-# worktree_names: not verified on Windows yet
 00-sandbox
 agent_flow
 attempt
@@ -82,22 +64,42 @@ ci_develop
 ci_develop_pr
 ci_flow_lib
 ci_forkbot
+ci_gate
 ci_gate_format
 ci_history
 ci_history_leak
 ci_messages
+ci_names
+ci_prepush_stage
+ci_rules_file
+ci_settings
 ci_specials
 ci_tags_immutable
 ci_tags_main
 ci_tags_refs
 ci_tags_release
+forge_github
+gate_mode_only
+image_fingerprint
 install_mode
+install_pinned
+integra_stale
 link_lib
 main_branch
 permissions
+platform_installers
+precommit_unstaged
 publish_pr_main
 release_owned_file
 repo_list
+rules_upgrade
 shared_home
+shared_link
 shared_update
 shell_common
+special_names
+special_table
+spike
+temp_cleanup
+unmerged_clean
+worktree_names

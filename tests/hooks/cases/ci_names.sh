@@ -25,7 +25,9 @@ mkdir -p .git/quality-suite
 printf "QS_BR_ALLOW=1\nQS_BR_ALLOW_1='^dependabot/'\n" >.git/quality-suite/policy.env
 git commit -q --allow-empty -m one
 base="$(git rev-parse HEAD)"
-for b in 8.0.0/github/ORIGINAL 8.0.0/github/Original 8.0.0/github/testing 8.0.0/DOCS/x \
+# why: 8.0.0/github/Original is never created: it differs from ORIGINAL only in letter case, which
+# a case-folding filesystem cannot hold, and the check judges the name it is given
+for b in 8.0.0/github/ORIGINAL 8.0.0/github/testing 8.0.0/DOCS/x \
 	8.0.0/github/CHECKPOINT-t dependabot/github_actions/x 8.0.0/github/final; do
 	git branch "$b"
 done
@@ -34,11 +36,11 @@ git commit -q --allow-empty -m parent-moves
 git push -q origin main 8.0.0/github/ORIGINAL 8.0.0/github/final
 git fetch -q origin
 
-# run REF: run the names check on the tip of REF; prints its output (stdout and stderr) and
-# returns its exit code.
-run() { bash "$CLI" names --ref "$1" --after "$(git rev-parse "$1")" 2>&1; }
+# run REF [SHA]: run the names check on REF with tip SHA (default: the tip of REF); prints its
+# output (stdout and stderr) and returns its exit code.
+run() { bash "$CLI" names --ref "$1" --after "${2:-$(git rev-parse "$1")}" 2>&1; }
 for b in 8.0.0/github/Original 8.0.0/github/testing 8.0.0/DOCS/x; do
-	out="$(run "$b")" && fail "$b accepted" || ok "refused $b"
+	out="$(run "$b" "$base")" && fail "$b accepted" || ok "refused $b"
 	case "$out" in *"names: $b: branch name is not valid"*) ;; *) fail "message of $b: $out" ;; esac
 done
 for b in main dependabot/github_actions/x; do

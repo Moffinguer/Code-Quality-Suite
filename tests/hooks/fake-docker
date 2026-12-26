@@ -10,8 +10,25 @@ import re
 import subprocess
 import sys
 
-D = os.environ["FAKE_DOCKER_DIR"]
-SUITE = os.environ["QS_SUITE_HOST"]
+
+def env_path(name):
+    """Read a folder path from the environment, in a form this Python can open.
+
+    Args:
+        name: environment variable that holds the path.
+
+    Returns:
+        The value; on Windows a Git Bash path such as /tmp/x is turned into C:/... form, because
+        the suite calls docker with MSYS path conversion off.
+    """
+    value = os.environ[name]
+    if os.name == "nt" and value.startswith("/"):
+        return subprocess.check_output(["cygpath", "-m", value], text=True).strip()
+    return value
+
+
+D = env_path("FAKE_DOCKER_DIR")
+SUITE = env_path("QS_SUITE_HOST")
 os.makedirs(D, exist_ok=True)
 
 

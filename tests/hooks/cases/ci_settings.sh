@@ -17,6 +17,22 @@ export FAKE_GH="$T/gh"
 mkdir -p "$FAKE_GH/resp" "$T/bin"
 cp "$SUITE/tests/hooks/fake-gh.sh" "$T/bin/gh"
 chmod +x "$T/bin/gh"
+# why: gh-settings.sh also calls gh from Python, and a native Windows Python only starts an .exe
+# from PATH: add gh.exe (the launcher stub shipped with pip) that hands the call to the script
+python3 - "$T/bin/gh" "$BASH" <<'PY' || fail "cannot build the fake gh.exe"
+import io, os, subprocess, sys, zipfile
+if os.name == "nt":
+    from pip._vendor import distlib
+    script = sys.argv[1]
+    bash = subprocess.check_output(["cygpath", "-w", sys.argv[2]], text=True).strip()
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("__main__.py", "import subprocess, sys\nsys.exit(subprocess.call(%r + sys.argv[1:]))\n" % [bash, script])
+    with open(os.path.join(os.path.dirname(distlib.__file__), "t64.exe"), "rb") as stub:
+        launcher = stub.read()
+    with open(script + ".exe", "wb") as out:
+        out.write(launcher + ('#!"%s"\r\n' % sys.executable).encode() + archive.getvalue())
+PY
 export PATH="$T/bin:$PATH"
 
 REAL="$SUITE/.github/repo-settings.json"
