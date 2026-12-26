@@ -22,6 +22,7 @@
 # merge_version: not verified on Windows yet
 # migration: not verified on Windows yet
 # nightly: not verified on Windows yet
+# nightly_life: it needs a pseudo-terminal, which Windows Python does not have
 # no_direct_python: fails on every system on this tree (python3 calls in scripts/)
 # prepush_sha_src: not verified on Windows yet
 # publish_link: not verified on Windows yet
