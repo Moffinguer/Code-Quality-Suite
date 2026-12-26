@@ -49,9 +49,10 @@ _pm_forward() {
 	say "$main fast-forwarded to $3 ($(git rev-parse --short "$1"))"
 }
 
-# qs_publish_pr_main: move main to a tagged develop commit. Push mode: fast-forward push with a
-# lease. Pr mode: open a pull request develop -> main (only when the develop tip is the tagged
-# commit, or a link commit on top of it); with --completar only the fast-forward is done and anything else is refused.
+# qs_publish_pr_main: move main to a tagged develop commit, or to the link commits right on top of
+# it. Push mode: fast-forward push with a lease. Pr mode: open a pull request develop -> main (only
+# when the develop tip is that commit); with --completar only the fast-forward is done and anything
+# else is refused.
 # Arguments: [--completar] [<tag>] (default tag: the newest one reachable from develop).
 # Returns: 0 done; exits through die, changing nothing, when the tag is missing or not a
 # first-parent develop commit, when main would not move by fast-forward, or when the delivery
@@ -71,7 +72,8 @@ qs_publish_pr_main() {
 	[ -n "$devtip" ] || die "'$dev' does not exist; nothing was changed"
 	target="$(_pm_target "$tag" "$devtip")"
 	tag="${target%% *}"
-	sha="${target##* }"
+	# why: the link changes no file, and without it main would stay one commit behind develop
+	sha="$(fc_link_top "${target##* }" "$devtip")"
 	maintip="$(git rev-parse -q --verify "refs/remotes/origin/$main^{commit}" 2>/dev/null || true)"
 	if [ -n "$maintip" ] && [ "$maintip" != "$sha" ] && ! git merge-base --is-ancestor "$maintip" "$sha"; then
 		die "$main is not an ancestor of the tag $tag: moving it would not be a fast-forward; nothing was changed"
@@ -81,7 +83,7 @@ qs_publish_pr_main() {
 		_pm_forward "$sha" "$maintip" "$tag"
 		return 0
 	fi
-	[ "$(fc_link_base "$devtip")" = "$sha" ] ||
+	[ "$devtip" = "$sha" ] ||
 		die "$dev has moved past the tag $tag: a pull request $dev -> $main would carry untagged commits; nothing was changed"
 	if [ "$maintip" = "$sha" ]; then
 		say "$main is already at the tag $tag; nothing to do"

@@ -529,7 +529,8 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
   Without `<tag>` it takes the newest version tag on the line of `develop`. The tag must sit on the
   first-parent history of `develop`; otherwise nothing changes. With `push` it fast-forwards `main`
   to that commit with a lease. With `pr` it opens the pull request `develop` -> `main`, and only when
-  the tip of `develop` is that tagged commit (or a link on top of it). `--completar` lands the
+  the tip of `develop` is that tagged commit (or a link on top of it). When the commit that links
+  loose tags sits on top of the release one, `main` moves to it too. `--completar` lands the
   fast-forward only and refuses anything else; use it after the pull request is merged or green.
 - **Use it when:** a version is released in `develop` and `main` must follow it.
 - **Who:** human only.

@@ -69,6 +69,18 @@ run "$c2" "$c3"
 [ "$RC" = 1 ] && grep -q "carries no release tag" <<<"$OUT" && ok "untagged target refused (ot/ tag is no release)" ||
 	fail "untagged rc=$RC out=$OUT"
 
+develop="$(git rev-parse develop)"
+link="$(git commit-tree "$c2^{tree}" -p "$c2" -p "$side" -m link)"
+git update-ref refs/heads/develop "$link"
+run "$c2" "$link"
+[ "$RC" = 0 ] && ok "a tag link on top of the release commit passes" || fail "link rc=$RC out=$OUT"
+bad="$(git commit-tree "$c2^{tree}" -p "$c2" -p "$c3" -m link)"
+git update-ref refs/heads/develop "$bad"
+run "$c2" "$bad"
+[ "$RC" = 1 ] && grep -q "carries no release tag" <<<"$OUT" && ok "a merge of an untagged commit is no link: refused" ||
+	fail "bad link rc=$RC out=$OUT"
+git update-ref refs/heads/develop "$develop"
+
 bash "$CLI" tags --ref refs/heads/develop --before "$c1" --after "$side" >/dev/null 2>&1 &&
 	ok "other branches ignored" || fail "other branch"
 QS_BR_ENFORCE=off bash "$CLI" tags --ref "$M" --before "$c2" --after "$c3" >/dev/null 2>&1 &&

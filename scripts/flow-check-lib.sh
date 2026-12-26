@@ -75,6 +75,19 @@ fc_link_base() {
 	printf '%s\n' "$c"
 }
 
+# fc_link_top COMMIT LINE: the last of the link commits that sit right on top of COMMIT in the
+# first-parent history of LINE (COMMIT when there is none).
+# Arguments: $1 a commit of that history, $2 the tip of the line. Output: a commit id. Return value: 0.
+fc_link_top() {
+	local top c
+	top="$(git rev-parse "$1^{commit}")"
+	while IFS= read -r c; do
+		if [ -z "$c" ] || ! fc_is_link "$c"; then break; fi
+		top="$c"
+	done < <(git rev-list --first-parent --reverse "$1..$2")
+	printf '%s\n' "$top"
+}
+
 # fc_finding CHECK REF MESSAGE [HINT]: report one finding and count it.
 # Arguments: $1 the check name, $2 the ref or commit it is about, $3 what is wrong, $4 how to
 # fix it (optional). Output: "<check>: <ref>: <message>; fix: <hint>" on stdout, or with

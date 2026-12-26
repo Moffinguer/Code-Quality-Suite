@@ -84,7 +84,7 @@ Terms used below:
 | names | invalid or reserved branch name; a final branch behind its parent (bypass: `QUALITY_SKIP_PARENT_CHECK=1`); a `CHECKPOINT-*` branch on origin | the same; a `CHECKPOINT-*` creation is also refused by a ruleset |
 | messages | Conventional Commits rules, `Files:` block, AI co-author lines (G4), `Generated with` lines, `fixup!`, `squash!`, `amend!` subjects on `ORIGINAL`, `develop` or `main` (G5) | the same, except: fork and bot PR commits give notices (G4 stays an error); a commit made in the GitHub web editor gives a notice (G6) |
 | history | merges into an `ORIGINAL` branch, history rewrites, TESTING branch leaks | the same; a forced push to a shared ref; a squash whose `Squashed:` names a TESTING, SPIKE, REVIEW, QUARANTINE, CHECKPOINT or ATTEMPT branch |
-| tags | release tag not annotated, wrong name, `VERSION`, `CHANGELOG.md` or badge not updated (TC1); moving or deleting a tag on origin (TC4); a `refs/tags/ot/*` tag, or moving or deleting `refs/ot/<v>/<ot>` (TC3); deleting `develop` or `main` (TC6); a `main` update that is not a fast-forward to a release-tagged `develop` commit (TC5, G2) | the same; a combined version that drops an absorbed tag or `## <v>` section (TC2); deleting `<F>/ORIGINAL` that has child branches (G7, notice) |
+| tags | release tag not annotated, wrong name, `VERSION`, `CHANGELOG.md` or badge not updated (TC1); moving or deleting a tag on origin (TC4); a `refs/tags/ot/*` tag, or moving or deleting `refs/ot/<v>/<ot>` (TC3); deleting `develop` or `main` (TC6); a `main` update that is not a fast-forward to a release-tagged `develop` commit or to the tag link on top of it (TC5, G2) | the same; a combined version that drops an absorbed tag or `## <v>` section (TC2); deleting `<F>/ORIGINAL` that has child branches (G7, notice) |
 | develop | a `develop` commit that is not a release commit (`chore(release): <tag>`, optional `(#<n>)`, `Refs: <v>/RELEASE -> develop`), a bug-row commit or the commit that joins loose version tags without changing files (G1) | the same; a missing tag is pending on a `develop` event and an error in the weekly run; with delivery `pr`, a commit without a merged PR |
 | specials | CHANGELOG or badge changed outside `DOCS` branches; special-branch path rules | the same; the FORMAT check runs in the image and is skipped with a notice when no image is available |
 | gate | the quality gate on the staged files (`pre-commit`) | the gate on the files changed in the range; a full scan is report-only while `full-scan-blocking` is false |
@@ -192,7 +192,7 @@ agents by the permission lists (PG1).
    ```
 
    The target is a release-tagged commit on the first-parent history of `develop` (default: the
-   newest). With delivery `pr`, `--main` opens the pull request `develop -> main` only when the
+   newest), or the tag link on top of it. With delivery `pr`, `--main` opens the pull request `develop -> main` only when the
    `develop` tip is the tagged commit; `--completar` then pushes the fast-forward only. A
    non-fast-forward target is refused. `main` is never merged by squash or by merge commit; a
    refused fast-forward push needs the bypass actor.

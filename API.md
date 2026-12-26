@@ -212,7 +212,7 @@ bash scripts/ci-flow-check.sh <check> --ref <ref> [--before <sha>] [--after <sha
 | `names` | branch names that break the naming rules; a final branch behind its parent (bypass: `QUALITY_SKIP_PARENT_CHECK=1`) |
 | `messages` | commit messages: Conventional subject, `Files:` block, forbidden AI co-author (G4), `fixup!`/`squash!`/`amend!` on shared branches (G5); a fork or bot PR commit is a notice except G4 |
 | `history` | merges that bring a child into an ORIGINAL, squashes naming a forbidden branch kind, history rewrites of shared refs (HC1, HC2, HC6) |
-| `tags` | release tags (annotated, well-formed, consistent with VERSION, CHANGELOG and the badge), immutable tags, no `refs/tags/ot/*`, `refs/ot/*` never moved or deleted, `main` only fast-forwards to a release-tagged `develop` commit (G2) |
+| `tags` | release tags (annotated, well-formed, consistent with VERSION, CHANGELOG and the badge), immutable tags, no `refs/tags/ot/*`, `refs/ot/*` never moved or deleted, `main` only fast-forwards to a release-tagged `develop` commit or to the tag link on top of it (G2) |
 | `develop` | every new `develop` commit is a single-parent release commit with `Refs: <v>/RELEASE -> develop`, or a bug-row commit, or the commit that joins loose version tags without changing files (G1); with delivery `pr`, a commit that belongs to no merged PR |
 | `specials` | paths of the special branch types (HC5); `CHANGELOG.md` and the badge only on `DOCS` |
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The link commit of git publicar (scripts/rama/publish-link.sh): the release tags that develop does
 # not reach (absorbed by git combinar) become extra parents of ONE commit without file changes, on
-# top of the release commit; the release tag and main stay on the release commit.
+# top of the release commit; the release tag stays on the release commit and main follows the link.
 # why: every check is written `cond && ok "..." || fail "..."`, and ok never fails
 # shellcheck disable=SC2015
 set -euo pipefail
@@ -73,9 +73,9 @@ ok "the flow checks report nothing about the link"
 out="$(. "$SUITE/scripts/flow-check-lib.sh" && fc_commits "$start" "$link")"
 [ "$out" = "$rel"$'\n'"$link" ] && ok "a range over develop lists the release and the link only" || fail "range: $out"
 
-# --- main follows the release commit; the next version starts at the tip of develop ---------------
+# --- main follows the link; the next version starts at the tip of develop ---------------
 git publicar --main >"$T/out" 2>&1 || fail "--main: $(cat "$T/out")"
-[ "$(origin_at refs/heads/main)" = "$rel" ] && ok "--main moves main to the release commit, under the link" || fail "main: $(cat "$T/out")"
+[ "$(origin_at refs/heads/main)" = "$link" ] && ok "--main moves main to the link, on top of the release commit" || fail "main: $(cat "$T/out")"
 out="$(git arbol 2>&1)"
 grep -q '9.9.0/ORIGINAL.* 2 behind develop' <<<"$out" && ok "git arbol counts the release and the link, not the linked commits" || fail "arbol: $out"
 git np 9.10.0 >/dev/null || fail "np 9.10.0"

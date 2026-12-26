@@ -338,8 +338,8 @@ was given up. It is refused while `<v>/RELEASE` exists.
    the body: `Commits:` (the RELEASE commits, nested), `Files:`, `Refs:`, `Squashed:` and
    `Squashes:` when several versions were combined.
 4. When a release tag is not reachable from `develop` (combined versions), one more commit without
-   file changes links it (`chore(history): link tagged versions into develop`). The new tag and
-   `main` stay on the release commit, right below. Tags that are not on origin, or that a version
+   file changes links it (`chore(history): link tagged versions into develop`). The new tag
+   stays on the release commit, right below; `git publicar --main` moves `main` to the link. Tags that are not on origin, or that a version
    still open holds, are left out.
 5. An atomic push of `develop` and the tag; `<v>/RELEASE` is deleted (local and origin).
 
@@ -548,8 +548,8 @@ The environment variable `QS_BR_DELIVERY` is the same switch. This repository us
   the server refuses it, the command only warns.
 - `git publicar --main [<tag>] [--completar]` (human only) fast-forwards `main` to the commit of the
   tag on `develop`, under a lease. In `pr` mode it opens the pull request `develop` -> `main` only
-  when the tip of `develop` is the tagged commit (or a link on top of it); `--completar` only
-  fast-forwards.
+  when the tip of `develop` is the tagged commit (or a link on top of it), and
+  `main` moves to that link too; `--completar` only fast-forwards.
 - A server that refuses a direct push (GH013) prints a hint to use delivery `pr`.
 - With delivery `pr`, `git bug-conocido` delivers its develop row through a short-lived branch
   `<version>/bug/<slug>-<sha7>` and a pull request.
@@ -566,7 +566,8 @@ The environment variable `QS_BR_DELIVERY` is the same switch. This repository us
   `refs/tags/ot/*` (TC3, TC6). A `refs/ot/*` ref is never moved or deleted (TC6). Fetch them with
   `git fetch origin 'refs/ot/*:refs/ot/*'`; `git tag -l` does not show them.
 - `develop` and `main` are never deleted (TC6).
-- `main` only moves to a release-tagged, first-parent commit of `develop` (TC5, G2). A repository
+- `main` only moves to a release-tagged, first-parent commit of `develop`, or to the tag link on top
+  of it (TC5, G2). A repository
   without `develop` is skipped.
 
 ### Traceability of combined versions

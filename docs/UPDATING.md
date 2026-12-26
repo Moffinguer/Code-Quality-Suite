@@ -14,7 +14,7 @@ every push in its `flow` job, but cannot refuse a push: it turns the run red.
 | Code | Refused |
 | --- | --- |
 | G1 | a `develop` commit that is not a single-parent release commit (`chore(release): <tag>` with `Refs: <v>/RELEASE -> develop`) nor a bug-row commit (only `KNOWN_BUGS.md`, trailer `Known-bug:`) nor a tag link (several parents, the tree of the first one, the others release-tagged) |
-| G2 | a move of `main` that is not a fast-forward to a release-tagged commit of the first-parent history of `develop` |
+| G2 | a move of `main` that is not a fast-forward to a release-tagged commit of the first-parent history of `develop`, or to the tag link on top of it |
 | G3 | a tag that is not annotated or not well formed, a tag that is moved or deleted, a `refs/tags/ot/*` tag; an existing `refs/ot/*` that is moved or deleted |
 | G4 | a commit message with a forbidden AI co-author (`commit.forbidden_coauthors`) or a `Generated with` line |
 | G5 | a `fixup!`, `squash!` or `amend!` subject on an ORIGINAL, `develop` or `main` |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tags-main.sh - part "main" of the flow check "tags": main only moves fast-forward to a
-# release-tagged commit on develop's first-parent line (G2). With branches.delivery resolving
+# release-tagged commit on develop's first-parent line, or to a tag link on top of it (G2). With branches.delivery resolving
 # to pr, the target commit must also belong to a pull request into main (read through gh).
 # Sourced by scripts/ci-flow-check.sh (fc_tags_main) and by the pre-push stage (fc_tags_main_local).
 # Needs scripts/flow-check-lib.sh and scripts/flow-check/tags.sh (fc_tags_regex).
@@ -70,7 +70,7 @@ fc_tags_main_check() {
 				"merge the release into $main with a fast-forward only"
 	fi
 	declare -F fc_tags_regex >/dev/null || . "$FC_TAGS_MAIN_DIR/flow-check/tags.sh"
-	if ! git tag --points-at "$new" 2>/dev/null | grep -v '^ot/' | grep -E "$(fc_tags_regex)" >/dev/null; then
+	if ! git tag --points-at "$(fc_link_base "$new")" 2>/dev/null | grep -v '^ot/' | grep -E "$(fc_tags_regex)" >/dev/null; then
 		fc_finding tags "$ref" "${new:0:9} carries no release tag" \
 			"tag the release on $line first (git release / git publicar), then move $main"
 	fi
