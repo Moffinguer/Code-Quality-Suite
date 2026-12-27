@@ -6,6 +6,8 @@ from the catalog in registry/src. Validates cross references; exits 1 on errors.
 """
 
 import importlib
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
@@ -33,6 +35,26 @@ core, *_catalog = (importlib.import_module(m) for m in CATALOG_MODULES)
 writers = importlib.import_module("writers")
 policy = importlib.import_module("policy")
 registry = importlib.import_module("registry")
+
+
+def load_installer():
+    """Import install/qs-install, which has no .py suffix.
+
+    Returns:
+        module: the installer, the only place that turns a download spec into URLs.
+    Raises:
+        OSError: when the installer cannot be read.
+    """
+    path = os.path.join(ROOT, "install", "qs-install")
+    loader = importlib.machinery.SourceFileLoader("qs_install", path)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+installer = load_installer()
+CHANNELS = ("github", "url", "jar", "phar")
+SHA256 = re.compile(r"[0-9a-f]{64}")
 
 ROLES = {"syntax", "marker", "format", "lint", "deep"}
 LEVELS = ["off", "syntax", "format", "standard", "strict"]
@@ -229,6 +251,50 @@ def validate(tools, langs, runtimes):
         _check_lang(lang, tools, errs, warns)
     _check_extensions(langs, errs)
     return errs, warns
+
+
+# ------------------------------------------------------------------ downloads
+
+
+def downloads(tools, runtimes):
+    """List the direct downloads of the catalog.
+
+    Args:
+        tools: tool id -> tool entry.
+        runtimes: runtime id -> runtime entry.
+    Yields:
+        (owner id, install spec, files) where files maps each dpkg arch of the download to
+        its (URL, expected sha256 or None). A download without an arch map has only "amd64".
+    """
+    for owner, entry in [*tools.items(), *runtimes.items()]:
+        for spec in entry.get("install", []):
+            body = next((spec[c] for c in CHANNELS if c in spec), None)
+            if body:
+                arches = body.get("arch") or ["amd64"]
+                yield owner, spec, {a: installer.source(spec, a) for a in arches}
+
+
+def check_checksums(tools, runtimes):
+    """Require a pinned sha256 for every file the catalog downloads.
+
+    Args:
+        tools: tool id -> tool entry.
+        runtimes: runtime id -> runtime entry.
+    Returns:
+        list: one error message per file without a valid checksum.
+    """
+    errs = []
+    for owner, spec, files in downloads(tools, runtimes):
+        shared = next(isinstance(b.get("sha256"), str) for b in spec.values())
+        if shared and len({url for url, _ in files.values()}) > 1:
+            errs.append(f"{owner}: sha256 must be a dict with one value per architecture")
+            continue
+        errs.extend(
+            f"{owner}: no valid sha256 for {url} (tools/pin-checksums.py prints it)"
+            for url, sha in files.values()
+            if not SHA256.fullmatch(sha or "")
+        )
+    return errs
 
 
 # ------------------------------------------------------------------ schema
@@ -796,6 +862,7 @@ def main(argv):
     """
     tools, langs, runtimes = core.TOOLS, core.LANGS, core.RUNTIMES
     errs, warns = validate(tools, langs, runtimes)
+    errs += check_checksums(tools, runtimes)
     for w in warns:
         print("WARN", w)
     if errs:

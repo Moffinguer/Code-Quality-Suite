@@ -44,66 +44,27 @@ PY_VERSION = version(
         det(".tool-versions", r"^python\s+(3\.\d+)"),
     ],
 )
+RUFF_SORT = [
+    "ruff",
+    "check",
+    "--no-cache",
+    "--select",
+    "I",
+    "--fix",
+    "--quiet",
+    "--exit-zero",
+    ["--config", "{config}"],
+]
+RUFF_STYLE = ["ruff", "format", "--no-cache", "--quiet", ["--config", "{config}"], "{args}"]
+RUFF_STDIN = ["--stdin-filename", "{file}", "-"]
 fmt_tool(
     "ruff-format",
     "Ruff formatter (+ import sorting)",
-    {
-        "all": [
-            [
-                "ruff",
-                "check",
-                "--no-cache",
-                "--select",
-                "I",
-                "--fix",
-                "--quiet",
-                "--exit-zero",
-                ["--config", "{config}"],
-                "{files}",
-            ],
-            [
-                "ruff",
-                "format",
-                "--no-cache",
-                "--quiet",
-                ["--config", "{config}"],
-                "{args}",
-                "{files}",
-            ],
-        ]
-    },
+    {"all": [[*RUFF_SORT, "{files}"], [*RUFF_STYLE, "{files}"]]},
     # why: isort tells first-party imports by the project layout (src, relative to the
     # working directory or the config found from the path); a check on copies in a temp
     # root lost it, so the check pipes the real file through stdin with its real path
-    check={
-        "pipe": [
-            [
-                "ruff",
-                "check",
-                "--no-cache",
-                "--select",
-                "I",
-                "--fix",
-                "--quiet",
-                "--exit-zero",
-                ["--config", "{config}"],
-                "--stdin-filename",
-                "{file}",
-                "-",
-            ],
-            [
-                "ruff",
-                "format",
-                "--no-cache",
-                "--quiet",
-                ["--config", "{config}"],
-                "{args}",
-                "--stdin-filename",
-                "{file}",
-                "-",
-            ],
-        ]
-    },
+    check={"pipe": [[*RUFF_SORT, *RUFF_STDIN], [*RUFF_STYLE, *RUFF_STDIN]]},
     bin="ruff",
     install=[RUFF],
     config={"file": "ruff.toml", "format": "toml"},
@@ -485,7 +446,7 @@ lang(
 # ------------------------------------------------------------------ Ruby
 
 RUBOCOP = script(
-    "GEM_HOME=/opt/gems gem install --no-document rubocop -v '~> 1.80' && "
+    "GEM_HOME=/opt/gems gem install --no-document rubocop -v 1.93.0 && "
     "ln -sf /opt/gems/bin/rubocop /opt/qs/bin/rubocop"
 )
 syntax_tool(
@@ -608,6 +569,7 @@ fmt_tool(
         phar(
             "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/releases/download/v3.95.27/php-cs-fixer.phar",
             "php-cs-fixer",
+            sha256="47231757eefdd08778e2bd047d98a63dfaad881006c8c1d1bc870d63be7f6a9b",
         )
     ],
     config={
@@ -637,7 +599,11 @@ lint_tool(
     bin="phpstan",
     needs=["php"],
     install=[
-        phar("https://github.com/phpstan/phpstan/releases/download/2.3.1/phpstan.phar", "phpstan")
+        phar(
+            "https://github.com/phpstan/phpstan/releases/download/2.3.1/phpstan.phar",
+            "phpstan",
+            sha256="85157dba3d95d77ca603d2b7303aa78a538f9e3b56ccad07dd794c53aa96d1ae",
+        )
     ],
     config={"file": "phpstan.neon", "format": "neon"},
     defaults={"parameters": {"level": 5}},
@@ -688,7 +654,17 @@ fmt_tool(
     check=["stylua", "--check", ["--config-path", "{config}"], "{args}", "{files}"],
     bin="stylua",
     install=[
-        gh("JohnnyMorganz/StyLua", "v2.6.0", "stylua-linux-{arch}.zip", ["stylua"], arch=A_X86)
+        gh(
+            "JohnnyMorganz/StyLua",
+            "v2.6.0",
+            "stylua-linux-{arch}.zip",
+            ["stylua"],
+            arch=A_X86,
+            sha256={
+                "amd64": "a485f72bbfa22e4642e77a84b5edc2611a5cab7477b34e2e709dd8f78e919895",
+                "arm64": "8e67539e5fdf7a81cd03cf592b0df18d3bb96ee17a5ea5d9bf67b86387b903b0",
+            },
+        )
     ],
     config={"file": "stylua.toml", "format": "toml"},
     defaults={
@@ -913,7 +889,17 @@ fmt_tool(
     check=["air", "format", "--check", "{files}"],
     bin="air",
     install=[
-        gh("posit-dev/air", "0.12.0", "air-{arch}-unknown-linux-gnu.tar.gz", ["air"], arch=A_X86)
+        gh(
+            "posit-dev/air",
+            "0.12.0",
+            "air-{arch}-unknown-linux-gnu.tar.gz",
+            ["air"],
+            arch=A_X86,
+            sha256={
+                "amd64": "d2b9452bfc44d55f0e61c2d8906ca3fbaac5e63f40726017acf8bad6bfd3ba37",
+                "arm64": "b3d9d576dd0e2dae4be7a8c4fa78de6b2e23bc0ce703db84776c08fc17bcd55c",
+            },
+        )
     ],
     homepage="https://posit-dev.github.io/air",
     license="MIT",
@@ -951,7 +937,8 @@ lang(
     notes="trailing spaces can be hard line breaks: never stripped",
 )
 JULIA_FMT = script(
-    'JULIA_DEPOT_PATH=/opt/julia-depot julia -e \'using Pkg; Pkg.add("JuliaFormatter"); '
+    "JULIA_DEPOT_PATH=/opt/julia-depot julia -e 'using Pkg; "
+    'Pkg.add(name="JuliaFormatter", version="2.15.0"); '
     "using JuliaFormatter' && chmod -R a+rX /opt/julia-depot"
 )
 syntax_tool(

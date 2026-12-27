@@ -8,6 +8,7 @@ GitHub/URL downloads (archives, raw binaries, jars, phars), scripts. A failing t
 reported and skipped (the engine then falls back to the built-in checks) unless --strict.
 Network is only used here, never when the analysis runs.
 """
+
 import gzip
 import hashlib
 import io
@@ -37,7 +38,9 @@ def log(level, msg):
 
 def arch():
     try:
-        return subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True).stdout.strip()
+        return subprocess.run(
+            ["dpkg", "--print-architecture"], capture_output=True, text=True, check=False
+        ).stdout.strip()
     except OSError:
         return {"x86_64": "amd64", "aarch64": "arm64"}.get(os.uname().machine, os.uname().machine)
 
@@ -48,7 +51,7 @@ def env_with_runtimes(reg):
     for r in reg["runtimes"].values():
         paths += r.get("path", [])
         env.update(r.get("env", {}))
-    env["PATH"] = ":".join(paths + [env.get("PATH", "/usr/local/bin:/usr/bin:/bin")])
+    env["PATH"] = ":".join([*paths, env.get("PATH", "/usr/local/bin:/usr/bin:/bin")])
     env["QS_SUITE"] = SUITE
     env["NPM_CONFIG_UPDATE_NOTIFIER"] = "false"
     env["NPM_CONFIG_FUND"] = "false"
@@ -79,11 +82,14 @@ def download(url, sha256=None, tries=3):
             break
         except OSError as e:
             if i == tries - 1:
-                raise RuntimeError(f"download failed: {url}: {e}")
+                raise RuntimeError(f"download failed: {url}: {e}") from e
             time.sleep(2 * (i + 1))
     digest = hashlib.sha256(data).hexdigest()
     if sha256 and digest != sha256:
-        raise RuntimeError(f"checksum mismatch for {url}: {digest}")
+        raise RuntimeError(
+            f"checksum mismatch for {url}: expected sha256 {sha256}, got {digest}; "
+            "the download was discarded and the tool is not installed"
+        )
     if not sha256:
         log("WARN", f"no pinned checksum for {url.rsplit('/', 1)[-1]} (sha256 {digest})")
     return data
@@ -101,7 +107,9 @@ def unpack(data, name, dest):
                     os.chmod(os.path.join(dest, info.filename), mode)
     elif any(low.endswith(x) for x in (".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.bz2", ".tar")):
         with tarfile.open(fileobj=io.BytesIO(data)) as t:
-            t.extractall(dest, filter="data") if hasattr(tarfile, "data_filter") else t.extractall(dest)
+            t.extractall(dest, filter="data") if hasattr(tarfile, "data_filter") else t.extractall(
+                dest
+            )
     elif low.endswith(".gz"):
         with open(os.path.join(dest, name[:-3]), "wb") as fh:
             fh.write(gzip.decompress(data))
@@ -118,9 +126,9 @@ def find_bin(root, spec):
     for d, _, files in os.walk(root):
         for f in files:
             p = os.path.join(d, f)
-            if (rel and p.endswith("/" + rel)) or (not rel and f == want):
-                if best is None or len(p) < len(best):
-                    best = p
+            match = p.endswith("/" + rel) if rel else f == want
+            if match and (best is None or len(p) < len(best)):
+                best = p
     if not best and not rel:
         # why: raw-binary assets keep their release name (e.g. buildifier-linux-amd64)
         files = [os.path.join(d, f) for d, _, fs in os.walk(root) for f in fs]
@@ -142,22 +150,50 @@ def fill(template, a, amap, tag=""):
     v = tag[1:] if tag.startswith("v") else tag
     if amap is not None and a not in amap:
         raise RuntimeError(f"no build for architecture {a}")
-    return template.replace("{arch}", (amap or {}).get(a, "")).replace("{tag}", tag).replace("{ver}", v)
+    return (
+        template.replace("{arch}", (amap or {}).get(a, ""))
+        .replace("{tag}", tag)
+        .replace("{ver}", v)
+    )
 
 
 # ------------------------------------------------------------------ channels
 
+
+def source(spec, a):
+    """Resolve what a download spec fetches on one architecture.
+
+    Args:
+        spec: a "github", "url", "jar" or "phar" install channel.
+        a: dpkg architecture.
+
+    Returns:
+        tuple: (URL, expected sha256 or None). A checksum is one string, or a dict per
+        architecture.
+
+    Raises:
+        RuntimeError: the download has no build for the architecture.
+    """
+    if "github" in spec:
+        d = spec["github"]
+        base = f"https://github.com/{d['repo']}/releases/download/{d['tag']}/"
+        url = base + fill(d["asset"], a, d.get("arch"), d["tag"])
+    else:
+        d = spec.get("url") or spec.get("jar") or spec.get("phar")
+        url = fill(d["url"], a, d.get("arch"))
+    sha = d.get("sha256")
+    return url, sha.get(a) if isinstance(sha, dict) else sha
+
+
 def do_download(tid, spec, a):
+    url, sha = source(spec, a)
+    asset = url.rsplit("/", 1)[-1]
     if "github" in spec:
         g = spec["github"]
-        asset = fill(g["asset"], a, g.get("arch"), g["tag"])
-        url = f"https://github.com/{g['repo']}/releases/download/{g['tag']}/{asset}"
-        sha = (g.get("sha256") or {}).get(a) if isinstance(g.get("sha256"), dict) else g.get("sha256")
-        bins = [fill(b, a, g.get("arch"), g["tag"]) for b in g["bins"]]  # why: per-arch binary names
+        # why: per-arch binary names
+        bins = [fill(b, a, g.get("arch"), g["tag"]) for b in g["bins"]]
     else:
-        u = spec["url"]
-        url = fill(u["url"], a, u.get("arch"))
-        asset, sha, bins = url.rsplit("/", 1)[-1], u.get("sha256"), u["bins"]
+        bins = spec["url"]["bins"]
     # why: one directory per download URL, so tools sharing a release (PMD for Java, JSP and
     # Velocity; wasm-tools for WIT and WAT) download it once
     dest = os.path.join(PKG, "dl-" + hashlib.sha1(url.encode()).hexdigest()[:12])
@@ -174,7 +210,7 @@ def do_download(tid, spec, a):
     link_bins(dest, bins)
 
 
-def do_jar(tid, spec, env):
+def do_jar(tid, spec, env, a):
     j = spec.get("jar") or spec.get("phar")
     is_jar = "jar" in spec
     dest = os.path.join(PKG, "dl-" + hashlib.sha1(j["url"].encode()).hexdigest()[:12])
@@ -184,17 +220,24 @@ def do_jar(tid, spec, env):
         log("DRY", f"download {j['url']}")
         return
     if not os.path.isfile(path):
+        # why: fetched before the file is opened, so a refused download leaves nothing that a
+        # tool sharing the URL would take for good
+        data = download(*source(spec, a))
         with open(path, "wb") as fh:
-            fh.write(download(j["url"], j.get("sha256")))
+            fh.write(data)
     if is_jar:
         opts = " ".join(j.get("java_opts", []))
-        target = f"java {opts} -cp \"{path}\" {j['main']}" if j.get("main") else f"java {opts} -jar \"{path}\""
+        target = (
+            f'java {opts} -cp "{path}" {j["main"]}'
+            if j.get("main")
+            else f'java {opts} -jar "{path}"'
+        )
         wrapper(j["bin"], target)
     else:
         wrapper(j["bin"], f'php "{path}"')
 
 
-_PIP_DONE = set()
+_PIP_DONE: set[str] = set()
 
 
 def do_pip(spec, env):
@@ -205,8 +248,18 @@ def do_pip(spec, env):
     if p["pkg"] not in _PIP_DONE:
         if not os.path.exists(os.path.join(venv, "bin", "pip")):
             sh([py, "-m", "venv", venv], env)
-        sh([os.path.join(venv, "bin", "pip"), "install", "--no-cache-dir", "--disable-pip-version-check", "-q",
-            p["pkg"], *p.get("extra", [])], env)
+        sh(
+            [
+                os.path.join(venv, "bin", "pip"),
+                "install",
+                "--no-cache-dir",
+                "--disable-pip-version-check",
+                "-q",
+                p["pkg"],
+                *p.get("extra", []),
+            ],
+            env,
+        )
         _PIP_DONE.add(p["pkg"])
     if DRY:
         return
@@ -223,6 +276,7 @@ def do_pip(spec, env):
 
 # ------------------------------------------------------------------ resolution
 
+
 def collect(reg, targets):
     tools, runtimes = [], []
     for t in targets:
@@ -234,15 +288,16 @@ def collect(reg, targets):
             runtimes.append(t[8:])
         else:
             lid, _, sub = t.partition("/")
-            lang = next((l for l in reg["languages"] if l["id"] == lid), None)
+            lang = next((x for x in reg["languages"] if x["id"] == lid), None)
             if not lang:
                 log("WARN", f"unknown language '{t}' (ignored)")
                 continue
             # why: subtype tools (helm, spectral, ansible-lint...) only when such files exist;
             # opt-in tools (default_enabled false, often heavy) only when the rules file enables
             # them, which the engine reports as a 'tool:<id>' target
-            cand = lang["tools"] + [x for st in lang.get("subtypes", []) if st["id"] == sub
-                                    for x in st.get("tools", [])]
+            cand = lang["tools"] + [
+                x for st in lang.get("subtypes", []) if st["id"] == sub for x in st.get("tools", [])
+            ]
             tools += [x for x in cand if reg["tools"].get(x, {}).get("default_enabled", True)]
     tools = [t for t in dict.fromkeys(tools) if t in reg["tools"]]
     for tid in tools:
@@ -258,13 +313,16 @@ def mark(kind, ident, ok=True):
     if DRY:
         return
     os.makedirs(STATE, exist_ok=True)
-    good, bad = os.path.join(STATE, f"{kind}.{ident}"), os.path.join(STATE, f"failed.{kind}.{ident}")
+    good, bad = (
+        os.path.join(STATE, f"{kind}.{ident}"),
+        os.path.join(STATE, f"failed.{kind}.{ident}"),
+    )
     open(good if ok else bad, "w").close()
     if ok and os.path.exists(bad):
         os.remove(bad)  # why: a retry that works clears the earlier failure
 
 
-def run_specs(kind, ident, specs, env, a, apt_done):
+def run_specs(kind, ident, specs, env, a, apt_done):  # noqa: PLR0913, PLR0917
     for spec in specs:
         if "apt" in spec:
             missing = [p for p in spec["apt"] if p not in apt_done]
@@ -274,18 +332,30 @@ def run_specs(kind, ident, specs, env, a, apt_done):
         elif "pip" in spec:
             do_pip(spec, env)
         elif "npm" in spec:
-            sh(["npm", "install", "--prefix", NPM, "--no-audit", "--no-fund", "--omit=dev", "--loglevel=error",
-                *spec["npm"]], env)
+            sh(
+                [
+                    "npm",
+                    "install",
+                    "--prefix",
+                    NPM,
+                    "--no-audit",
+                    "--no-fund",
+                    "--omit=dev",
+                    "--loglevel=error",
+                    *spec["npm"],
+                ],
+                env,
+            )
         elif "github" in spec or "url" in spec:
             do_download(ident, spec, a)
         elif "jar" in spec or "phar" in spec:
-            do_jar(ident, spec, env)
+            do_jar(ident, spec, env, a)
         elif "script" in spec:
             sh(spec["script"].replace("{suite}", SUITE), env, shell=True)
 
 
 _APT_UPDATED = [False]
-_APT_OPTS = []
+_APT_OPTS: list[str] = []
 
 
 def apt_install(pkgs, env):
@@ -296,10 +366,13 @@ def apt_install(pkgs, env):
         snap = os.environ.get("QS_APT_SNAPSHOT", "off")
         if snap != "off":
             try:
-                # why --error-on=any: apt only warns when an index fails, which would hide a blocked server
+                # why --error-on=any: apt only warns when an index fails, which would hide
+                # a blocked server
                 sh(["apt-get", "update", "-qq", "--error-on=any", "-o", f"APT::Snapshot={snap}"], e)
                 _APT_OPTS[:] = ["-o", f"APT::Snapshot={snap}"]
-            except Exception:  # why: a proxy without access to snapshot.ubuntu.com must not block installs
+            except (
+                Exception
+            ):  # why: a proxy without access to snapshot.ubuntu.com must not block installs
                 log("WARN", f"apt snapshot {snap} unavailable; using the live Ubuntu archive")
                 sh(["apt-get", "update", "-qq"], e)
         _APT_UPDATED[0] = True
@@ -321,12 +394,24 @@ def write_runtime_env(reg):
             fh.write("\n".join(lines) + "\n")
 
 
-def main(argv):
-    global DRY
+def main(argv):  # noqa: C901, PLR0912, PLR0915
+    """Install the tools of the requested targets and record the result.
+
+    Args:
+        argv: language ids, "_global", "tool:<id>", "runtime:<id>" and the --strict/--dry-run flags.
+
+    Returns:
+        1 when a tool failed and --strict was given, else 0.
+
+    Raises:
+        OSError: the registry cannot be read.
+    """
+    global DRY  # noqa: PLW0603
     strict = "--strict" in argv
     DRY = "--dry-run" in argv
     targets = [a for a in argv if not a.startswith("--")]
-    reg = json.load(open(REGISTRY, encoding="utf-8"))
+    with open(REGISTRY, encoding="utf-8") as fh:
+        reg = json.load(fh)
     env = env_with_runtimes(reg)
     a = arch()
     tools, runtimes = collect(reg, targets)
@@ -343,21 +428,43 @@ def main(argv):
             mark("runtime", rid, ok=False)
             log("ERROR", f"runtime {rid}: {e}")
     # why: batch every apt package of this request into one apt-get call (one layer, one update)
-    apt_pkgs = [p for tid in tools if not installed("tool", tid)
-                for s in reg["tools"][tid].get("install", []) for p in s.get("apt", [])]
+    apt_pkgs = [
+        p
+        for tid in tools
+        if not installed("tool", tid)
+        for s in reg["tools"][tid].get("install", [])
+        for p in s.get("apt", [])
+    ]
     if apt_pkgs:
         try:
             apt_install(list(dict.fromkeys(p for p in apt_pkgs if p not in apt_done)), env)
             apt_done.update(apt_pkgs)
         except Exception as e:
             log("ERROR", f"apt: {e} (retrying per tool)")
-    npm_specs = [p for tid in tools if not installed("tool", tid)
-                 for s in reg["tools"][tid].get("install", []) for p in s.get("npm", [])]
+    npm_specs = [
+        p
+        for tid in tools
+        if not installed("tool", tid)
+        for s in reg["tools"][tid].get("install", [])
+        for p in s.get("npm", [])
+    ]
     npm_done = False
     if npm_specs:
         try:
-            sh(["npm", "install", "--prefix", NPM, "--no-audit", "--no-fund", "--omit=dev", "--loglevel=error",
-                *dict.fromkeys(npm_specs)], env)
+            sh(
+                [
+                    "npm",
+                    "install",
+                    "--prefix",
+                    NPM,
+                    "--no-audit",
+                    "--no-fund",
+                    "--omit=dev",
+                    "--loglevel=error",
+                    *dict.fromkeys(npm_specs),
+                ],
+                env,
+            )
             npm_done = True
         except Exception as e:
             log("ERROR", f"npm: {e} (retrying per tool)")
@@ -380,11 +487,17 @@ def main(argv):
     # why the which(): when the Node runtime failed, npm is missing and running it would raise,
     # failing the whole image layer and discarding every tool installed in it
     if npm_specs and not DRY and shutil.which("npm", path=env["PATH"]):
-        subprocess.run(["npm", "cache", "clean", "--force", "--loglevel=error"], env=env, check=False)
+        subprocess.run(
+            ["npm", "cache", "clean", "--force", "--loglevel=error"], env=env, check=False
+        )
     write_runtime_env(reg)
     if os.path.isdir(QS) and not DRY:
         subprocess.run(["chmod", "-R", "a+rX", QS], check=False)
-    log("INFO", f"installed {len(ok)} tool(s); failed {len(failed)}" + (f": {', '.join(failed)}" if failed else ""))
+    log(
+        "INFO",
+        f"installed {len(ok)} tool(s); failed {len(failed)}"
+        + (f": {', '.join(failed)}" if failed else ""),
+    )
     return 1 if (failed and strict) else 0
 
 

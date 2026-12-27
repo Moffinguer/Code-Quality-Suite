@@ -73,7 +73,10 @@ def npm(*specs):
 
 
 def gh(repo, tag, asset, bins, arch=A_X86, verified=True, sha256=None):  # noqa: PLR0913, PLR0917
-    """GitHub release asset. asset may use {tag} {ver} (tag without 'v') {arch}."""
+    """GitHub release asset. asset may use {tag} {ver} (tag without 'v') {arch}.
+
+    sha256 is one hex string, or a dict of dpkg arch -> hex string when the asset differs by arch.
+    """
     d = {"github": {"repo": repo, "tag": tag, "asset": asset, "bins": list(bins), "arch": arch}}
     if not verified:
         d["github"]["verified"] = False
@@ -82,7 +85,7 @@ def gh(repo, tag, asset, bins, arch=A_X86, verified=True, sha256=None):  # noqa:
     return d
 
 
-def url(u, bins, arch=A_X86, dest=None, strip=0, verified=True):  # noqa: PLR0913, PLR0917
+def url(u, bins, arch=A_X86, dest=None, strip=0, verified=True, sha256=None):  # noqa: PLR0913, PLR0917
     """Build a plain URL download channel (archive or single file).
 
     Args:
@@ -92,6 +95,7 @@ def url(u, bins, arch=A_X86, dest=None, strip=0, verified=True):  # noqa: PLR091
         dest: Optional target directory of the extraction.
         strip: Number of leading path components to strip when extracting.
         verified: False when the download has no checksum or signature to check.
+        sha256: Expected hex digest, or a dict of dpkg arch -> digest.
 
     Returns:
         dict: The channel entry ``{"url": {...}}``.
@@ -104,23 +108,28 @@ def url(u, bins, arch=A_X86, dest=None, strip=0, verified=True):  # noqa: PLR091
         d["url"]["dest"] = dest
     if not verified:
         d["url"]["verified"] = False
+    if sha256:
+        d["url"]["sha256"] = sha256
     return d
 
 
-def jar(u, bin_name, java_opts=(), main=None):
-    """A Java jar plus a wrapper script /opt/qs/bin/<bin_name>."""
+def jar(u, bin_name, java_opts=(), main=None, sha256=None):
+    """A Java jar plus a wrapper script /opt/qs/bin/<bin_name>, checked against sha256."""
     d = {"jar": {"url": u, "bin": bin_name, "java_opts": list(java_opts)}}
     if main:
         d["jar"]["main"] = main
+    if sha256:
+        d["jar"]["sha256"] = sha256
     return d
 
 
-def phar(u, bin_name):
+def phar(u, bin_name, sha256=None):
     """Build a PHP phar install channel.
 
     Args:
         u: URL of the phar archive.
         bin_name: Name of the executable linked into /opt/qs/bin.
+        sha256: Expected hex digest of the archive.
 
     Returns:
         dict: The channel entry ``{"phar": {...}}``.
@@ -128,18 +137,23 @@ def phar(u, bin_name):
     Raises:
         None.
     """
-    return {"phar": {"url": u, "bin": bin_name}}
+    d = {"phar": {"url": u, "bin": bin_name}}
+    if sha256:
+        d["phar"]["sha256"] = sha256
+    return d
 
 
 CHECKSTYLE = jar(
     "https://github.com/checkstyle/checkstyle/releases/download/checkstyle-14.5.0/checkstyle-14.5.0-all.jar",
     "checkstyle",
     java_opts=["-Dfile.encoding=UTF-8"],
+    sha256="7c0244e749b5265b0ee0c5af17b9eedfe89cb67224b7b25403953d0fa98f2b01",
 )
 PMD = url(
     "https://github.com/pmd/pmd/releases/download/pmd_releases%2F7.30.0/pmd-dist-7.30.0-bin.zip",
     ["pmd"],
     arch=None,
+    sha256="14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e",
 )
 PMD_CHECK = ["pmd", "check", "--no-cache", "--no-progress", "--format", "text"]
 

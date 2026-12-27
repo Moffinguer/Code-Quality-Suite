@@ -122,6 +122,7 @@ Full matrix and opt-in tools: [docs/LANGUAGES.md](docs/LANGUAGES.md). Pinned ver
 - Partial staging works: unstaged edits are set aside during the check and restored; if the
   formatter touches lines right next to them, the commit stops and nothing changes.
 - Tool downloads are pinned by version; checksums can be pinned in `registry/src` (`sha256=`).
+- Every direct download has a pinned SHA-256; a file that does not match is not installed.
 
 ## License
 

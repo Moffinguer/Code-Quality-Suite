@@ -103,6 +103,10 @@ fmt_tool(
             "yamlfmt_{ver}_Linux_{arch}.tar.gz",
             ["yamlfmt"],
             arch=A_X86ARM,
+            sha256={
+                "amd64": "1f300d9257b232bb3b541d7fb1b0e6b3c121bcbab381c86cd38cb8722be8a566",
+                "arm64": "5b2689c963b177271330c5ce8ca7396751107e5a826be46f03d2cb9b6f0c7784",
+            },
         )
     ],
     config={"file": ".yamlfmt", "format": "yaml"},
@@ -182,6 +186,10 @@ lint_tool(
             "kube-linter-linux{arch}.tar.gz",
             ["kube-linter"],
             arch={"amd64": "", "arm64": "_arm64"},
+            sha256={
+                "amd64": "1a6d8419b11971372971fdbc22682b684ebfb7cf1c39591662d1b6ca736c41df",
+                "arm64": "802e1b09eabd08f6f0a060a6b8ab2bf7bc7e6bf4f673bb2692303704c84b3e22",
+            },
         )
     ],
     config={"file": ".kube-linter.yaml", "format": "yaml"},
@@ -196,7 +204,17 @@ lint_tool(
     group_by="Chart.yaml",
     cwd="group",
     scope="project",
-    install=[url("https://get.helm.sh/helm-v4.3.0-linux-{arch}.tar.gz", ["helm"], arch=A_GO)],
+    install=[
+        url(
+            "https://get.helm.sh/helm-v4.3.0-linux-{arch}.tar.gz",
+            ["helm"],
+            arch=A_GO,
+            sha256={
+                "amd64": "86584a54def73570558f66f5111cc53dfed56689637ae32c1201205d494f54fb",
+                "arm64": "31c5794dd55c66a51e6b7d2e2ac7a114ae8b1de41ff1d9ba51748ac973b06a08",
+            },
+        )
+    ],
     offline_skip=[r"dependencies? .* (missing|not found)", r"no repository definition"],
 )
 lint_tool(
@@ -544,6 +562,10 @@ DOTENV = gh(
     "dotenv-linter-linux-{arch}.tar.gz",
     ["dotenv-linter"],
     arch=A_X86,
+    sha256={
+        "amd64": "9e2f1f6eb88a71ac15ef209f78f5a68644db82f132d2677112b4f80ec2bd2127",
+        "arm64": "c4113aafd35e5f9095b2f757061d07cc8eb5cc0bcd755249877af08b7ffafb9a",
+    },
 )
 # why env: v4 checks for updates on every run (the container is offline)
 fmt_tool(
@@ -881,6 +903,10 @@ JSONNET = gh(
     "go-jsonnet_{ver}_linux_{arch}.tar.gz",
     ["jsonnet", "jsonnetfmt", "jsonnet-lint"],
     arch=A_GO,
+    sha256={
+        "amd64": "e87a93ea44e34da92c15636205c7f2240bf3ac92d00ccb855dbb4e7e03ea6941",
+        "arm64": "3016b049254cb92548ba99304b6f44ec3795e6173f908e3ce3c5add57243fe20",
+    },
 )
 fmt_tool(
     "jsonnetfmt",
@@ -906,7 +932,17 @@ lang(
     tools=["jsonnetfmt", "jsonnet-lint"],
     basic=lex(["//", "#"], [("/*", "*/")], strings=('"', "'")),
 )
-CUE = gh("cue-lang/cue", "v0.17.1", "cue_{tag}_linux_{arch}.tar.gz", ["cue"], arch=A_GO)
+CUE = gh(
+    "cue-lang/cue",
+    "v0.17.1",
+    "cue_{tag}_linux_{arch}.tar.gz",
+    ["cue"],
+    arch=A_GO,
+    sha256={
+        "amd64": "a39b0c97695069d95d276d99be0f5dbabb081d801bfdc9ba49b76efaf94e2369",
+        "arm64": "0d729be30d52c952ca38fc9dcb692caa09d8463fa0b64df5781312779183fbcd",
+    },
+)
 fmt_tool("cue-fmt", "cue fmt", ["cue", "fmt", "{files}"], bin="cue", install=[CUE])
 lint_tool(
     "cue-vet",
@@ -925,7 +961,17 @@ lang(
     tools=["cue-fmt", "cue-vet"],
     basic=lex(["//"], [], strings=('"""', '"')),
 )
-OPA = gh("open-policy-agent/opa", "v1.21.1", "opa_linux_{arch}_static", ["opa"], arch=A_GO)
+OPA = gh(
+    "open-policy-agent/opa",
+    "v1.21.1",
+    "opa_linux_{arch}_static",
+    ["opa"],
+    arch=A_GO,
+    sha256={
+        "amd64": "668506eb17a2eaa1fce6cc0d1f42ef85125d4ac5bda5fc74d1152d0c77145031",
+        "arm64": "9a1f3625529c6f01240fe68286dde06aa0b23c5253da700ac48f4d943ff8a4de",
+    },
+)
 syntax_tool("opa-check", "opa check", ["opa", "check", "{files}"], bin="opa", install=[OPA])
 fmt_tool(
     "opa-fmt",
@@ -941,7 +987,17 @@ lint_tool(
     ["regal", "lint", "--format", "compact", "{files}"],
     bin="regal",
     install=[
-        gh("open-policy-agent/regal", "v0.43.0", "regal_Linux_{arch}", ["regal"], arch=A_X86ARM)
+        gh(
+            "open-policy-agent/regal",
+            "v0.43.0",
+            "regal_Linux_{arch}",
+            ["regal"],
+            arch=A_X86ARM,
+            sha256={
+                "amd64": "5e7d030064e307d54e6ffa3d85b8d9052d3d40b7afa10262c86c886f8a76559d",
+                "arm64": "d4fd44a191d5b12a5ab980f56d7eddfed0718129c43d1ede5e8dbc9d217fdcb8",
+            },
+        )
     ],
     license="Apache-2.0",
 )
@@ -959,7 +1015,18 @@ fmt_tool(
     ["nixfmt", "{files}"],
     check=["nixfmt", "--check", "{files}"],
     bin="nixfmt",
-    install=[gh("NixOS/nixfmt", "v1.5.0", "nixfmt", ["nixfmt"], arch=A_AMDONLY)],
+    install=[
+        gh(
+            "NixOS/nixfmt",
+            "v1.5.0",
+            "nixfmt",
+            ["nixfmt"],
+            arch=A_AMDONLY,
+            sha256={
+                "amd64": "aa029247ab89c897e2f3948463967553f902f86e86e3402fa28cb29c4a44f745",
+            },
+        )
+    ],
     license="MPL-2.0",
     notes="the official release ships an x86_64 static binary only",
 )
@@ -973,7 +1040,15 @@ lang(
     candidates=["statix", "deadnix (no prebuilt binaries outside Nix)"],
 )
 BUILDIFIER = gh(
-    "bazelbuild/buildtools", "v10.1.0", "buildifier-linux-{arch}", ["buildifier"], arch=A_GO
+    "bazelbuild/buildtools",
+    "v10.1.0",
+    "buildifier-linux-{arch}",
+    ["buildifier"],
+    arch=A_GO,
+    sha256={
+        "amd64": "31b6a8aa1e5c746696788f428729701770ad91925873d8256cb885c60e12c77e",
+        "arm64": "38d2ed845f560b4a16ddee41de906508a95f8dc85b04e0851b0a71e3a70d3890",
+    },
 )
 fmt_tool(
     "buildifier",
@@ -1002,7 +1077,17 @@ lang(
 
 # ------------------------------------------------------------------ infrastructure as code
 
-TOFU = gh("opentofu/opentofu", "v1.13.1", "tofu_{ver}_linux_{arch}.tar.gz", ["tofu"], arch=A_GO)
+TOFU = gh(
+    "opentofu/opentofu",
+    "v1.13.1",
+    "tofu_{ver}_linux_{arch}.tar.gz",
+    ["tofu"],
+    arch=A_GO,
+    sha256={
+        "amd64": "378ada19d4bc70c43732004e8159be771b23b9a5afdf059e5f8a2b3fa2c70a69",
+        "arm64": "9c1ef375aa1852db0b2888aa921b640c71f8140d4682aa4fec99378a64fa7dc3",
+    },
+)
 fmt_tool(
     "tofu-fmt",
     "tofu fmt (OpenTofu)",
@@ -1022,7 +1107,17 @@ lint_tool(
     cwd="group",
     scope="project",
     install=[
-        gh("terraform-linters/tflint", "v0.64.0", "tflint_linux_{arch}.zip", ["tflint"], arch=A_GO)
+        gh(
+            "terraform-linters/tflint",
+            "v0.64.0",
+            "tflint_linux_{arch}.zip",
+            ["tflint"],
+            arch=A_GO,
+            sha256={
+                "amd64": "cca9d13e2e1d7a2c627af60ff899a3c9b74212899416aeb96ec764d2ef954537",
+                "arm64": "560da89aacf59389d4eb029730dd5b109b7288096c32f2726a0d9e783a5ea8eb",
+            },
+        )
     ],
     config={"file": ".tflint.hcl", "format": "hcl"},
     defaults={"plugin": {"terraform": {"enabled": True, "preset": "recommended"}}},
@@ -1045,7 +1140,17 @@ lang(
     basic=lex(["#", "//"], [("/*", "*/")], strings=('"',), heredoc=True),
     candidates=["hclfmt", "packer fmt"],
 )
-BICEP = gh("Azure/bicep", "v0.48.1", "bicep-linux-{arch}", ["bicep"], arch=A_X64)
+BICEP = gh(
+    "Azure/bicep",
+    "v0.48.1",
+    "bicep-linux-{arch}",
+    ["bicep"],
+    arch=A_X64,
+    sha256={
+        "amd64": "b09ec25a9d376c1f8e33ede6ed22b587f915ad68488d5db77a6f9541748c7f6e",
+        "arm64": "9cbf6a211137e894a863fbc842e355c2197fc2124a7bda902afe1bceffa35245",
+    },
+)
 fmt_tool(
     "bicep-format",
     "bicep format",
@@ -1098,6 +1203,10 @@ fmt_tool(
             "dockerfmt-{tag}-linux-{arch}.tar.gz",
             ["dockerfmt"],
             arch=A_GO,
+            sha256={
+                "amd64": "0a0f5eafd81a76c8a5d04be8d9b5a5fc00c0054a0ea5cc0512377c13c86859bc",
+                "arm64": "f8b37047f35a24fe09df7c7341b826acd7f25917f5757fd72c3e8eef17b66e5d",
+            },
         )
     ],
     notes=(
@@ -1135,7 +1244,17 @@ lint_tool(
     ["checkmake", ["--config={config}"], "{files}"],
     bin="checkmake",
     install=[
-        gh("mrtazz/checkmake", "v0.3.2", "checkmake-{tag}.linux.{arch}", ["checkmake"], arch=A_GO)
+        gh(
+            "mrtazz/checkmake",
+            "v0.3.2",
+            "checkmake-{tag}.linux.{arch}",
+            ["checkmake"],
+            arch=A_GO,
+            sha256={
+                "amd64": "e2effb876913f3ee2caef0ba35f6202c5e8a3cd55a077d8d2b9ce2034257b6af",
+                "arm64": "409167c4abb99407bd232c3bbd351b8a39df57997feafde5a08bddffb0f2dcb4",
+            },
+        )
     ],
     config={"file": "checkmake.ini", "format": "ini"},
     defaults={"minphony": {"disabled": "true"}, "maxbodylength": {"maxBodyLength": "20"}},

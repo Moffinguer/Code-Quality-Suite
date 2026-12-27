@@ -79,7 +79,9 @@ clean nothing.
 ## 5. Adding a language or a tool
 
 1. Describe it in `registry/src/*.py` (`lang(...)`, `tool(...)`, install source pinned to a
-   version, `sha256=` when known).
+   version). A direct download (`gh`, `url`, `jar`, `phar`) needs `sha256=`, one value or a dict
+   per architecture: `python3 tools/pin-checksums.py <tool>` prints it, and `--write` refreshes the
+   pinned values after a version change.
 2. `python3 tools/gen.py` regenerates `registry/registry.json`, the schema and
    `docs/LANGUAGES.md`, and validates the cross references.
 3. Add an `ok` and a `bad` fixture under `tests/noclash/` and run it with the real image.

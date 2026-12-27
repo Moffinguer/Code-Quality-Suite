@@ -31,6 +31,12 @@ download. To bump: edit the version in `registry/src/`, run `python3 tools/gen.p
 (`python3 -m unittest discover -s tests/unit`, `python3 tests/noclash/run.py`,
 `bash tests/hooks/run.sh`), then rebuild with `QS_REBUILD=1`.
 
+Every direct download also has a pinned `sha256`, which changes with the version:
+`python3 tools/pin-checksums.py --write <tool>` rewrites the old values, then run
+`python3 tools/gen.py`. A new download has no value yet: without `--write` the tool prints it, to
+be added to the entry. The value is the publisher's when there is one, else it comes from two
+separate downloads. The GitHub API allows 60 requests an hour.
+
 ## Held back on purpose
 
 | Package | Pinned | Newer | Why |

@@ -9,8 +9,8 @@ environment and the tests are in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 1. **Everything stays local and offline at check time.** No servers, no proprietary tools; a tool
    that needs the network belongs in the image build, never in a check.
-2. **Pin versions.** A new tool comes with its version (and `sha256=` when known) in
-   `registry/src`; `python3 tools/gen.py` regenerates the generated files.
+2. **Pin versions.** A new tool comes with its version in `registry/src`
+   (a direct download also with `sha256=`, printed by `tools/pin-checksums.py`); `python3 tools/gen.py` regenerates the generated files.
 3. **The container stays hardened**: `--network none --read-only --cap-drop ALL
    --security-opt no-new-privileges`.
 4. **Windows matters.** Every script works in Git Bash: no `jq`, no GNU-only options without a

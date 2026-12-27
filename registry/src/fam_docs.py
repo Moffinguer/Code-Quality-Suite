@@ -161,6 +161,10 @@ fmt_tool(
             ["tex-fmt"],
             arch=A_X86,
             verified=False,
+            sha256={
+                "amd64": "d0e30b9b811fdc1e66a9328d5c95e9d8e585019288ca39c07f643e0796bcc4a3",
+                "arm64": "ad5a6c8a84f61de711f2d7659191cd7e813ad1881b384abed60df420e1eabdd1",
+            },
         )
     ],
     homepage="https://github.com/WGUNDERWOOD/tex-fmt",
@@ -230,6 +234,10 @@ fmt_tool(
             "typstyle-{arch}-unknown-linux-gnu",
             ["typstyle"],
             arch=A_X86,
+            sha256={
+                "amd64": "ea790059cd05016a6f4282386ab7b4fc92f83faa0f5126d8216df2562d7596fd",
+                "arm64": "4021f09180d04b804abfd6f5def3b09a0c63ecbb4d40e0d9b4ddd98e7b388f12",
+            },
         )
     ],
 )
@@ -255,6 +263,7 @@ syntax_tool(
             "https://github.com/plantuml/plantuml/releases/download/v1.2026.8/plantuml-mit-1.2026.8.jar",
             "plantuml",
             java_opts=["-Djava.awt.headless=true"],
+            sha256="3629c9cd017c7f73e6450396eea0040216c7e1eef8473ce33cc1aad469dab2f9",
         )
     ],
 )
@@ -283,7 +292,17 @@ lang(
     basic=lex(["//", "#"], [("/*", "*/")], strings=('"',)),
     candidates=["dot -Tcanon (drops comments)"],
 )
-D2 = gh("terrastruct/d2", "v0.9.0", "d2-{tag}-linux-{arch}.tar.gz", ["d2"], arch=A_GO)
+D2 = gh(
+    "terrastruct/d2",
+    "v0.9.0",
+    "d2-{tag}-linux-{arch}.tar.gz",
+    ["d2"],
+    arch=A_GO,
+    sha256={
+        "amd64": "5669ddc46b99e942cc96078f4a4e36d5e62103348f4c05179ede27802fdd87a9",
+        "arm64": "ac2c028697199479acb321db1e3d68caee9f2ba492ed73caa3cd13f3829bf913",
+    },
+)
 syntax_tool(
     "d2-validate", "d2 validate", ["d2", "validate", "{file}"], bin="d2", install=[D2], batch=False
 )
