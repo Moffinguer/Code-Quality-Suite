@@ -32,8 +32,8 @@ oc="$R/.opencode/agents"
 # Arguments: $1 agent name (file under $oc without .md), $2 command pattern of the row, $3 allow, ask
 # or deny. Return: 0 when the exact row "    \"PATTERN\": VALUE" is in the file, 1 otherwise.
 has() { grep -qxF -- "    \"$2\": $3" "$oc/$1.md"; }
-has analyst "git aceptar*" allow && has analyst "git intentos*" allow &&
-	ok "PM2 lead allows aceptar and intentos" || fail "PM2 lead rows"
+has analyst "git aceptar*" ask && has analyst "git push*" ask && has analyst "git integra*" ask &&
+	has analyst "git np*" allow && ok "PM2 lead asks before push, integra and aceptar" || fail "PM2 lead rows"
 has analyst "git refactor*" ask && has developer "git refactor*" deny &&
 	ok "PM2 git refactor asks the human" || fail "PM2 refactor rows"
 has developer "git aceptar*" deny && has developer "git intentos*" deny &&
@@ -131,3 +131,47 @@ assert mine["permissions"] == {"allow": ["A"], "deny": ["D"]}
 r, _ = sm.merge({"permissions": {}}, r, mine)
 assert "allow" not in r["permissions"] and r["permissions"]["deny"] == ["D"]
 PY
+
+# PM4: git ia gives opencode.json the lists of settings.json; an update keeps the project's rows and
+# comments; a file that cannot be read stays as it is.
+O="$T/pm4 opencode"
+git init -q -b main "$O"
+QS_SHARED=0 bash "$SUITE/scripts/ai-init.sh" "$O" >"$T/pm4.out" 2>&1
+grep -qF '"git release*": "deny"' "$O/opencode.json" && grep -qF '".env": "deny"' "$O/opencode.json" &&
+	grep -qF '"git integra*": "ask"' "$O/opencode.json" &&
+	ok "PM4 git ia writes the permission lists" || fail "PM4 lists"
+grep -qF "no 'Data class:'" "$T/pm4.out" && ok "PM4 warns without a data class" || fail "PM4 warning"
+lead="$O/.opencode/agents/lead.md"
+grep -qxF 'mode: primary' "$lead" && grep -qF 'delegate every step' "$lead" &&
+	grep -qF 'load these skills: norms' "$O/.opencode/agents/developer.md" &&
+	grep -qF 'git copia' "$O/.opencode/agents/developer.md" &&
+	ok "PM4 lead agent, skills and own copy" || fail "PM4 agents"
+missing=""
+for f in "$SUITE"/ai-template/.opencode/plugins/*; do
+	[ -f "$O/.opencode/plugins/$(basename "$f")" ] || missing="$missing $(basename "$f")"
+done
+[ -z "$missing" ] && ok "PM4 every plugin installed" || fail "PM4 plugins missing:$missing"
+
+cp "$O/opencode.json" "$T/pm4.first"
+QS_SHARED=0 bash "$SUITE/scripts/ai-init.sh" --actualizar "$O" >/dev/null 2>&1
+cmp -s "$O/opencode.json" "$T/pm4.first" && ok "PM4 a second merge changes nothing" || fail "PM4 not stable"
+
+printf '{\n  // mine\n  "permission": {"bash": {"make*": "allow" /* why */}}\n}\n' >"$O/opencode.json"
+QS_SHARED=0 bash "$SUITE/scripts/ai-init.sh" --actualizar "$O" >/dev/null 2>&1
+grep -qF '// mine' "$O/opencode.json" && grep -qF '"make*": "allow" /* why */' "$O/opencode.json" &&
+	grep -qF '"git release*": "deny"' "$O/opencode.json" &&
+	ok "PM4 comments and project rows kept" || fail "PM4 project rows"
+
+printf '{ broken' >"$O/opencode.json"
+QS_SHARED=0 bash "$SUITE/scripts/ai-init.sh" --actualizar "$O" >/dev/null 2>&1 &&
+	[ "$(cat "$O/opencode.json")" = "{ broken" ] &&
+	ok "PM4 unreadable opencode.json left as it is" || fail "PM4 unreadable"
+
+# PM5: a regulated project uses only role-local.
+printf -- '- Name: x   Data class: regulated\n' >"$O/AGENTS.md"
+printf '{"model": "litellm/role-lead"}\n' >"$O/opencode.json"
+QS_SHARED=0 bash "$SUITE/scripts/ai-init.sh" --actualizar "$O" >/dev/null 2>&1
+grep -qF '"model": "litellm/role-local"' "$O/opencode.json" &&
+	grep -qF '"small_model": "litellm/role-local"' "$O/opencode.json" &&
+	[ "$(grep -h '^model:' "$O"/.opencode/agents/*.md | sort -u)" = "model: litellm/role-local" ] &&
+	ok "PM5 regulated: every model is role-local" || fail "PM5 regulated"

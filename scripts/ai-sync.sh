@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ai-sync.sh - copy the shared skills (.agents/skills, read by Codex and OpenCode) into
 # .claude/skills (Claude Code reads only that folder), and generate the OpenCode agents from the
-# Claude Code subagents. why a copy: Git for Windows checks out symlinks as plain files unless
+# Claude Code subagents, plus the OpenCode main agent `lead` from CLAUDE.md. why a copy: Git for Windows checks out symlinks as plain files unless
 # core.symlinks is on.
 #   ai-sync.sh [repo]
 set -euo pipefail
@@ -31,18 +31,19 @@ echo "[ai-sync] $(find "$src" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') skill
 # OpenCode agents from the Claude Code subagents (one source: .claude/agents). The Claude model of
 # each agent becomes a role of the gateway (opus -> role-lead, reviewer -> role-review, sonnet ->
 # role-dev, haiku -> role-intern); its tools become OpenCode permissions (no Edit/Write: edit
-# denied; no Bash: shell denied). OpenCode reads skills from .agents/skills and AGENTS.md itself.
-# oc_bash_rules AGENT: print the OpenCode `permission.bash` entries (4-space indented YAML) of one
-# agent: the git command matrix (role-scoped commands allowed to their roles, human-only ones
-# denied to everyone) and the command lists of the Claude settings template: the GitHub allow list
-# and every denied command. OpenCode applies the last matching pattern, so denies come last.
-# AGENT is the file name without .md; analyst acts as the lead. No errors.
+# denied; no Bash: shell denied). Its skills and its own copy of the repository become the first
+# lines of its instructions. A regulated project (AGENTS.md) puts every agent on role-local.
+# OpenCode reads skills from .agents/skills and AGENTS.md itself.
+# oc_bash_rules AGENT: print the "<verdict> <pattern>" rows of the git command matrix of one
+# agent: role-scoped commands allowed to their roles and denied to the others. opencode-merge.py
+# combines them with the lists of the Claude settings template.
+# AGENT is the file name without .md; analyst and lead act as the lead. No errors.
 oc_bash_rules() {
 	local me="$1" lead=deny confirm=deny c
-	[ "$me" = analyst ] && lead=allow confirm=ask
-	# rule PATTERN VERDICT: print one permission.bash entry of the OpenCode agent file.
-	# Arguments: $1 command pattern; $2 the verdict (allow, ask or deny). Returns: 0. Errors: none.
-	rule() { printf '    "%s": %s\n' "$1" "$2"; }
+	case "$me" in analyst | lead) lead="allow" confirm="ask" ;; esac
+	# rule PATTERN VERDICT: print one row. Arguments: $1 command pattern; $2 the verdict (allow,
+	# ask or deny). Returns: 0. Errors: none.
+	rule() { printf '%s %s\n' "$2" "$1"; }
 	rule "git checkpoint*" allow
 	rule "git spike*" allow
 	for c in "git intentos*" "git testing*" "git aceptar*" "git push*" "git integra*" \
@@ -64,80 +65,57 @@ oc_bash_rules() {
 	external-worker) rule "git cuarentena*" allow ;;
 	*) rule "git cuarentena*" "$lead" ;;
 	esac
-	# why last: the lists of the Claude settings template win over the matrix above.
-	# OC_SETTINGS_RULES is read once at start-up.
-	local verdict pattern
-	while read -r verdict pattern; do
-		if [ -n "$pattern" ]; then rule "$pattern" "$verdict"; fi
-	done <<<"$OC_SETTINGS_RULES"
 }
 
-# oc_settings_rules: print "allow|deny <pattern>" for the Bash entries of the Claude settings
-# template (ai-template/.claude/settings.json): every deny entry, and the allow entries that are
-# GitHub commands (they start with "gh ", or name the gh-settings script, the configurar-github
-# command or a publicar --completar/--main route). Bash(<command>:*) becomes "<command>*"; any other
-# Bash(<pattern>) is kept as it is. Allow entries come first.
-# Arguments: none. Output: one "<verdict> <pattern>" line per entry on stdout.
-# Returns: 0; 1 with a message on stderr when python 3 is missing.
-oc_settings_rules() {
-	local py
-	py="$(qs_python)" || {
-		echo "[ai-sync] python 3 is needed to read the command permissions" >&2
-		return 1
-	}
-	"$py" - "$suite/ai-template/.claude/settings.json" <<'PY'
-import json
-import re
-import sys
+# oc_permissions AGENT SHELL: print the YAML `bash` and `read` permission entries of one agent.
+# Arguments: $1 agent name; $2 1 when the agent has a shell, 0 when not (no bash entries).
+# Reads $settings (the template with <SUITE> replaced) and $py. Returns: that of the generator.
+oc_permissions() {
+	{ if [ "$2" = 1 ]; then oc_bash_rules "$1"; fi; } | "$py" "$here/opencode-merge.py" agent "$settings"
+}
 
-ENTRY = re.compile(r"^Bash\((?P<cmd>.+?)(?P<prefix>:\*)?\)$")
-
-
-def gh_related(cmd):
-    """Tell whether a Claude Bash command is a GitHub command of the PG1 lists.
-
-    Parameters: cmd, the command text inside Bash(...).
-    Returns: True for gh commands and for the gh-settings, configurar-github and publicar routes.
-    Errors: none.
-    """
-    return (cmd.startswith("gh ") or "gh-settings" in cmd or "configurar-github" in cmd
-            or cmd.startswith("git publicar --completar") or cmd.startswith("git publicar --main"))
-
-
-# why: on Windows print() ends lines with CR LF, and the CR became part of each rule (never matched)
-sys.stdout.reconfigure(newline="\n")
-with open(sys.argv[1], encoding="utf-8") as handle:
-    perms = json.load(handle).get("permissions", {})
-for verdict in ("allow", "deny"):
-    for entry in perms.get(verdict, []):
-        match = ENTRY.match(entry)
-        if match and (verdict == "deny" or gh_related(match.group("cmd"))):
-            print(verdict, match.group("cmd") + ("*" if match.group("prefix") else ""))
-PY
+# oc_writable FILE: tell whether the OpenCode agent file may be generated: it is missing, a link or
+# generated before (a file without the generated mark was written by the project).
+# Arguments: $1 the file. Returns: 0 when it may; 1 otherwise.
+oc_writable() {
+	[ -L "$1" ] || [ ! -f "$1" ] || grep -q '^# generated by scripts/ai-sync\.sh ' "$1"
 }
 
 agents="$repo/.claude/agents"
 oc="$repo/.opencode/agents"
 if [ -d "$agents" ] && [ -f "$repo/opencode.json" ]; then
 	mkdir -p "$oc"
-	OC_SETTINGS_RULES="$(oc_settings_rules)" || exit 1
+	py="$(qs_python)" || {
+		echo "[ai-sync] python 3 is needed to read the command permissions" >&2
+		exit 1
+	}
+	settings="$(mktemp)"
+	trap 'rm -f "$settings"' EXIT
+	sed "s|<SUITE>|${suite//|/\\|}|g" "$suite/ai-template/.claude/settings.json" >"$settings"
+	class="$("$py" "$here/opencode-merge.py" data-class "$repo/AGENTS.md")"
 	n=0
 	for f in "$agents"/*.md; do
 		[ -f "$f" ] || continue
-		# why: an agent linked from the shared home brings its own OpenCode file (a link, or the
-		# project's override): never write through that link nor replace the override
-		[ -L "$f" ] && [ -e "$oc/$(basename "$f")" ] && continue
+		# why: an agent linked from the shared home brings its own OpenCode link: never write through
+		# it. A regulated project cannot use it, since the shared one is on the cloud roles
+		if [ "$class" != regulated ] && [ -L "$f" ] && [ -L "$oc/$(basename "$f")" ] &&
+			[ -e "$oc/$(basename "$f")" ]; then continue; fi
 		# why: where links are not possible (Windows) that agent is a copy; an OpenCode file without the
 		# generated mark was written by the project
-		if [ -f "$oc/$(basename "$f")" ] && [ ! -L "$oc/$(basename "$f")" ] &&
-			! grep -q '^# generated by scripts/ai-sync\.sh ' "$oc/$(basename "$f")"; then continue; fi
+		oc_writable "$oc/$(basename "$f")" || continue
 		[ -L "$oc/$(basename "$f")" ] && qs_unlink "$oc/$(basename "$f")"
-		BASH_RULES="$(oc_bash_rules "$(basename "$f" .md)")" awk -v me="$(basename "$f" .md)" '
+		tools="$(sed -n '/^tools:/{p;q;}' "$f")"
+		shell=0
+		case "$tools" in *Bash*) shell=1 ;; esac
+		perms=""
+		if [ -n "$tools" ]; then perms="$(oc_permissions "$(basename "$f" .md)" "$shell")"; fi
+		PERMS="$perms" awk -v me="$(basename "$f" .md)" -v class="$class" '
       NR == 1 && /^---/ { fm = 1; next }
       fm && /^---/ {
         fm = 0
         role = (model ~ /opus/) ? (me == "reviewer" ? "role-review" : "role-lead") \
              : (model ~ /sonnet/) ? "role-dev" : (model ~ /haiku/) ? "role-intern" : ""
+        if (class == "regulated") role = "role-local"
         print "---"
         print "# generated by scripts/ai-sync.sh from .claude/agents/" me ".md: edit that file instead"
         print "description: " desc
@@ -147,18 +125,43 @@ if [ -d "$agents" ] && [ -f "$repo/opencode.json" ]; then
           print "permission:"
           if (tools !~ /Edit|Write/) print "  edit: deny"
           if (tools !~ /Bash/) print "  shell: deny"
-          else { print "  bash:"; print ENVIRON["BASH_RULES"] }
+          if (ENVIRON["PERMS"] != "") print ENVIRON["PERMS"]
         }
         print "---"
+        if (skills != "") print "\nBefore anything else, load these skills: " skills "."
+        if (copy) print "\nWork in your own copy of the repository, made with `git copia <task> <branch>`;" \
+          " never change files in the main folder."
         next
       }
       fm && /^description:/ { desc = $0; sub(/^description:[ \t]*/, "", desc); next }
       fm && /^model:/ { model = $2; next }
       fm && /^tools:/ { tools = $0; next }
+      fm && /^skills:/ { skills = $0; sub(/^skills:[ \t]*\[?/, "", skills); sub(/\][ \t]*$/, "", skills); next }
+      fm && /^isolation:[ \t]*worktree/ { copy = 1; next }
       fm { next }
       { print }' "$f" >"$oc/$(basename "$f")"
 		n=$((n + 1))
 	done
-	for f in "$oc"/*.md; do [ -f "$agents/$(basename "$f")" ] || rm -f "$f"; done # removed upstream
+	for f in "$oc"/*.md; do # removed upstream
+		[ -f "$agents/$(basename "$f")" ] || [ "$(basename "$f")" = lead.md ] || rm -f "$f"
+	done
+	# the main agent of OpenCode, which does not read CLAUDE.md when there is an AGENTS.md
+	if [ -f "$repo/CLAUDE.md" ] && [ ! -f "$agents/lead.md" ] && oc_writable "$oc/lead.md"; then
+		[ -L "$oc/lead.md" ] && qs_unlink "$oc/lead.md"
+		role="role-lead"
+		[ "$class" != regulated ] || role="role-local"
+		{
+			printf -- '---\n# generated by scripts/ai-sync.sh from CLAUDE.md: edit that file instead\n'
+			printf 'description: Main agent. Plans the work, delegates it to the subagents and integrates.\n'
+			printf 'mode: primary\nmodel: litellm/%s\npermission:\n' "$role"
+			oc_permissions lead 1
+			printf -- '---\n\nBefore anything else, load these skills: team-flow, branch-workflow.\n'
+			printf '\nWhere a rule below names a Claude Code feature, use the OpenCode one. A developer\n'
+			# shellcheck disable=SC2016 # why: the back quotes are Markdown, nothing to expand
+			printf 'works in a copy of the repository made with `git copia`.\n\n'
+			sed '/^@/d' "$repo/CLAUDE.md"
+		} >"$oc/lead.md"
+		n=$((n + 1))
+	fi
 	echo "[ai-sync] $n agent(s) generated in .opencode/agents (OpenCode, models via the gateway roles)"
 fi

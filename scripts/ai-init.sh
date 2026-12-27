@@ -13,10 +13,11 @@
 # The files stay OUT of the repository: a managed .gitignore block lists them (and the personal
 # .quality-rules.json), and any of them already committed is taken out of the index (the files
 # stay on disk; commit afterwards). Existing files are kept; --actualizar rewrites the suite's own
-# files (skills, subagents), merges its rows into .claude/settings.json (yours stay), and in AGENTS.md
-# rewrites only the folder of the suite's own scripts. It never touches CLAUDE.md, GEMINI.md,
-# opencode.json, knowledge/ or dev_documents/, which are yours (the dev_documents/ templates are added
-# only when missing).
+# files (skills, subagents), merges its rows into .claude/settings.json and opencode.json (yours
+# stay), and in AGENTS.md rewrites only the folder of the suite's own scripts. It never touches
+# CLAUDE.md, GEMINI.md, knowledge/ or dev_documents/, which are yours (the dev_documents/ templates
+# are added only when missing). The permissions of opencode.json are the lists of the Claude
+# settings template; in a regulated project its models become role-local.
 set -euo pipefail
 SUITE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/qs-common.sh
@@ -28,7 +29,7 @@ for a in "$@"; do
 	--reenlazar | --relink) relink=1 ;;
 	--estado | --status) estado=1 ;;
 	-h | --help)
-		sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	-*)
@@ -131,6 +132,24 @@ merge_settings() {
 	fi
 	rm -f "$tmp"
 }
+# oc_merge: add the permission rows of the suite to the project's opencode.json and, when the
+# project is regulated, put its models on role-local. Arguments: none. Returns: 0. A file that
+# cannot be read, or a missing Python 3, only skips this step with a warning.
+oc_merge() {
+	local tmp common py
+	if ! py="$(qs_python)"; then
+		echo "[ia] WARN: no Python 3 found (python3, python, py); opencode.json has no permissions" >&2
+		return 0
+	fi
+	common="$(cd "$repo" && cd "$(git rev-parse --git-common-dir)" && pwd)"
+	tmp="$(mktemp)"
+	sed "s|<SUITE>|${SUITE//|/\\|}|g" "$tpl/.claude/settings.json" >"$tmp"
+	"$py" "$SUITE/scripts/opencode-merge.py" merge "$tmp" "$repo/opencode.json" \
+		"$common/qs-opencode-owned.json" "$data_class" || true
+	rm -f "$tmp"
+}
+new_opencode=0
+[ -e "$repo/opencode.json" ] || new_opencode=1
 while IFS= read -r -d '' f; do
 	rel="${f#"$tpl"/}"
 	dst="$repo/$rel"
@@ -162,6 +181,20 @@ while IFS= read -r -d '' f; do
 	fi
 	added=$((added + 1))
 done < <(find "$tpl" -type f -print0)
+
+data_class="unset"
+if py="$(qs_python)"; then
+	data_class="$("$py" "$SUITE/scripts/opencode-merge.py" data-class "$repo/AGENTS.md")" || data_class="unset"
+fi
+if [ "$new_opencode" = 1 ] || [ "$update" = 1 ] || [ "$data_class" = regulated ]; then
+	before="$(cat "$repo/opencode.json")"
+	oc_merge
+	if [ "$new_opencode" = 0 ] && [ "$before" != "$(cat "$repo/opencode.json")" ]; then
+		updated=$((updated + 1))
+	fi
+fi
+[ "$data_class" != "unset" ] ||
+	echo "[ia] WARN: AGENTS.md has no 'Data class:' (public, internal or regulated). Fill it in and run git ia --actualizar." >&2
 
 agents_note="AGENTS.md"
 if [ "$update" = 1 ] && [ -f "$repo/AGENTS.md" ] && py="$(qs_python)"; then
@@ -222,5 +255,5 @@ if [ "$tracked" -gt 0 ]; then
 fi
 if [ "$update" = 1 ]; then
 	case "$agents_note" in AGENTS.md) rest="AGENTS.md, " ;; *) rest="$agents_note; " ;; esac
-	echo "[ia] $updated file(s) updated, $added added; ${rest}CLAUDE.md, opencode.json, knowledge/ and dev_documents/ untouched."
+	echo "[ia] $updated file(s) updated, $added added; ${rest}CLAUDE.md, knowledge/ and dev_documents/ untouched; your opencode.json rows kept."
 else echo "[ia] $added file(s) added, $kept kept. Next: fill the Project section of AGENTS.md (git ayuda ia)."; fi

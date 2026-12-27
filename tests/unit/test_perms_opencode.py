@@ -87,6 +87,7 @@ def generate_agents(scratch, edit_settings=None):
     shutil.copy(SYNC, os.path.join(suite, "scripts"))
     shutil.copy(QS_COMMON, os.path.join(suite, "scripts"))
     shutil.copy(QS_LINK, os.path.join(suite, "scripts"))
+    shutil.copy(os.path.join(ROOT, "scripts", "opencode-merge.py"), os.path.join(suite, "scripts"))
     with open(SETTINGS, encoding="utf-8") as handle:
         settings = json.load(handle)
     if edit_settings is not None:
