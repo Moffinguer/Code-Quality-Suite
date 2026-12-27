@@ -146,7 +146,7 @@ class Guard:
         if path == paths.UNKNOWN:
             return ""
         kind = paths.protected(path, self.roots)
-        if not kind and Path(path).name.lower() == ".claude":
+        if not kind and Path(path).name.lower() in (".claude", ".opencode"):
             kind = "hooks"
         if not kind:
             return ""

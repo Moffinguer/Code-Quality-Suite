@@ -103,7 +103,9 @@ def protected(path: str, roots: list) -> str:
     kinds = {".quality-rules.json": "rules", "opencode.json": "opencode"}
     if parent == ".claude":
         kinds |= {"settings.json": "settings", "settings.local.json": "settings"}
+    # why: OpenCode loads its guard plugin from either spelling of the plugins folder
     hooks = {(".claude", "hooks"), (".git", "hooks"), (".git", "config")}
+    hooks |= {(".opencode", "plugins"), (".opencode", "plugin")}
     return kinds.get(name, "hooks" if hooks & set(pairwise(parts)) else "")
 
 

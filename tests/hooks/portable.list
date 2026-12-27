@@ -81,6 +81,7 @@ ci_tags_release
 forge_github
 gate_mode_only
 guard_hooks
+guard_opencode
 image_fingerprint
 install_mode
 install_pinned

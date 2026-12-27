@@ -34,8 +34,8 @@ echo "[ai-sync] $(find "$src" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') skill
 # denied; no Bash: shell denied). OpenCode reads skills from .agents/skills and AGENTS.md itself.
 # oc_bash_rules AGENT: print the OpenCode `permission.bash` entries (4-space indented YAML) of one
 # agent: the git command matrix (role-scoped commands allowed to their roles, human-only ones
-# denied to everyone) and the PG1 GitHub allow and deny lists. OpenCode applies the last matching
-# pattern, so denies come last.
+# denied to everyone) and the command lists of the Claude settings template: the GitHub allow list
+# and every denied command. OpenCode applies the last matching pattern, so denies come last.
 # AGENT is the file name without .md; analyst acts as the lead. No errors.
 oc_bash_rules() {
 	local me="$1" lead=deny confirm=deny c
@@ -64,27 +64,25 @@ oc_bash_rules() {
 	external-worker) rule "git cuarentena*" allow ;;
 	*) rule "git cuarentena*" "$lead" ;;
 	esac
-	for c in "git release*" "git publicar*" "git combinar*" "git migracion*" "git formatear*" \
-		"git elegir*" "git docs*" "git changelog --escribir*" \
-		"git push --force*" "git push -f*" "git push --no-verify*" "git push -n --no-verify*" "git push * --no-verify*"; do rule "$c" deny; done
-	# GitHub commands (PG1): the gh-related entries of the Claude settings template, in OpenCode
-	# patterns, last so they win over the matrix above. OC_GH_RULES is read once at start-up.
-	local verdict cmd
-	while read -r verdict cmd; do
-		if [ -n "$cmd" ]; then rule "$cmd*" "$verdict"; fi
-	done <<<"$OC_GH_RULES"
+	# why last: the lists of the Claude settings template win over the matrix above.
+	# OC_SETTINGS_RULES is read once at start-up.
+	local verdict pattern
+	while read -r verdict pattern; do
+		if [ -n "$pattern" ]; then rule "$pattern" "$verdict"; fi
+	done <<<"$OC_SETTINGS_RULES"
 }
 
-# oc_gh_rules: print "allow|deny <command>" for each gh-related Bash(<command>:*) entry of the
-# Claude settings template (ai-template/.claude/settings.json): the GitHub commands of the deny and
-# allow lists. Gh-related: the command starts with "gh ", or names the gh-settings script, the
-# configurar-github command or a publicar --completar/--main route. Allow entries come first.
-# Arguments: none. Output: one "<verdict> <command>" line per entry on stdout.
+# oc_settings_rules: print "allow|deny <pattern>" for the Bash entries of the Claude settings
+# template (ai-template/.claude/settings.json): every deny entry, and the allow entries that are
+# GitHub commands (they start with "gh ", or name the gh-settings script, the configurar-github
+# command or a publicar --completar/--main route). Bash(<command>:*) becomes "<command>*"; any other
+# Bash(<pattern>) is kept as it is. Allow entries come first.
+# Arguments: none. Output: one "<verdict> <pattern>" line per entry on stdout.
 # Returns: 0; 1 with a message on stderr when python 3 is missing.
-oc_gh_rules() {
+oc_settings_rules() {
 	local py
 	py="$(qs_python)" || {
-		echo "[ai-sync] python 3 is needed to read the GitHub permissions" >&2
+		echo "[ai-sync] python 3 is needed to read the command permissions" >&2
 		return 1
 	}
 	"$py" - "$suite/ai-template/.claude/settings.json" <<'PY'
@@ -92,13 +90,13 @@ import json
 import re
 import sys
 
-PREFIX = re.compile(r"^Bash\((?P<cmd>.+):\*\)$")
+ENTRY = re.compile(r"^Bash\((?P<cmd>.+?)(?P<prefix>:\*)?\)$")
 
 
 def gh_related(cmd):
     """Tell whether a Claude Bash command is a GitHub command of the PG1 lists.
 
-    Parameters: cmd, the command text inside Bash(...:*).
+    Parameters: cmd, the command text inside Bash(...).
     Returns: True for gh commands and for the gh-settings, configurar-github and publicar routes.
     Errors: none.
     """
@@ -112,9 +110,9 @@ with open(sys.argv[1], encoding="utf-8") as handle:
     perms = json.load(handle).get("permissions", {})
 for verdict in ("allow", "deny"):
     for entry in perms.get(verdict, []):
-        match = PREFIX.match(entry)
-        if match and gh_related(match.group("cmd")):
-            print(verdict, match.group("cmd"))
+        match = ENTRY.match(entry)
+        if match and (verdict == "deny" or gh_related(match.group("cmd"))):
+            print(verdict, match.group("cmd") + ("*" if match.group("prefix") else ""))
 PY
 }
 
@@ -122,7 +120,7 @@ agents="$repo/.claude/agents"
 oc="$repo/.opencode/agents"
 if [ -d "$agents" ] && [ -f "$repo/opencode.json" ]; then
 	mkdir -p "$oc"
-	OC_GH_RULES="$(oc_gh_rules)" || exit 1
+	OC_SETTINGS_RULES="$(oc_settings_rules)" || exit 1
 	n=0
 	for f in "$agents"/*.md; do
 		[ -f "$f" ] || continue

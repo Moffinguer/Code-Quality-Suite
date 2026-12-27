@@ -283,6 +283,18 @@ class TestEdits(GuardCase):
         other = os.path.join(self.project, "sub", "file.txt")
         self.verdict("Write", {"file_path": other, "content": "x"}, 0)
 
+    def test_opencode_plugins(self):
+        """The installed OpenCode plugin cannot be edited or removed; a new one may be added."""
+        folder = os.path.join(self.project, ".opencode", "plugins")
+        write(os.path.join(folder, "qs-guard.js"), "guard\n")
+        self.addCleanup(shutil.rmtree, os.path.join(self.project, ".opencode"))
+        own = os.path.join(folder, "qs-guard.js")
+        self.verdict("Write", {"file_path": own, "content": ""}, 2)
+        self.verdict("Write", {"file_path": os.path.join(folder, "mine.js"), "content": ""}, 0)
+        for command in ("rm .opencode/plugins/qs-guard.js", "mv .opencode off"):
+            with self.subTest(command=command):
+                self.verdict("Bash", {"command": command}, 2)
+
     def test_a_broken_call_warns_and_passes(self):
         """H3: when the hook itself fails the call goes on, with a message."""
         done = self.call("Bash", {}, raw="not json")

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # ai-init.sh - git ia: add the AI working files to a repository: AGENTS.md (+ CLAUDE.md, GEMINI.md),
 # shared skills (with the manual of the git commands), Claude Code and OpenCode subagents, the
-# quality-gate hook, and the knowledge map. <SUITE> becomes this suite's path.
+# quality-gate and guard hooks (run from the suite folder), the OpenCode guard plugin, and the
+# knowledge map. <SUITE> becomes this suite's path.
 #   ai-init.sh [--actualizar [--reenlazar] | --estado] [repo]
 # --reenlazar turns an old copy you never edited (it matches an earlier shared version in the
 # manifest history) back into a link; a copy that differs from every shared version stays an override.
@@ -27,7 +28,7 @@ for a in "$@"; do
 	--reenlazar | --relink) relink=1 ;;
 	--estado | --status) estado=1 ;;
 	-h | --help)
-		sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	-*)
@@ -134,6 +135,8 @@ while IFS= read -r -d '' f; do
 	rel="${f#"$tpl"/}"
 	dst="$repo/$rel"
 	if covered "$rel"; then continue; fi
+	# why: settings.json runs the hooks from the suite folder, a copy in the project is never used
+	case "$rel" in .claude/hooks/*) continue ;; esac
 	if [ -e "$dst" ]; then
 		if [ "$update" = 1 ] && [ "$rel" = ".claude/settings.json" ]; then
 			before="$(cat "$dst")"

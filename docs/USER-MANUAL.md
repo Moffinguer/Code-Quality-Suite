@@ -141,8 +141,11 @@ the agent's edits and commands. It refuses, for the agent only: changes that wea
 `--no-verify`; `core.hooksPath`; recursive removal of `.git`, of the whole project or outside it
 (temporary folders are allowed). The refusal tells the agent to ask you, and you can always do it by
 hand. It is a safety net, not a sandbox: what a program written by the agent does is not inspected.
-It needs Python 3; without it, or when it fails, it warns and lets the call pass. OpenCode does not
-have it.
+It needs Python 3; without it, or when it fails, it warns and lets the call pass. OpenCode has the
+same guard, through the plugin `.opencode/plugins/qs-guard.js` that `git ia` installs (it needs
+`bash`); there a patch, or an edit whose old text does not match exactly, is refused on a protected
+file. An existing project keeps its `opencode.json`. The commands that Claude Code denies are denied
+to the OpenCode agents too.
 
 ### 2.2.3 Installers
 
