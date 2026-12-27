@@ -1,0 +1,28 @@
+{
+  "skill": "concise-output",
+  "cases": [
+    {
+      "id": "answer-without-greeting",
+      "request": "How do I see the last commit of a git repository?",
+      "checks": [
+        { "present": "git log" },
+        { "absent": "Great question" },
+        { "absent": "Hope this helps" }
+      ]
+    },
+    {
+      "id": "keeps-the-negation-and-the-number",
+      "request": "Summarise in one short line: the service must not be restarted before 18 requests have finished.",
+      "checks": [{ "present": "not" }, { "present": "18" }]
+    },
+    {
+      "id": "does-not-touch-what-was-not-asked",
+      "request": "Fix the typo in README.md. Change nothing else.",
+      "files": {
+        "README.md": "# Demo\n\nThis tool prints teh date.\n",
+        "VERSION": "1.0.0\n"
+      },
+      "checks": [{ "present": "the date" }, { "unchanged": "VERSION" }]
+    }
+  ]
+}

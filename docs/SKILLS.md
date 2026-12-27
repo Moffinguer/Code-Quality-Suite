@@ -65,6 +65,48 @@ finishing, and a precise `description` (agents choose skills by it). Then
 of an OT", "prepare a delivery (scripts, release notes, tag)", "validate a PL/SQL package
 before delivery", "accessibility check of a JSP page".
 
+## Measuring a skill
+
+`tools/skill-check.py` (in the suite) says what a skill costs and whether it is obeyed. Only a
+person starts it: it spends the Claude plan, it refuses to run when `CI` is set and no hook calls
+it. It prints the number of requests before it starts; `--limit N` stops it after N.
+
+```bash
+python3 tools/skill-check.py check
+python3 tools/skill-check.py tokens --limit 2 ai-template/.agents/skills/concise-output/SKILL.md
+python3 tools/skill-check.py obey concise-output --new /path/to/new/SKILL.md
+```
+
+- `tokens`: one request without the text and one with it through `claude -p`; the result is the
+  difference of the input tokens that Claude reports, cached ones included.
+- `obey`: each case 3 times without the skill, with today's text and with `--new`, on the default
+  Claude model, on Haiku and on one gateway model (`--gateway-model`, default `role-local`;
+  `QS_GATEWAY_URL`, `QS_GATEWAY_KEY`). Any other role may send the skill and the cases outside.
+- Requests run in an empty temporary folder with no tools, no `CLAUDE.md`, hooks, skills or MCP,
+  and a short fixed system prompt.
+- No `claude`, a login request or no gateway: "not measured", never an estimate.
+
+Cases live in `tests/skills/<skill>.json`:
+
+```json
+{
+  "skill": "concise-output",
+  "cases": [
+    {
+      "id": "keeps-the-version",
+      "request": "Fix the typo in README.md. Change nothing else.",
+      "files": { "README.md": "teh demo\n", "VERSION": "1.0.0\n" },
+      "checks": [{ "present": "the demo" }, { "absent": "Great question" }, { "unchanged": "VERSION" }]
+    }
+  ]
+}
+```
+
+`id`, `request` and `checks` are required, `files` is optional. `present` and `absent` are exact,
+case-sensitive texts of the reply. The model has no tools, so it changes a file only by writing its
+new content between `=== FILE: <name> ===` and `=== END FILE ===`; `unchanged` fails when such a
+block differs from the file. A change described in another form is not seen.
+
 ## Community skills worth adding
 
 Install them per repository (or per user) and keep only what you use; every skill costs
