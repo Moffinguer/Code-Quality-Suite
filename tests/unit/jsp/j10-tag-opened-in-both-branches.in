@@ -1,0 +1,21 @@
+<body>
+<% if (a) { %>
+<div class="a">
+<% } else if (b) { %>
+<div class="b">
+<% } else { %>
+<div class="c">
+<% } %>
+one
+</div>
+<c:choose>
+<c:when test="${a}">
+<tr class="odd">
+</c:when>
+<c:otherwise>
+<tr class="even">
+</c:otherwise>
+</c:choose>
+<td>two</td>
+</tr>
+</body>

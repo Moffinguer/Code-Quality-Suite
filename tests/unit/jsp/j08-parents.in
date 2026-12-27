@@ -1,0 +1,12 @@
+<ul>
+<% for (String s : list) { // {
+   char c = '{'; %>
+<my:item name="a">
+<li><%= s %></li>
+</my:item>
+<% if (a) { b(); } %>
+<% while (x) { if (y) { %>
+<li>z</li>
+<% } } %>
+<% } %>
+</ul>

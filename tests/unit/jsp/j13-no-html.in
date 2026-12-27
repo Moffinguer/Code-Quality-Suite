@@ -1,0 +1,4 @@
+<%@ page session="false" %>
+   <c:if test="${a}">
+ x
+</c:if>

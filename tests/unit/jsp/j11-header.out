@@ -1,0 +1,7 @@
+<%@ include file="a.jspf" %>
+<html>
+  <body>
+    <div id="page">
+      <ul>
+        <li>x</li>
+      </ul>

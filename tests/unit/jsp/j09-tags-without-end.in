@@ -1,0 +1,34 @@
+<div>
+<br>
+<input name="a">
+<img src="b"/>
+<ul>
+<li>one
+two
+<li>three
+<ul>
+<li>four
+</ul>
+</ul>
+<table>
+<tr>
+<td>a
+<td>b
+<tr>
+<td>c
+</table>
+<select>
+<option>d
+<option>e
+</select>
+<p>five
+<p>six
+<table>
+<tr><td>x</td></tr>
+</table>
+<p>
+<div>
+seven
+</div>
+</p>
+</div>

@@ -1,0 +1,12 @@
+<div>
+<c:set var="a">
+one
+   </c:set>
+<fmt:message key="k">
+<fmt:param>
+ x </fmt:param>
+</fmt:message>
+<c:if test="${a}">
+<b>y</b>
+</c:if>
+</div>

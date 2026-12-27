@@ -1,0 +1,23 @@
+<!DOCTYPE html
+   PUBLIC "x">
+<div>
+<!--[if IE]>
+ <p>old
+<![endif]-->
+<script>
+ if (a < b) {
+   </div>
+ </script>
+<style>
+p { }
+  </style>
+<pre>
+ a
+   b </pre>
+<textarea>
+ a
+</textarea>
+<xmp>
+ <b>
+ </xmp>
+</div>

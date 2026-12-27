@@ -1,0 +1,12 @@
+<%@ page contentType="text/html;
+      charset=UTF-8" %>
+   <div>
+   <%-- one
+  two <p> --%>
+<%! int n = 0;
+   String close = "}"; %>
+<%= n
+     + 1 %>
+      <% out.print("<ul>");
+  n++; %>
+</div>

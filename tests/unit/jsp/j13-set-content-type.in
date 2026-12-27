@@ -1,0 +1,4 @@
+<% response.setContentType("text/plain"); %>
+<b>
+x
+</b>

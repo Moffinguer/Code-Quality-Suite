@@ -1,0 +1,7 @@
+<ul>
+  <li <% if (a) { %>class="on"<% } %>>
+    <a href="<c:url value="/x"/>"
+     title="a > b">x</a>
+  </li>
+  <li <c:if test="${b}">class="off"</c:if>>y</li>
+</ul>
