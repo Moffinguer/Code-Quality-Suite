@@ -16,11 +16,14 @@ OpenCode (free)  ──or──  Claude Code (Pro/Max/Team login)
 LiteLLM gateway, LITELLM_CONFIG=demo.yaml  http://localhost:4000
    role-lead / role-review / role-dev / role-intern / role-long   (all on free tiers)
    ▼
-Groq · Cerebras · Gemini · NVIDIA NIM · SambaNova · OpenRouter · Mistral · Codestral · GitHub Models · Cohere ...
+Groq · Gemini · NVIDIA NIM · SambaNova · OpenRouter · Mistral · Codestral · GitHub Models · Cohere ...
 ```
 
 > **Public or invented code only.** Free tiers may log prompts or train on them. Never run the demo
-> on regulated code: that goes to `role-local` or to the paid configuration.
+> on internal or regulated code: that goes to `role-local` (the local model).
+
+Which model answers each role, and in which order, is the `demo` column of the model catalogue
+(`ai-stack/models.md`; `python3 scripts/ai-models.py list --role role-dev --demo`).
 
 ## 1. Get the keys
 
@@ -31,7 +34,7 @@ One account per provider; more keys = more providers in the fallback chain, not 
 | Provider | Where | `.env` name | Free allowance (indicative) | Notes |
 | --- | --- | --- | --- | --- |
 | Groq | console.groq.com/keys | `GROQ_API_KEY` | ~1,000 requests/day per model | very fast |
-| Cerebras | cloud.cerebras.ai | `CEREBRAS_API_KEY` | 1M tokens/day, 65k context | fast code model |
+| Cerebras | cloud.cerebras.ai | `CEREBRAS_API_KEY` | no permanent free tier | paid; off in the catalogue |
 | Google AI Studio | aistudio.google.com/app/apikey | `GEMINI_API_KEY` | varies by model; quota per project | 1M context |
 | OpenRouter | openrouter.ai/keys | `OPENROUTER_API_KEY` | 50 requests/day (1,000 with a 10 $ top-up) | free router picks a model |
 | NVIDIA NIM | build.nvidia.com | `NVIDIA_NIM_API_KEY` | 40 requests/minute | phone verification |
@@ -42,7 +45,7 @@ One account per provider; more keys = more providers in the fallback chain, not 
 | Cohere | dashboard.cohere.com | `COHERE_API_KEY` | 1,000 calls/month | trial key |
 | Hugging Face | huggingface.co/settings/tokens | `HUGGINGFACE_API_KEY` | 0.10 $/month | `huggingface/<model>` names only |
 | Cloudflare Workers AI | dash.cloudflare.com | `CLOUDFLARE_API_KEY` + `CLOUDFLARE_ACCOUNT_ID` | 10,000 neurons/day | `cloudflare/<model>` names only |
-| DeepSeek | platform.deepseek.com | `DEEPSEEK_API_KEY` | none: needs balance | servers in China |
+| DeepSeek | platform.deepseek.com | `DEEPSEEK_API_KEY` | none: needs balance | off in the catalogue; servers in China |
 
 The maintained list of free LLM APIs, with current limits, is
 [cheahjs/free-llm-api-resources](https://github.com/cheahjs/free-llm-api-resources). Limits change
@@ -126,9 +129,10 @@ the branches follow the model, and the changelog lists what each branch brought.
 ## 6. When it convinces you
 
 - **Claude Code** with your Claude plan: nothing to configure in the gateway.
-- **Paid roles for every agent**: `ANTHROPIC_API_KEY` in `.env`, `LITELLM_CONFIG=config.yaml`,
-  `docker compose up -d --force-recreate litellm`. Lead, dev and review go to Claude (internal
-  data allowed); intern and long stay on the free tiers.
+- **Paid roles for every agent**: `ANTHROPIC_API_KEY` in `.env`; in `ai-stack/models.md` set `on`
+  to `yes` for the Claude models; `python3 scripts/ai-models.py generate`;
+  `LITELLM_CONFIG=config.yaml` and `docker compose up -d --force-recreate litellm`. Lead, dev and
+  review go to Claude (internal data allowed); intern and long stay on the free tiers.
 
 Expect from the free demo: slower answers at busy hours, fallbacks between providers, and weaker
 tool use than Claude in long tasks. `bash ../scripts/ai-keys.sh --roles` shows which model is

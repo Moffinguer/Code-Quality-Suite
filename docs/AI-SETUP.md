@@ -15,9 +15,9 @@ you ──> Claude Code (your Claude subscription; official CLI)
           ├─ subagents by role (.claude/agents): analyst, developer, qa, reviewer, docs-writer...
           ├─ after every edit: hook -> scripts/qs-run.sh -> quality gate (Docker, offline)
           └─ external-worker -> scripts/ai-ask.sh -> LiteLLM gateway  http://localhost:4000
-                                                    ├─ Anthropic / OpenAI / Gemini API keys (paid)
-                                                    ├─ FreeLLMAPI  :3001  free tiers, public data only
-                                                    └─ Ollama      :11434 local, the only target for regulated code
+                                                    ├─ free tiers, public data only
+                                                    ├─ FreeLLMAPI  :3001  more free tiers, public data only
+                                                    └─ Ollama      :11434 local, for internal data and regulated code
 OpenCode and Codex CLI read the same AGENTS.md and .agents/skills (OpenCode also gets the agents).
 git commit / git push -> hooks -> the same gate + the branch model (docs/GIT-WORKFLOW.md)
 ```
@@ -50,7 +50,8 @@ by every repository on the machine; updates: `git actualizar-suite` (`INSTALL.md
 ## 3. The model gateway (ai-stack)
 
 Three files, all in `ai-stack/`: `.env` (secrets and provider keys), `docker-compose.yml`
-(services) and `litellm/config.yaml` (models, roles and fallbacks).
+(services) and `models.md`, the model catalogue (models, roles, order and data class). The files in
+`ai-stack/litellm/` are generated from the catalogue: do not edit them.
 
 ```bash
 cd /c/dev/code-quality-suite/ai-stack
@@ -63,8 +64,8 @@ sed -i -e "s/^POSTGRES_PASSWORD=change-me$/POSTGRES_PASSWORD=$(openssl rand -hex
 
 Paste your provider keys into `.env` with exactly these names (LiteLLM looks them up by name):
 `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`,
-`DEEPSEEK_API_KEY`. Leave empty the ones you do not have: their models fail over to the next one of
-the role. An Anthropic **API key** is billed apart from your Claude subscription, which only
+`DEEPSEEK_API_KEY`, `BYTEZ_API_KEY` (the other providers: `docs/AI-DEMO.md`). Leave empty the ones
+you do not have: their models fail over to the next one of the role. An Anthropic **API key** is billed apart from your Claude subscription, which only
 works inside Claude Code. Then:
 
 ```bash
@@ -73,18 +74,37 @@ docker compose ps                             # "running"/"healthy" after ~1 min
 curl -s http://localhost:4000/health/liveliness
 ```
 
-What `litellm/config.yaml` sets up:
+The catalogue has one line per model. The line order is the preference: move a line up to prefer
+that model in every role that names it. `data` is the highest data class that a model may receive
+(none stated means public), and `on` = `no` keeps it out of the gateway.
 
-| Role (what agents call) | First model | Fallbacks, in order | Data allowed |
-| --- | --- | --- | --- |
-| `role-lead`, `role-review` | Claude Opus (API) | Claude Sonnet | internal |
-| `role-dev` | Claude Sonnet (API) | Claude Haiku | internal |
-| `role-intern` | Groq gpt-oss-120b | Cerebras gpt-oss-120b, Gemini Flash, OpenRouter free router, DeepSeek Flash, Claude Haiku | public |
-| `role-long` | Gemini Flash (1M context) | Gemini Flash-Lite, DeepSeek Flash | public |
-| `role-local` | Ollama qwen2.5-coder (profile `local`) | none | regulated |
+| Role (what agents call) | Data it takes | Who answers as shipped |
+| --- | --- | --- |
+| `role-lead`, `role-dev`, `role-review` | internal | the local model: paid models are off |
+| `role-intern` | public | the free chain |
+| `role-long` | public | Gemini Flash, then Flash-Lite |
+| `role-local` | regulated | the local model (Ollama, profile `local`) |
 
-A free tier that answers 429 is benched for a minute and the next entry answers. Change a model or
-the order in that file (or in the UI) and restart: `docker compose restart litellm`.
+Free tiers only take public data. A role never uses a model below its own data class, also not as a
+fallback: the request fails. So `role-lead`, `role-dev` and `role-review` need the local model
+(below) unless you turn a paid one on: `on` = `yes` in its line, then `generate`.
+
+```bash
+cd ..                                                      # the suite folder
+python3 scripts/ai-models.py list                          # every model
+python3 scripts/ai-models.py list --role role-dev          # who answers a role, in order
+python3 scripts/ai-models.py use role-long groq-gpt-oss    # pin the first model; '-' unpins
+python3 scripts/ai-models.py generate                      # after editing the table
+cd ai-stack && docker compose restart litellm
+```
+
+`python3 scripts/ai-models.py check` fails when the generated files are stale. A free tier that
+answers 429 is benched for a minute and the next model answers. Models added in the gateway UI are
+not in the catalogue and their data class is not checked. Details: `docs/MODELS.md`.
+
+To run Claude Code through the gateway in one project (the default is your subscription):
+`python3 <suite>/scripts/ai-models.py claude on --data <public|internal|regulated>` prints the
+setting, `--write` saves it and `claude off --write` removes it.
 
 **A key for your agents** (budget-capped; never give them the master key):
 
@@ -105,11 +125,11 @@ roles, fallbacks, keys, budgets and spend per model.
 **FreeLLMAPI (optional)**: one more pool of free tiers behind a single key, useful when you add
 providers beyond the ones above. `FREELLMAPI_ENCRYPTION_KEY=$(openssl rand -hex 32)` in `.env`,
 `docker compose --profile free up -d`, create the dashboard account at `http://localhost:3001`,
-add keys on its **Keys** page, copy the unified key into `.env` as `FREELLMAPI_KEY`, uncomment
-`free-pool` in `litellm/config.yaml`, add it to the `role-intern` fallbacks and
-`docker compose up -d --force-recreate litellm`. Public data only.
+add keys on its **Keys** page, copy the unified key into `.env` as `FREELLMAPI_KEY` and
+`docker compose up -d --force-recreate litellm`. The catalogue already has it (`free-pool`, last of
+the free chain). Public data only.
 
-**Local models (optional; the only target for regulated code):**
+**Local models (needed for internal data and regulated code while paid models are off):**
 
 ```bash
 docker compose --profile local up -d
@@ -250,14 +270,14 @@ starts with the `norms` checklist. Your own procedures become recipes: copy
 | Data class (AGENTS.md) | May go to | Never to |
 | --- | --- | --- |
 | public | any role, the free pool included | - |
-| internal | Claude Code, paid API roles (`role-lead`, `role-dev`, `role-review`) | `role-intern`, `role-long` (free tiers, DeepSeek) |
+| internal | Claude Code, `role-lead`, `role-dev`, `role-review` (local model, or paid ones once on), `role-local` | `role-intern`, `role-long` (free tiers, DeepSeek) |
 | regulated | `role-local` (Ollama), and Claude Code only if your contract allows it | free tiers, any endpoint that trains on prompts |
 
-- Free tiers (Groq, Cerebras, Gemini free quota, OpenRouter free models, FreeLLMAPI, Gemini CLI
+- Free tiers (Groq, Gemini free quota, OpenRouter free models, FreeLLMAPI, Gemini CLI
   with a personal account) may log or train on prompts, and DeepSeek processes data in China:
   public data only. FreeLLMAPI is "for personal experimentation, not production".
-- Paid roles never fall back to the free pool (`litellm/config.yaml`), so a fallback cannot move
-  a prompt to a lower data class.
+- A role never falls back to a model below its data class (the generator of the catalogue refuses
+  such a chain), so a fallback cannot move a prompt to a lower one.
 - Whether regulated code may leave your machine at all is decided by the contract, not by this setup.
 - Budgets: per key in the LiteLLM UI (`max_budget`), spend per role under **Usage**.
 
@@ -267,9 +287,10 @@ starts with the `norms` checklist. Your own procedures become recipes: copy
 | --- | --- |
 | The Claude Code hook says `qs-run.sh: No such file` | `bash` resolved to WSL's bash: put `C:\Program Files\Git\bin` before `C:\Windows\System32` in PATH, or write Git's `bash.exe` full path in `.claude/settings.json` |
 | `ai-ask.sh` 401 | `QS_GATEWAY_KEY` not set in that terminal (`setx` applies to new terminals) or the key lacks that role |
+| `role-lead`, `role-dev` or `role-review` fail | paid models are off and the local model is not running: `docker compose --profile local up -d` and pull it (section 3) |
 | `ai-ask.sh role-intern` fails | none of its providers has a key in `.env`, or all hit their free quota: `bash ../scripts/ai-keys.sh` says which |
 | `402 Insufficient Balance` from DeepSeek | the key has no balance; top it up or leave `DEEPSEEK_API_KEY` empty |
-| a model "not found" / 404 | the provider renamed it: look up the new id in its model list and change that line of `litellm/config.yaml` |
+| a model "not found" / 404 | the provider renamed it: look up the new id in its model list, change that line of `ai-stack/models.md`, run `ai-models.py generate` and restart litellm |
 | LiteLLM restarts in a loop | `docker compose logs litellm`; usually `.env` secrets left as `change-me` or a YAML typo |
 | `git nr` "is a final branch" inside an agent worktree | use `git nr <name> --from <ORIGINAL>` |
 | Commit rejected for accents | the message must be ASCII; the hook prints the suggested text |

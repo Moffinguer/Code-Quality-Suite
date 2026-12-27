@@ -391,10 +391,10 @@ origin) nothing else can be created in it. The commands below are described when
   Refused before any change when `branches.flow` differs from the target's history, or when a
   linked worktree has a missing or generated rules file; pre-push refuses merge commits that
   integrate a child into an `ORIGINAL` under `flow: squash`. Each refusal prints the recovery.
-- **Warning:** run it only from the main checkout, where the real `.quality-rules.json` is (a
-  worktree may use the default `flow: merge` and create a merge commit). Check `"flow":` first and
+- **Warning:** run it where the real `.quality-rules.json` is: a copy made with `git copia`, or
+  the main folder when no person works there. A bare worktree may use the default `flow: merge`
+  and create a merge commit. Check `"flow":` first and
   `git log -1 --format=%P <ORIGINAL>` (one parent) before pushing.
-- A copy made by `git copia` holds the real `.quality-rules.json`, so `git integra` works there too.
 - **Use it when:** a task (or a whole OT) is finished, reviewed and passes the gate.
 - **Who:** lead and analyst, after the human's OK (into an `ORIGINAL`). A version is not integrated into `develop` with it: use
   the release commands.

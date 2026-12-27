@@ -190,6 +190,7 @@ DEFAULTS: dict[str, Any] = {
     "data_class": "internal",
     # language of the documents the suite generates (docs.language): new projects get Spanish
     "docs": {"language": "es"},
+    "agents": {"max": 4},  # agents that may work at the same time
     "encoding": {
         "enabled": True,
         "charset": "utf-8",
@@ -543,6 +544,7 @@ def validate(data):
             errors.append(f"{sec}: must be an object")
     errors += _validate_data_class(get(data, "data_class"))
     errors += _validate_docs(get(data, "docs"))
+    errors += _validate_agents(get(data, "agents"))
     errors += _validate_encoding(get(data, "encoding"))
     errors += _validate_commit(get(data, "commit"))
     errors += _validate_branches(get(data, "branches"))
@@ -704,6 +706,22 @@ def _validate_docs(docs):
     if val in DOC_LANGUAGES:
         return []
     return [f"docs.language: must be one of {', '.join(DOC_LANGUAGES)} (got {val!r})"]
+
+
+def _validate_agents(agents):
+    """Check the `agents` section.
+
+    Args:
+        agents: the effective agents section (dict).
+
+    Returns:
+        list[str]: one message when agents.max is not an integer of 1 or more, else empty.
+    """
+    val = agents.get("max")
+    # why: bool is a subclass of int
+    if isinstance(val, int) and not isinstance(val, bool) and val >= 1:
+        return []
+    return [f"agents.max: must be an integer, 1 or more (got {val!r})"]
 
 
 def _validate_encoding(enc):

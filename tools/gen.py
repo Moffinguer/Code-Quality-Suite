@@ -311,6 +311,19 @@ def policy_schema():
         ]
     }
     return {
+        "agents": {
+            "type": "object",
+            "additionalProperties": False,
+            "description": "agents that work on the repository",
+            "properties": {
+                "max": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": d["agents"]["max"],
+                    "description": "agents that may work at the same time",
+                }
+            },
+        },
         "data_class": {
             "enum": list(policy.DATA_CLASSES),
             "default": d["data_class"],

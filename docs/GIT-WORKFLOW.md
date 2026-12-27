@@ -239,11 +239,12 @@ Squashed: 6.22.6/188858/RF001/login 0123456789abcdef...
 - `Squashed:` (full sha) lets the release check recognise squash-integrated branches.
 - `Refs:` is kept for the readers of 4.x history.
 
-### Running integra from a worktree
+### Running integra from a worktree or a copy
 
 `.quality-rules.json` may be git-ignored, so a worktree gets the generated default
 (`flow: merge`) and `git integra` there would make merge commits (two parents) in the ORIGINAL.
-Run it only from the main checkout, or copy the real file into the worktree first. Before
+Run it from a copy made with `git copia`, which carries the real file, or from the main folder
+when no person works there; in a bare worktree, copy the real file into it first. Before
 pushing, check that `git log -1 --format=%P <ORIGINAL>` prints one parent. A wrong integration
 that is already pushed is never rewritten: report it.
 
@@ -251,8 +252,8 @@ that is already pushed is never rewritten: report it.
 
 Three guards stop that mistake before it reaches origin. Each refusal prints the safe recovery:
 `git fetch origin`; if the local ORIGINAL holds a wrong commit that is not on origin, reset it
-from another branch (`git branch -f <ORIGINAL> origin/<ORIGINAL>`); integrate again from the
-main checkout. Never force-push an ORIGINAL.
+from another branch (`git branch -f <ORIGINAL> origin/<ORIGINAL>`); integrate again where the
+real rules file is (a `git copia` copy or the main folder). Never force-push an ORIGINAL.
 
 - **Generated rules file.** When the engine creates a default `.quality-rules.json` it records
   the sha256 in `<git-dir>/quality-suite/rules.generated` (the git dir of that worktree). In a

@@ -55,7 +55,8 @@ Files can also come from a NUL-separated list: `QS_FILES_FROM=/qs-state/files.ls
 
 `.quality-rules.json` at the repository root, validated by `schema/quality-rules.schema.json`
 (editors complete it). Sections: `level`, `exclude`, `encoding`, `commit`, `branches`, `global`,
-`languages`, `tests`. Reference: [docs/QUALITY-RULES.md](docs/QUALITY-RULES.md) and
+`languages`, `tests`, `agents`. `agents.max` (integer, 1 or more, default 4) is the number of agents
+that may work at the same time. Reference: [docs/QUALITY-RULES.md](docs/QUALITY-RULES.md) and
 [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) (`branches`).
 
 ### 3.1 Policy keys added in 8.0.0
@@ -175,13 +176,17 @@ LiteLLM proxy at `http://localhost:4000/v1`, OpenAI-compatible (`POST /v1/chat/c
 
 | Model name | Use |
 | --- | --- |
-| `role-lead`, `role-review` | planning, review (paid, no free fallback) |
-| `role-dev` | code changes |
-| `role-intern` | cheap tasks (free chain) |
-| `role-long` | long context |
+| `role-lead`, `role-review` | planning, review (internal data) |
+| `role-dev` | code changes (internal data) |
+| `role-intern` | cheap tasks (free chain, public data) |
+| `role-long` | long context (public data) |
 | `role-local` | local Ollama model: regulated code |
 
-`LITELLM_CONFIG=demo.yaml` puts every role on free tiers (public or invented code only).
+The models of each role come from the catalogue `ai-stack/models.md` (line order = preference, data
+class per model); `scripts/ai-models.py generate` writes `ai-stack/litellm/*.yaml` from it. Paid
+models are off, so `role-lead`, `role-dev` and `role-review` answer with the local model until one
+is turned on. `LITELLM_CONFIG=demo.yaml` puts every role but `role-local` on free tiers (public or
+invented code only).
 Details: [docs/AI-SETUP.md](docs/AI-SETUP.md), [docs/AI-DEMO.md](docs/AI-DEMO.md).
 
 ```bash
