@@ -71,6 +71,7 @@ ci_history
 ci_history_leak
 ci_messages
 ci_names
+ci_policy_load
 ci_prepush_stage
 ci_rules_file
 ci_settings

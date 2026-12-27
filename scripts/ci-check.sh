@@ -63,24 +63,71 @@ ci_push_base() {
 	git hash-object -t tree /dev/null
 }
 
-# ci_github_annotate: turn the engine findings "[qs:<lang>:<tool>] file:line: msg" on stdin into
+# ci_gh_escape TEXT [property]: escape TEXT for a GitHub workflow command.
+# Arguments: $1 the text; $2 "property" also escapes ':' and ',', which end a property value.
+# Output: the escaped text. Returns: 0.
+ci_gh_escape() {
+	local t="${1//'%'/%25}"
+	t="${t//$'\r'/%0D}"
+	if [ "${2:-}" = property ]; then
+		t="${t//:/%3A}"
+		t="${t//,/%2C}"
+	fi
+	printf '%s' "$t"
+}
+
+# ci_finding_parse TEXT: split a finding without its "[qs:...]" prefix into file, line, column
+# and message. Shapes: "file:line: msg", "file:line:col: msg", "file: msg" (the line may be named
+# in msg as "line N col M" or "at line N, column M"). The file may hold spaces or a drive letter.
+# Arguments: $1 the text. Sets CI_FILE, CI_LINE and CI_COL (empty when unknown) and CI_MSG.
+# Returns: 0; 1 when the text names no file (a "file: msg" shape needs a file of the repository).
+ci_finding_parse() {
+	local text="${1%$'\r'}"
+	local numbered='^(([A-Za-z]:)?[^:[:space:]][^:]*):([0-9]+):(([0-9]+):)?[[:space:]]*(.*)$'
+	local plain='^(([A-Za-z]:)?[^:[:space:]][^:]*):[[:space:]]+(.*)$'
+	local inside='(^| at )line ([0-9]+)(,? col(umn)? ([0-9]+))?'
+	CI_LINE="" CI_COL=""
+	if [[ $text =~ $numbered ]]; then
+		CI_FILE="${BASH_REMATCH[1]}" CI_LINE="${BASH_REMATCH[3]}" CI_COL="${BASH_REMATCH[5]}" CI_MSG="${BASH_REMATCH[6]}"
+	elif [[ $text =~ $plain ]]; then
+		CI_FILE="${BASH_REMATCH[1]}" CI_MSG="${BASH_REMATCH[3]}"
+	else
+		return 1
+	fi
+	# why: tools run in the container on /workspace; GitHub wants repository paths with '/'
+	CI_FILE="${CI_FILE//\\//}"
+	CI_FILE="${CI_FILE#/workspace/}"
+	CI_FILE="${CI_FILE#./}"
+	[ -z "$CI_LINE" ] || return 0
+	[ -f "${REPO_ROOT}/${CI_FILE}" ] || return 1
+	if [[ $CI_MSG =~ $inside ]]; then
+		CI_LINE="${BASH_REMATCH[2]}" CI_COL="${BASH_REMATCH[5]}"
+	fi
+	return 0
+}
+
+# ci_github_annotate: turn the engine findings "[qs:<lang>:<tool>] <finding>" on stdin into
 # GitHub ::error annotations (rule = tool id) and append them to $GITHUB_STEP_SUMMARY as a
 # Markdown table. Other lines pass through unchanged.
 # Arguments: none. Returns: 0. Errors: none (without GITHUB_STEP_SUMMARY the table goes to /dev/null).
 ci_github_annotate() {
-	local line hdr=0 re='^\[qs:[^]:]*:([^]]*)\] ([^ ]+):([0-9]+): (.*)$'
+	local line tool where hdr=0 re='^\[qs:[^]:]*:([^]]*)\] (.*)$'
 	local sum="${GITHUB_STEP_SUMMARY:-/dev/null}"
 	while IFS= read -r line; do
 		if [[ $line =~ $re ]]; then
-			printf '::error file=%s,line=%s::%s %s\n' "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[1]}" "${BASH_REMATCH[4]}"
-			if [ "$hdr" = 0 ]; then
-				printf '| Tool | File | Line | Message |\n| --- | --- | --- | --- |\n' >>"$sum"
-				hdr=1
+			tool="${BASH_REMATCH[1]}"
+			if ci_finding_parse "${BASH_REMATCH[2]}"; then
+				where="file=$(ci_gh_escape "$CI_FILE" property)${CI_LINE:+,line=$CI_LINE}${CI_COL:+,col=$CI_COL}"
+				printf '::error %s::%s %s\n' "$where" "$tool" "$(ci_gh_escape "$CI_MSG")"
+				if [ "$hdr" = 0 ]; then
+					printf '| Tool | File | Line | Message |\n| --- | --- | --- | --- |\n' >>"$sum"
+					hdr=1
+				fi
+				printf '| %s | %s | %s | %s |\n' "$tool" "${CI_FILE//|/\\|}" "$CI_LINE" "${CI_MSG//|/\\|}" >>"$sum"
+				continue
 			fi
-			printf '| %s | %s | %s | %s |\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]//|/\\|}" >>"$sum"
-		else
-			printf '%s\n' "$line"
 		fi
+		printf '%s\n' "$line"
 	done
 	return 0
 }

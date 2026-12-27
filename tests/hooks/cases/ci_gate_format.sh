@@ -43,3 +43,34 @@ printf '%s\n' "$out" | grep -qxF '::error file=a.py,line=3::ruff-format E501 too
 	ok "exact annotation" || fail "annotation: $out"
 grep -qxF '| Tool | File | Line | Message |' "$sum" && grep -qxF '| ruff-format | a.py | 3 | E501 too long |' "$sum" &&
 	ok "summary table" || fail "summary: $(cat "$sum")"
+
+# every shape of finding the engine prints -> file, line and col in their own properties
+cat >"$T/stub/docker" <<EOF
+#!/usr/bin/env bash
+case " \$* " in *" QUALITY_MODE=check "*) cat "$T/findings"; exit 0 ;; esac
+exec "$T/bin/docker" "\$@"
+EOF
+mkdir -p "my dir"
+: >"my dir/b.py"
+printf 'x = 1\n' >c.json
+
+# shape ENGINE_LINE ANNOTATION WHAT: run the gate on one finding and expect exactly that
+# annotation; an empty ANNOTATION expects none. Returns: 0, or exits through fail.
+shape() {
+	printf '%s\n' "$1" >"$T/findings"
+	out="$(QS_CI_FORMAT=github ci --push "$topic" "$head" "$tip")" || true
+	if [ -z "$2" ]; then
+		case "$out" in *"::error"*) fail "$3: $out" ;; *) ok "$3" ;; esac
+	else
+		printf '%s\n' "$out" | grep -qxF -- "$2" && ok "$3" || fail "$3: $out"
+	fi
+}
+shape '[qs:python:ruff] a.py:3:8: E501 long' '::error file=a.py,line=3,col=8::ruff E501 long' "line and column"
+shape $'[qs:java:pmd] a.py:3:\tRule:\tmessage' $'::error file=a.py,line=3::pmd Rule:\tmessage' "tab after the line"
+shape '[qs:python:ruff] my dir/b.py:3:8: E501 long' '::error file=my dir/b.py,line=3,col=8::ruff E501 long' "path with spaces"
+shape '[qs:python:ruff] /workspace/my dir/b.py:3: E501 long' '::error file=my dir/b.py,line=3::ruff E501 long' "container path"
+shape '[qs:python:ruff] C:\repo\a,b.py:3:8: E501 long' '::error file=C%3A/repo/a%2Cb.py,line=3,col=8::ruff E501 long' "Windows path"
+shape '[qs:_global:qs-encoding] my dir/b.py: 100% broken' '::error file=my dir/b.py::qs-encoding 100%25 broken' "no line"
+shape '[qs:json:qs-json] c.json: line 3 col 5: bad value' '::error file=c.json,line=3,col=5::qs-json line 3 col 5: bad value' "line in the message"
+shape '[qs:python:qs-merge] c.json: merge-conflict marker at line 7' '::error file=c.json,line=7::qs-merge merge-conflict marker at line 7' "at line in the message"
+shape '[qs:python:ruff] Found 1 error: see above' '' "text that names no file"

@@ -4,6 +4,7 @@
 # Loads scripts/flow-check/<check>.sh (and its <check>-*.sh parts, if any) and calls
 # fc_<check> REF BEFORE AFTER REMOTE, then fc_<check>_<part> of every part file that defines it;
 # the functions report through fc_finding. Pre-push entries are fc_<check>[_<part>]_local.
+# The commit and branch policy is loaded first (.quality-rules.json, then QS_RULES_FILE).
 # Exit: 0 no finding, 1 at least one finding, 2 usage error or unknown check.
 # Environment: QS_FLOW_CHECK_DIR overrides the checks folder (tests); QS_CI_FORMAT=github.
 set -euo pipefail
@@ -42,6 +43,16 @@ esac
 case "$check" in
 *[!a-z0-9_-]*) usage_die "unknown check '$check'" ;;
 esac
+
+# why: loaded here, once, so that no check can read a setting before the rules file was applied
+# shellcheck source=scripts/git-flow-lib.sh
+. "${QUALITY_SUITE_DIR}/scripts/git-flow-lib.sh"
+# why: a variable already set by the caller wins over the rules file
+preset="$(env | grep -E '^QS_(BR|COMMIT)_[A-Z0-9_]*=' || true)"
+qs_policy_load
+while IFS= read -r setting; do
+	[ -z "$setting" ] || export "${setting?}"
+done <<<"$preset"
 
 dir="${QS_FLOW_CHECK_DIR:-${QUALITY_SUITE_DIR}/scripts/flow-check}"
 [ -f "$dir/$check.sh" ] || usage_die "unknown check '$check' (no $dir/$check.sh)"

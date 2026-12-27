@@ -501,6 +501,7 @@ workflow `.github/workflows/flow.yml`, called by `.github/workflows/ci.yml`, run
 `scripts/ci-flow-check.sh <check> --ref REF [--before SHA] [--after SHA] [--remote NAME]`.
 Exit codes: `0` no finding, `1` finding, `2` usage error. With `QS_CI_FORMAT=github` the findings
 are printed as `::error` and `::notice` annotations.
+The checks read `.quality-rules.json`, then the file named by `QS_RULES_FILE`, as the hooks do.
 
 Other workflows: `quality.yml` (quality gate), `selftest.yml` (suite self-tests), `image.yml`
 (container image on GHCR, release tags only), `notify.yml` (one issue per red run). The
