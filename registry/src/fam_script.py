@@ -296,6 +296,8 @@ lint_tool(
     bin="shellcheck",
     install=[SHELLCHECK],
     rule_args={"joiner": "="},
+    split=True,
+    split_if_rule="--external-sources",
     defaults={"--shell": "bash", "--external-sources": True, "--severity": "style"},
     homepage="https://www.shellcheck.net",
     license="GPL-3.0",
