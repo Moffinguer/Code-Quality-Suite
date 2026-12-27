@@ -377,15 +377,25 @@ name is an ordinary branch. TESTING (`branches.testing_leaf`) is not in the tabl
 | `REVIEW-<task>` | task | `apply` | any | deleted at the release |
 | `QUARANTINE-<task>` | task | `apply` | any | `Generated-by` trailer, gate level `strict` |
 | `CHECKPOINT-<task>` | task, no children | never | any | never pushed, gate level `format` |
+| `HOTFIX` | version, no children | squash | any | its version is born from `main` |
+| `BACKPORT` | version, no children | squash | any | its version is born from the tag of an older one |
+| `BUG_<name>`, `FEAT_<name>`, `EXPERIMENTAL_<name>` | root | `promote` (only with `git promover`) | any | born from `develop`; the name is a valid OT |
+| `REPRO_<name>` | root, no children | never | any | test, docs and chore commits, paths `@tests` and `@docs`, `Reproduces` trailer |
+| `SNAPSHOT`, `BETA-<n>` | version, no children | never, never rebased | any | written by a command, no commits by hand; deleted at the release |
+
+A root type is reserved only as the first segment (`9.2.0/x/feat_login` is an ordinary name) and
+stands for `<version>/<ot>`: `FEAT_x/a` works like `9.2.0/x/a`. A version born from `main` or from a
+tag records it in the trailer `Base:` of its version commit, and `git subir`, the hooks and the
+release checks follow it instead of `develop`.
 
 Properties of an entry:
 
 | Property | Values | Meaning |
 | --- | --- | --- |
-| `at` | `version`, `node`, `task` | where the branch may live |
+| `at` | `version`, `node`, `task`, `root` | where the branch may live; `root`: first segment, no version |
 | `children` | bool | may become `<X>/ORIGINAL` with children |
-| `suffix` | `none`, `n`, `task` | `ATTEMPT-<n>`, `REVIEW-<task>` |
-| `integrates` | `squash`, `never`, `choose`, `apply` | how the integration treats the branch |
+| `suffix` | `none`, `n`, `task`, `name` | `ATTEMPT-<n>`, `REVIEW-<task>`, `FEAT_<name>` |
+| `integrates` | `squash`, `never`, `choose`, `apply`, `promote` | how the integration treats the branch |
 | `order` | `any`, `first`, `last`, `alone` | when it integrates among its siblings |
 | `rebase` | bool | `false` for FORMAT: regenerated, never rebased |
 | `types` | list of Conventional Commits types, `["*"]` = all, `[]` = no own commits | allowed commit types |
@@ -397,10 +407,11 @@ Properties of an entry:
 | `locks` | bool | while it exists no other branch of the version may be created |
 | `on_release` | `required`, `optional`, `delete`, `set_aside` | what the version release does with it |
 | `changelog` | `none`, `changed`, `task` | how it appears in the changelog |
+| `from` | `parent`, `mainline`, `main`, `tag` | what its tree is born from |
 
 Not configurable (the validation refuses another value): `FORMAT.rebase` (`false`),
-`ATTEMPT.integrates` (`choose`), `CHECKPOINT.push` (`never`). Also refused: an unknown type
-(`HOTFIX`), an unknown property, a bad value and a type named like `parent_leaf`,
+`ATTEMPT.integrates` (`choose`), `CHECKPOINT.push` (`never`), and `at`, `suffix`, `integrates` and
+`from` of the types from `HOTFIX` to `BETA`. Also refused: an unknown type, an unknown property, a bad value and a type named like `parent_leaf`,
 `release_leaf` or `testing_leaf` (ignoring case).
 
 `DOCS.on_release` is `required` in new files (DOCS writes the changelog). A file written by

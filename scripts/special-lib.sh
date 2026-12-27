@@ -24,26 +24,26 @@ special_enabled() {
 }
 
 # The type a path segment is reserved for, ignoring case: an enabled fixed name (DOCS) or the
-# prefix of an enabled suffixed one (ATTEMPT-3, review-a).
-# Arguments: $1 segment. Returns: 0; prints the type (nothing when the segment is ordinary).
+# prefix of an enabled suffixed one (ATTEMPT-3, review-a, FEAT_login). A root type is reserved only
+# as the first segment of a branch: '9.2.0/x/feat_login' is an ordinary name.
+# Arguments: $1 segment, $2 'first' when it is the first segment of the branch. Returns: 0; prints
+# the type (nothing when the segment is ordinary).
 special_segment_type() {
-	local s t u
+	local s t u v
 	s="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
 	for t in ${QS_SP_NAMES:-}; do
 		special_enabled "$t" || continue
-		u="$(special_prop "$t" SUFFIX)"
-		if [ "$u" = none ]; then
-			if [ "$s" = "$t" ]; then
-				printf '%s' "$t"
-				return 0
-			fi
-		else
-			case "$s" in "$t"-*)
-				printf '%s' "$t"
-				return 0
-				;;
-			esac
-		fi
+		# why: read without special_prop, whose subshell would fork once per type and segment
+		v="QS_SP_${t}_AT"
+		[ "${!v:-}" != root ] || [ "${2:-}" = first ] || continue
+		v="QS_SP_${t}_SUFFIX"
+		case "${!v:-}" in none) u="$t" ;; name) u="${t}_*" ;; *) u="$t-*" ;; esac
+		# shellcheck disable=SC2254 # why: u is a pattern
+		case "$s" in $u)
+			printf '%s' "$t"
+			return 0
+			;;
+		esac
 	done
 	return 0
 }
@@ -62,6 +62,14 @@ special_command() {
 	REVIEW) echo "git revision" ;;
 	QUARANTINE) echo "git cuarentena" ;;
 	CHECKPOINT) echo "git checkpoint" ;;
+	HOTFIX) echo "git hotfix" ;;
+	BACKPORT) echo "git backport" ;;
+	BUG) echo "git bug" ;;
+	FEAT) echo "git feat" ;;
+	EXPERIMENTAL) echo "git experimental" ;;
+	REPRO) echo "git repro" ;;
+	SNAPSHOT) echo "git snapshot" ;;
+	BETA) echo "git beta" ;;
 	*) echo "the creation command of $1" ;;
 	esac
 }
@@ -69,19 +77,31 @@ special_command() {
 # Whether any segment of a branch name is reserved for an enabled special type.
 # Arguments: $1 branch. Returns: 0 when one is; 1 otherwise.
 special_has_segment() {
-	local seg
+	local seg pos=first
 	while IFS= read -r seg; do
-		[ -n "$(special_segment_type "$seg")" ] && return 0
+		[ -n "$(special_segment_type "$seg" "$pos")" ] && return 0
+		pos=""
 	done < <(tr '/' '\n' <<<"$1")
 	return 1
 }
 
+# The loose root of a branch: the first segment of a branch of a root type (BUG_x, FEAT_x...) and of
+# everything below it. Its OT name is what follows the first '_'.
+# Arguments: $1 branch. Returns: 0 and prints the root ('FEAT_x'); 1 and nothing for a branch of a
+# version, an invalid name or a disabled type.
+special_root() {
+	local r="${1%%/*}" t
+	t="$(special_segment_type "$r" first)"
+	[ -n "$t" ] && [ "$(special_prop "$t" AT)" = root ] && special_parse "$1" || return 1
+	printf '%s' "$r"
+}
+
 # Refusal text for a creation command (git np, nr, es) given a name segment.
-# Arguments: $1 segment. Returns: 0 and prints "'<segment>' is reserved for <TYPE> branches: use
+# Arguments: $1 segment, $2 'first' when it would be the first segment of the branch. Returns: 0 and prints "'<segment>' is reserved for <TYPE> branches: use
 # '<command>'" when the segment is reserved for an enabled special type; 1 and nothing otherwise.
 special_refusal() {
 	local t
-	t="$(special_segment_type "$1")"
+	t="$(special_segment_type "$1" "${2:-}")"
 	[ -n "$t" ] || return 1
 	echo "'$1' is reserved for $t branches: use '$(special_command "$t")'"
 }
@@ -90,9 +110,10 @@ special_refusal() {
 # Arguments: $1 node path. Returns: 0 and prints the refusal for the first such segment; 1 and
 # nothing when no segment is reserved for an enabled special type.
 special_node_refusal() {
-	local seg
+	local seg pos=first
 	while IFS= read -r seg; do
-		special_refusal "$seg" && return 0
+		special_refusal "$seg" "$pos" && return 0
+		pos=""
 	done < <(tr '/' '\n' <<<"$1")
 	return 1
 }
@@ -116,6 +137,15 @@ special_segment_ok() {
 			SP_WHY="'$seg' is reserved for $t: only '$t-<n>' exactly ($(special_command "$t"))"
 			return 1
 		}
+		;;
+	name)
+		rest="${seg#"$t"_}"
+		# why: the name becomes an OT, so it has to be a valid and free one from the start
+		if [ "$rest" = "$seg" ] || ! printf '%s' "$rest" | grep -qE -- "$(_br_level_re 2)" ||
+			reserved_leaf_segment "$rest" || [ -n "$(special_segment_type "$rest")" ]; then
+			SP_WHY="'$seg' is reserved for $t: only '${t}_<name>' exactly, with a name that is a valid OT ($(special_command "$t"))"
+			return 1
+		fi
 		;;
 	*)
 		rest="${seg#"$t"-}"
@@ -154,27 +184,30 @@ special_segment_ok() {
 
 # Check a branch name against the special table: the exact name of each special segment, its
 # placement (at: version, node or task; children), and the ordinary segments around it against
-# branches.levels (special segments are not levels). Sets SP_TYPE (the outermost special type)
-# and SP_WHY (the reason when refused).
+# branches.levels (special segments are not levels, except a loose root, which stands for
+# '<version>/<ot>'). Sets SP_TYPE (the outermost special type; a loose root gives way to a special
+# segment below it: 'FEAT_x/TESTS' is TESTS) and SP_WHY (the reason when refused).
 # Arguments: $1 branch. Returns: 0 valid; 1 refused; 2 the name has no special segment.
 # shellcheck disable=SC2034 # why: SP_TYPE and SP_WHY are read by the callers
 special_parse() {
-	local b="$1" segs=() n i seg t lvl=0 under="" rx idx
+	local b="$1" segs=() n i seg t lvl=0 under="" rx idx pos=first
 	SP_TYPE="" SP_WHY=""
 	special_has_segment "$b" || return 2
 	IFS=/ read -ra segs <<<"$b"
 	n="${#segs[@]}"
 	for ((i = 0; i < n; i++)); do
 		seg="${segs[$i]}"
-		t="$(special_segment_type "$seg")"
+		t="$(special_segment_type "$seg" "$pos")"
+		pos=""
 		if [ -n "$under" ] && [ "$(special_prop "$under" CHILDREN)" != 1 ]; then
 			SP_WHY="a $under branch has no children"
 			return 1
 		fi
 		if [ -n "$t" ]; then
 			special_segment_ok "$seg" "$t" "$lvl" "$under" || return 1
-			[ -n "$SP_TYPE" ] || SP_TYPE="$t"
+			if [ -z "$SP_TYPE" ] || [ "$(special_prop "$SP_TYPE" AT)" = root ]; then SP_TYPE="$t"; fi
 			under="$t"
+			[ "$(special_prop "$t" AT)" != root ] || lvl=2
 			continue
 		fi
 		if [ "$seg" = "$QS_BR_LEAF" ]; then
@@ -289,6 +322,7 @@ special_migration_lock() {
 special_summary() {
 	local t="$1" p v out
 	out="at $(special_prop "$t" AT), integrates $(special_prop "$t" INTEGRATES), order $(special_prop "$t" ORDER)"
+	[ "$(special_prop "$t" FROM)" = parent ] || out="$out, from $(special_prop "$t" FROM)"
 	for p in TYPES PATHS LEVEL TRAILERS; do
 		v="$(special_prop "$t" "$p")"
 		[ -z "$v" ] || out="$out, $(printf '%s' "$p" | tr '[:upper:]' '[:lower:]') $v"
@@ -401,7 +435,8 @@ special_badge_changed() {
 }
 
 # Check the staged files of a commit against the table: paths of the type; the changelog and the
-# README badge only on DOCS (DOCS mode: DOCS enabled with on_release required).
+# README badge only on DOCS (DOCS mode: DOCS enabled with on_release required) and on the copies a
+# command writes (a type with no commits of its own: SNAPSHOT, BETA).
 # Arguments: $1 branch, $2.. the staged paths (added, changed, renamed, deleted). Returns: 0 when
 # fine; 1 and one line per problem on stdout otherwise.
 special_check_staged() {
@@ -421,6 +456,7 @@ special_check_staged() {
 		done
 	fi
 	if special_enabled DOCS && [ "$(special_prop DOCS ON_RELEASE)" = required ]; then docs_mode=1; fi
+	if [ -n "$t" ] && [ -z "$(special_prop "$t" TYPES)" ]; then docs_mode=0; fi
 	if [ "$docs_mode" = 1 ] && [ "$t" != DOCS ] && ! is_release_branch "$b" && ! is_ot_release_branch "$b" && ! is_mainline "$b" && ! is_archived_branch "$b"; then
 		for f in "$@"; do
 			[ "$f" = "$QS_BR_CHANGELOG" ] || continue

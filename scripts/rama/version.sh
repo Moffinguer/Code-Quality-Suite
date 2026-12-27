@@ -300,6 +300,7 @@ version_release_analyse() {
 	while IFS= read -r b; do
 		[ -n "$b" ] && [ "$b" != "$REL_TOP" ] && [ "$b" != "$REL_RELEASE" ] || continue
 		[ "$(awk -F/ '{ print NF }' <<<"$b")" = 2 ] || continue
+		if release_special_leftover "$b"; then continue; fi
 		tb="$(branch_tip "$b")"
 		p="$REL_TOP"
 		tp="$REL_TIP"
@@ -618,6 +619,7 @@ version_release_run() {
 	! exists_ref "refs/heads/$REL_TOP" || git branch -q -D "$REL_TOP"
 	# why: the tag name stays for git publicar (it reads qs.release.<v>.tag and clears it)
 	version_progress_clear
+	release_special_say
 	say "$REL_VERSION prepared on $REL_RELEASE: ${#REL_VOTS[@]} OT(s), $((${#REL_DELETE_LOCAL[@]} + 1)) branch(es) deleted, ${#REL_ARCHIVE[@]} set aside"
 }
 

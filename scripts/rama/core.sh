@@ -67,6 +67,17 @@ next_version() { # major|minor|patch -> the version after the highest known one
 	major) echo "$((ma + 1)).0.0" ;; minor) echo "$ma.$((mi + 1)).0" ;; patch) echo "$ma.$mi.$((pa + 1))" ;;
 	esac
 }
+# next_patch VERSION: the first patch version after VERSION that no tag, version tree or VERSION
+# file uses. Unlike 'next_version patch' it ignores the higher versions.
+# Arguments: $1 a released version. Returns: 0; prints the version.
+next_patch() {
+	local known ma mi pa
+	IFS=. read -r ma mi pa <<<"$1"
+	known="$(known_versions)"
+	pa=$((pa + 1))
+	while grep -qxF "$ma.$mi.$pa" <<<"$known"; do pa=$((pa + 1)); done
+	echo "$ma.$mi.$pa"
+}
 # version_subject VERSION: print the commit subject of a version bump.
 # Arguments: $1 version. Returns: 0 and prints 'chore(version): VERSION', or 'chore: VERSION' when
 # that is longer than QS_COMMIT_SUBJECT_MAX (default 50). Errors: none.
@@ -85,12 +96,14 @@ engine() ( # engine <folder> <qs.py command> [args...]
 	qs_engine_tool "$@"
 )
 
-# version_commit <branch> <version>: one commit on <branch> (without checking it out) that writes
+# version_commit <branch> <version> [<base>]: one commit on <branch> (without checking it out) that writes
 # the version to VERSION, the pom.xml files that share the root version and package.json
 # (branches.pom_version decides: update, snapshot, check, off). Nothing when they already hold it.
+# <base>: the production branch or the tag a version not born from the mainline starts from. The
+# commit is then always made and records it in the trailer 'Base:', which version_base reads.
 version_commit() {
-	local b="$1" v="$2" parent gd tmp changed f blob mode tree commit
-	[ -n "$QS_BR_VERSION_FILE" ] || [ "$QS_BR_POM" != off ] || return 0
+	local b="$1" v="$2" base="${3:-}" parent gd tmp changed f blob mode tree commit
+	[ -n "$QS_BR_VERSION_FILE" ] || [ "$QS_BR_POM" != off ] || [ -n "$base" ] || return 0
 	parent="$(git rev-parse "refs/heads/$b")"
 	gd="$(git rev-parse --absolute-git-dir)/quality-suite"
 	tmp="$gd/version-tmp"
@@ -115,17 +128,18 @@ version_commit() {
 		fi
 	fi
 	changed="$(printf '%s\n' "$changed" | tr -d '\r' | grep -v '^$' || true)"
-	if [ -n "$changed" ]; then
+	if [ -n "$changed$base" ]; then
 		git_idx "$tmp.index" read-tree "$parent"
 		while IFS= read -r f; do
+			[ -n "$f" ] || continue
 			blob="$(git hash-object -w --path="$f" "$tmp/$f")"
 			mode="$(git ls-tree --full-tree "$parent" -- "$f" | awk '{print $1}')"
 			git_idx "$tmp.index" update-index --add --cacheinfo "${mode:-100644},$blob,$f"
 		done <<<"$changed"
 		tree="$(git_idx "$tmp.index" write-tree)"
-		commit="$(git commit-tree "$tree" -p "$parent" -m "$(version_subject "$v")")"
+		commit="$(git commit-tree "$tree" -p "$parent" -m "$(version_subject "$v")" ${base:+-m "Base: $base"})"
 		git update-ref "refs/heads/$b" "$commit" "$parent"
-		say "$b: version $v in $(printf '%s' "$changed" | tr '\n' ' ')"
+		say "$b: version $v in $(printf '%s' "$changed" | tr '\n' ' ')${base:+(base: $base)}"
 	fi
 	rm -rf "$tmp" "$tmp.index" "$gd/version.list" "$gd/version.err"
 }

@@ -244,11 +244,12 @@ def special_schema():
         dict: the JSON Schema of the `special` key.
     """
     docs = {
-        "at": "where it may live: <version>/X, <node>/X or beside a task",
+        "at": "where it may live: <version>/X, <node>/X, beside a task or, for root, "
+        "as the first segment, without a version",
         "children": "may become '<X>/ORIGINAL' with children",
-        "suffix": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>",
+        "suffix": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>",
         "integrates": "how the integration treats it; choose = only the attempt choice, "
-        "apply = only commits taken out",
+        "apply = only commits taken out, promote = only inside a version (git promover)",
         "order": "when it may be integrated among its siblings",
         "rebase": "false: regenerated, never rebased (not configurable)",
         "types": "Conventional Commits types allowed; ['*'] = all, [] = no own commits",
@@ -260,6 +261,8 @@ def special_schema():
         "locks": "while it exists no other branch of the version may be created",
         "on_release": "what the version release does with it",
         "changelog": "how it appears in the changelog",
+        "from": "what its tree is born from: the parent in the model, the mainline, the "
+        "production branch or a tag",
     }
     kinds = {
         "bool": {"type": "boolean"},

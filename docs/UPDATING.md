@@ -245,6 +245,8 @@ A rules file written by 5.x is migrated once (`branches.model` becomes 6) and ge
 working. New files get `required`: DOCS writes the changelog. To switch an existing repository,
 finish its open version trees, then set `on_release` to `"required"` in `.quality-rules.json`.
 `"FORMAT": false` (or any type) disables a type; any property can be overridden on its own.
+An update that adds a type lists the branches that already use its name (`hotfix`, `snapshot`,
+`beta-1`...): rename them, or disable the type.
 
 `branches.ot_tag` is now `branches.ot_ref` (default `refs/ot/{version}/{ot}`): tags are version
 numbers only, so the OT release writes a hidden ref instead of the tag `ot/<v>/<ot>`. The

@@ -34,6 +34,14 @@ ALL_TYPES = [
     "REVIEW",
     "QUARANTINE",
     "CHECKPOINT",
+    "HOTFIX",
+    "BACKPORT",
+    "BUG",
+    "FEAT",
+    "EXPERIMENTAL",
+    "REPRO",
+    "SNAPSHOT",
+    "BETA",
 ]
 
 
@@ -65,7 +73,7 @@ class DefaultsTest(unittest.TestCase):
     """TB1: DEFAULTS holds the table of the spec."""
 
     def test_types_and_order(self):
-        """The ten types are in the table, in order; TESTING is not (testing_leaf)."""
+        """Every type is in the table, in order; TESTING is not (testing_leaf)."""
         table = policy.DEFAULTS["branches"]["special"]
         self.assertEqual(list(table), ALL_TYPES)
         self.assertNotIn("TESTING", table)
@@ -108,21 +116,21 @@ class ValidateTest(unittest.TestCase):
     """TB1: validate rejects what the spec says."""
 
     def test_unknown_type(self):
-        """HOTFIX (out of scope), a lower-case type and a misspelling are unknown types."""
-        for name in ("HOTFIX", "REPRO", "BACKPORT", "docs", "TESTING"):
+        """A lower-case type, a leaf and a misspelling are unknown types."""
+        for name in ("HOTFIXES", "hotfix", "docs", "TESTING"):
             text = errors_text(special(**{name: {}}))
             self.assertIn(f"branches.special.{name}: unknown type", text)
 
     def test_unknown_property(self):
-        """A property that is not in the table is refused (parent, from, tree, tests: repro)."""
-        for prop in ("parent", "from", "tree", "tests"):
+        """A property that is not in the table is refused (parent, tree, tests: repro)."""
+        for prop in ("parent", "tree", "tests"):
             text = errors_text(special(DOCS={prop: "x"}))
             self.assertIn(f"branches.special.DOCS.{prop}: unknown property", text)
 
     def test_bad_values(self):
         """Each kind of property reports a bad value."""
         bad = {
-            "at": "root",
+            "at": "top",
             "children": "yes",
             "suffix": "x",
             "integrates": "merge",
@@ -135,6 +143,7 @@ class ValidateTest(unittest.TestCase):
             "locks": 1,
             "on_release": "maybe",
             "changelog": "all",
+            "from": "develop",
         }
         for prop, val in bad.items():
             text = errors_text(special(TESTS={prop: val}))
@@ -292,7 +301,7 @@ class ShellEnvTest(unittest.TestCase):
             ["bash", "-c", code, "bash", *args], capture_output=True, text=True, check=True
         )
         pairs = (line.split("=", 1) for line in res.stdout.splitlines() if "=" in line)
-        return {k: v for k, v in pairs}
+        return dict(pairs)
 
     @unittest.skipUnless(shutil.which("bash"), "bash is required")
     def test_shell_defaults_match(self):

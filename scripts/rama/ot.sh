@@ -431,12 +431,8 @@ ot_ref_create() {
 # ot_release_report: the checks and the plan of the OT release (preview and before running).
 # Arguments: none; reads the REL_* variables. Returns: 0.
 ot_release_report() {
-	local entry b p new safe i=1
+	local entry b safe i=1
 	rel_print_report "$REL_TOP is consistent (local/origin), contains $REL_VTOP and has its own commits" "contained in "
-	for entry in ${REL_SPECIAL[@]+"${REL_SPECIAL[@]}"}; do
-		IFS=$'\t' read -r b p new <<<"$entry"
-		echo "[ok] $b: $p branch, will be deleted (was at $new)"
-	done
 	[ "$REL_RESUME" = 1 ] && echo "[ok] $REL_RELEASE exists and contains $REL_TOP: git release resumes from there"
 	echo
 	echo "## Plan"

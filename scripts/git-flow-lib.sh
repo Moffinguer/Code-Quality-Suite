@@ -86,6 +86,24 @@ qs_special_defaults() {
 	QS_SP_QUARANTINE_LEVEL=strict QS_SP_QUARANTINE_PUSH=normal QS_SP_QUARANTINE_PUSH_CHECKS=default QS_SP_QUARANTINE_TRAILERS=Generated-by QS_SP_QUARANTINE_LOCKS=0 QS_SP_QUARANTINE_ON_RELEASE=delete QS_SP_QUARANTINE_CHANGELOG=task
 	QS_SP_CHECKPOINT_AT=task QS_SP_CHECKPOINT_CHILDREN=0 QS_SP_CHECKPOINT_SUFFIX=task QS_SP_CHECKPOINT_INTEGRATES=never QS_SP_CHECKPOINT_ORDER=any QS_SP_CHECKPOINT_REBASE=1 QS_SP_CHECKPOINT_TYPES='*' QS_SP_CHECKPOINT_PATHS='' QS_SP_CHECKPOINT_GLOBS=''
 	QS_SP_CHECKPOINT_LEVEL=format QS_SP_CHECKPOINT_PUSH=never QS_SP_CHECKPOINT_PUSH_CHECKS=default QS_SP_CHECKPOINT_TRAILERS='' QS_SP_CHECKPOINT_LOCKS=0 QS_SP_CHECKPOINT_ON_RELEASE=delete QS_SP_CHECKPOINT_CHANGELOG=none
+	QS_SP_MIGRATION_FROM=parent QS_SP_DOCS_FROM=parent QS_SP_REFACTOR_FROM=parent QS_SP_FORMAT_FROM=parent QS_SP_TESTS_FROM=parent QS_SP_SPIKE_FROM=parent QS_SP_ATTEMPT_FROM=parent QS_SP_REVIEW_FROM=parent QS_SP_QUARANTINE_FROM=parent QS_SP_CHECKPOINT_FROM=parent
+	QS_SP_NAMES="$QS_SP_NAMES HOTFIX BACKPORT BUG FEAT EXPERIMENTAL REPRO SNAPSHOT BETA"
+	QS_SP_HOTFIX_AT=version QS_SP_HOTFIX_CHILDREN=0 QS_SP_HOTFIX_SUFFIX=none QS_SP_HOTFIX_INTEGRATES=squash QS_SP_HOTFIX_ORDER=any QS_SP_HOTFIX_REBASE=1 QS_SP_HOTFIX_TYPES='*' QS_SP_HOTFIX_PATHS='' QS_SP_HOTFIX_GLOBS=''
+	QS_SP_HOTFIX_LEVEL='' QS_SP_HOTFIX_PUSH=normal QS_SP_HOTFIX_PUSH_CHECKS=default QS_SP_HOTFIX_TRAILERS='' QS_SP_HOTFIX_LOCKS=0 QS_SP_HOTFIX_ON_RELEASE=required QS_SP_HOTFIX_CHANGELOG=changed QS_SP_HOTFIX_FROM=main
+	QS_SP_BACKPORT_AT=version QS_SP_BACKPORT_CHILDREN=0 QS_SP_BACKPORT_SUFFIX=none QS_SP_BACKPORT_INTEGRATES=squash QS_SP_BACKPORT_ORDER=any QS_SP_BACKPORT_REBASE=1 QS_SP_BACKPORT_TYPES='*' QS_SP_BACKPORT_PATHS='' QS_SP_BACKPORT_GLOBS=''
+	QS_SP_BACKPORT_LEVEL='' QS_SP_BACKPORT_PUSH=normal QS_SP_BACKPORT_PUSH_CHECKS=default QS_SP_BACKPORT_TRAILERS='' QS_SP_BACKPORT_LOCKS=0 QS_SP_BACKPORT_ON_RELEASE=required QS_SP_BACKPORT_CHANGELOG=changed QS_SP_BACKPORT_FROM=tag
+	QS_SP_BUG_AT=root QS_SP_BUG_CHILDREN=1 QS_SP_BUG_SUFFIX=name QS_SP_BUG_INTEGRATES=promote QS_SP_BUG_ORDER=any QS_SP_BUG_REBASE=1 QS_SP_BUG_TYPES='*' QS_SP_BUG_PATHS='' QS_SP_BUG_GLOBS=''
+	QS_SP_BUG_LEVEL='' QS_SP_BUG_PUSH=normal QS_SP_BUG_PUSH_CHECKS=default QS_SP_BUG_TRAILERS='' QS_SP_BUG_LOCKS=0 QS_SP_BUG_ON_RELEASE=set_aside QS_SP_BUG_CHANGELOG=changed QS_SP_BUG_FROM=mainline
+	QS_SP_FEAT_AT=root QS_SP_FEAT_CHILDREN=1 QS_SP_FEAT_SUFFIX=name QS_SP_FEAT_INTEGRATES=promote QS_SP_FEAT_ORDER=any QS_SP_FEAT_REBASE=1 QS_SP_FEAT_TYPES='*' QS_SP_FEAT_PATHS='' QS_SP_FEAT_GLOBS=''
+	QS_SP_FEAT_LEVEL='' QS_SP_FEAT_PUSH=normal QS_SP_FEAT_PUSH_CHECKS=default QS_SP_FEAT_TRAILERS='' QS_SP_FEAT_LOCKS=0 QS_SP_FEAT_ON_RELEASE=set_aside QS_SP_FEAT_CHANGELOG=changed QS_SP_FEAT_FROM=mainline
+	QS_SP_EXPERIMENTAL_AT=root QS_SP_EXPERIMENTAL_CHILDREN=1 QS_SP_EXPERIMENTAL_SUFFIX=name QS_SP_EXPERIMENTAL_INTEGRATES=promote QS_SP_EXPERIMENTAL_ORDER=any QS_SP_EXPERIMENTAL_REBASE=1 QS_SP_EXPERIMENTAL_TYPES='*' QS_SP_EXPERIMENTAL_PATHS='' QS_SP_EXPERIMENTAL_GLOBS=''
+	QS_SP_EXPERIMENTAL_LEVEL='' QS_SP_EXPERIMENTAL_PUSH=normal QS_SP_EXPERIMENTAL_PUSH_CHECKS=default QS_SP_EXPERIMENTAL_TRAILERS='' QS_SP_EXPERIMENTAL_LOCKS=0 QS_SP_EXPERIMENTAL_ON_RELEASE=set_aside QS_SP_EXPERIMENTAL_CHANGELOG=changed QS_SP_EXPERIMENTAL_FROM=mainline
+	QS_SP_REPRO_AT=root QS_SP_REPRO_CHILDREN=0 QS_SP_REPRO_SUFFIX=name QS_SP_REPRO_INTEGRATES=never QS_SP_REPRO_ORDER=any QS_SP_REPRO_REBASE=1 QS_SP_REPRO_TYPES='test|docs|chore' QS_SP_REPRO_PATHS='@tests|@docs' QS_SP_REPRO_GLOBS='src/test/**|**/test/**|**/tests/**|**/*_test.*|**/test_*.py|**/*.spec.*|**/*.test.*|*.md|**/*.md|docs/**|README.md|CHANGELOG.md|CONTRIBUTING.md|CODE_OF_CONDUCT.md|SECURITY.md|SUPPORT.md|CONTRIBUTORS.md|MAINTAINERS.md|ROADMAP.md|FAQ.md|KNOWN_BUGS.md|INSTALL.md|ARCHITECTURE.md|API.md|DEVELOPMENT.md|AUTHORS|LICENSE|CODEOWNERS|CITATION.cff'
+	QS_SP_REPRO_LEVEL='' QS_SP_REPRO_PUSH=normal QS_SP_REPRO_PUSH_CHECKS=default QS_SP_REPRO_TRAILERS=Reproduces QS_SP_REPRO_LOCKS=0 QS_SP_REPRO_ON_RELEASE=set_aside QS_SP_REPRO_CHANGELOG=none QS_SP_REPRO_FROM=tag
+	QS_SP_SNAPSHOT_AT=version QS_SP_SNAPSHOT_CHILDREN=0 QS_SP_SNAPSHOT_SUFFIX=none QS_SP_SNAPSHOT_INTEGRATES=never QS_SP_SNAPSHOT_ORDER=any QS_SP_SNAPSHOT_REBASE=0 QS_SP_SNAPSHOT_TYPES='' QS_SP_SNAPSHOT_PATHS='' QS_SP_SNAPSHOT_GLOBS=''
+	QS_SP_SNAPSHOT_LEVEL='' QS_SP_SNAPSHOT_PUSH=normal QS_SP_SNAPSHOT_PUSH_CHECKS=default QS_SP_SNAPSHOT_TRAILERS='' QS_SP_SNAPSHOT_LOCKS=0 QS_SP_SNAPSHOT_ON_RELEASE=delete QS_SP_SNAPSHOT_CHANGELOG=none QS_SP_SNAPSHOT_FROM=parent
+	QS_SP_BETA_AT=version QS_SP_BETA_CHILDREN=0 QS_SP_BETA_SUFFIX=n QS_SP_BETA_INTEGRATES=never QS_SP_BETA_ORDER=any QS_SP_BETA_REBASE=0 QS_SP_BETA_TYPES='' QS_SP_BETA_PATHS='' QS_SP_BETA_GLOBS=''
+	QS_SP_BETA_LEVEL='' QS_SP_BETA_PUSH=normal QS_SP_BETA_PUSH_CHECKS=default QS_SP_BETA_TRAILERS='' QS_SP_BETA_LOCKS=0 QS_SP_BETA_ON_RELEASE=delete QS_SP_BETA_CHANGELOG=none QS_SP_BETA_FROM=parent
 }
 
 # Refuse special branches while the repository still uses the 4.x merge flow (branches.flow).
@@ -364,11 +382,13 @@ is_archived_branch() {
 }
 # node path: '<F>' for '<F>/ORIGINAL', the branch itself for a final branch
 branch_node() { if is_parent_branch "$1"; then printf '%s' "${1%/*}"; else printf '%s' "$1"; fi; }
-# branch_depth BRANCH: print the number of path segments of the node of BRANCH. Returns: 0.
+# branch_depth BRANCH: print the number of path segments of the node of BRANCH. A loose root
+# ('FEAT_x') stands for '<version>/<ot>' and counts as two. Returns: 0.
 branch_depth() {
-	local n
+	local n root
 	n="$(branch_node "$1")"
-	awk -F/ '{print NF}' <<<"$n"
+	root="$(special_root "$1" || true)"
+	awk -F/ -v r="$root" '{print NF + (r != "")}' <<<"$n"
 }
 # branch_version BRANCH: print the first segment (the version). Returns: 0.
 branch_version() { printf '%s' "${1%%/*}"; }
@@ -379,7 +399,58 @@ branch_ot() {
 	[ "$r" = "$QS_BR_LEAF" ] || printf '%s' "$r"
 }
 
-# parent_branch <branch> -> parent per the model; empty for main/master/unknown.
+# version_base VERSION: what a version tree was born from, read from the trailer 'Base:' of its
+# version commit (version_commit writes it), so every clone gives the same answer.
+# Arguments: $1 version. Returns: 0; prints the production branch or a tag; nothing for a version
+# born from the mainline, one that does not exist, or under the merge flow.
+version_base() {
+	local v="$1" r tips=() skip=()
+	[ "${QS_BR_FLOW:-squash}" = squash ] || return 0
+	while IFS= read -r r; do
+		case "$r" in
+		"refs/heads/$v/"* | "refs/remotes/origin/$v/"*) tips+=("$r") ;;
+		*) skip+=("$r") ;;
+		esac
+	done < <(for r in "$v/$QS_BR_LEAF" "$v/$QS_BR_RELEASE_LEAF" "$QS_BR_MAINLINE" "$QS_BR_MAIN"; do
+		printf 'refs/heads/%s\nrefs/remotes/origin/%s\n' "$r" "$r"
+	done | xargs git for-each-ref --format='%(refname)')
+	[ "${#tips[@]}" -gt 0 ] || return 0
+	# why: only what the published branches lack is read, so the cost does not grow with the history
+	git log --first-parent --format='%s%x1f%(trailers:key=Base,valueonly,separator=%x2c)' \
+		"${tips[@]}" --not ${skip[@]+"${skip[@]}"} -- 2>/dev/null |
+		awk -F'\037' -v v="$v" '!done && $2 != "" && ($1 == "chore(version): " v || $1 == "chore: " v) { print $2; done = 1 }'
+}
+
+# tree_base BRANCH: the branch or tag that the tree of BRANCH is born from: that of its version
+# (version_base) or that of its loose root (property 'from' of the type).
+# Arguments: $1 branch. Returns: 0; prints a branch name or a tag; nothing for a loose root whose
+# type has no base branch (REPRO).
+tree_base() {
+	local top="${1%%/*}" t base
+	t="$(special_segment_type "$top" first)"
+	if [ -n "$t" ] && [ "$(special_prop "$t" AT)" = root ]; then
+		case "$(special_prop "$t" FROM)" in
+		main) echo "$QS_BR_MAIN" ;;
+		tag) ;;
+		*) echo "$QS_BR_MAINLINE" ;;
+		esac
+		return 0
+	fi
+	base="$(version_base "$top")"
+	echo "${base:-$QS_BR_MAINLINE}"
+}
+
+# tree_parent BRANCH: the parent of the top branch of a tree: its base when that is a branch.
+# Arguments: $1 '<version>/ORIGINAL', '<version>/RELEASE' or a loose root. Returns: 0; prints the
+# parent; nothing when the tree is born from a tag, which never moves.
+tree_parent() {
+	local base
+	base="$(tree_base "$1")"
+	case "$base" in "$QS_BR_MAINLINE" | "$QS_BR_MAIN") echo "$base" ;; esac
+}
+
+# parent_branch <branch> -> parent per the model; empty for main/master/unknown and for a tree
+# born from a tag.
 parent_branch() {
 	local b="$1" node up sp
 	qs_policy_load
@@ -395,7 +466,7 @@ parent_branch() {
 		return 0
 	fi
 	if is_release_branch "$b"; then
-		echo "$QS_BR_MAINLINE"
+		tree_parent "$b"
 		return 0
 	fi
 	is_archived_branch "$b" && return 0 # set aside: no parent
@@ -406,13 +477,17 @@ parent_branch() {
 		echo "$sp"
 		return 0
 	fi
+	if special_root "$b" >/dev/null && [ "${b#*/}" = "$b" ]; then
+		tree_parent "$b"
+		return 0
+	fi
 	node="$(branch_node "$b")"
 	if is_parent_branch "$b"; then
 		case "$node" in */*)
 			up="${node%/*}"
 			echo "$up/$QS_BR_LEAF"
 			;;
-		*) echo "$QS_BR_MAINLINE" ;; esac
+		*) tree_parent "$b" ;; esac
 	else
 		echo "${node%/*}/$QS_BR_LEAF"
 	fi

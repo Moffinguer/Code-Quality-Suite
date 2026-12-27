@@ -88,14 +88,31 @@ rel_sort_branch() {
 	rel_archive_add "$b" "$p" "$n" || return 0
 }
 
-# rel_tip_and_base <top>: read the tips a release works with: REL_TIP (of <top>) and REL_BASE (develop),
-# adding to REL_ERRORS when <top> diverged or develop does not exist.
+# rel_tip_and_base <top>: read the tips a release works with: REL_TIP (of <top>), REL_BASE_NAME (the
+# branch or tag its version was born from: develop, or the 'Base:' of its version commit) and
+# REL_BASE (its revision), adding to REL_ERRORS when <top> diverged or the base does not exist. For
+# a base other than develop it also checks that it did not diverge and that <top> contains it.
 # Arguments: $1 the top branch of the release. Returns: 0.
 rel_tip_and_base() {
+	local n
 	REL_TIP="$(branch_tip "$1")"
 	[ "$REL_TIP" = diverged ] && REL_ERRORS+=("$1: local and origin diverged; run git subir on it first")
-	REL_BASE="$(best_ref "$QS_BR_MAINLINE" || true)"
-	[ -n "$REL_BASE" ] || REL_ERRORS+=("'$QS_BR_MAINLINE' does not exist")
+	REL_BASE_NAME="$(tree_base "$1")"
+	if [ "$REL_BASE_NAME" = "$QS_BR_MAINLINE" ]; then
+		REL_BASE="$(best_ref "$QS_BR_MAINLINE" || true)"
+		[ -n "$REL_BASE" ] || REL_ERRORS+=("'$QS_BR_MAINLINE' does not exist")
+		return 0
+	fi
+	if [ "$REL_BASE_NAME" = "$QS_BR_MAIN" ]; then
+		REL_BASE="$(best_ref "$QS_BR_MAIN" || true)"
+		[ "$(branch_tip "$QS_BR_MAIN")" != diverged ] || REL_ERRORS+=("$QS_BR_MAIN: local and origin diverged; pull it first")
+	else REL_BASE="$(git rev-parse -q --verify "refs/tags/$REL_BASE_NAME^{commit}" || true)"; fi
+	if [ -z "$REL_BASE" ]; then
+		REL_ERRORS+=("'$REL_BASE_NAME', the base of $1, does not exist here: git fetch --tags")
+	elif [ "$REL_TIP" != diverged ] && ! git merge-base --is-ancestor "$REL_BASE" "$REL_TIP"; then
+		n="$(git rev-list --count "$REL_TIP..$REL_BASE")"
+		REL_ERRORS+=("$REL_BASE_NAME has $n commit(s) that $1 lacks; bring them in first: git checkout $1 && git subir")
+	fi
 }
 
 # rel_check_branches <scope> [<extra branch> [<top>]]: after the branches of a tree are sorted into
@@ -147,7 +164,8 @@ rel_stale_integrated() {
 
 # rel_print_report <consistent message> <ok label>: the first part of the checks of a release
 # preview: '## Checks', the consistent line when REL_ERRORS is empty, one '[!!]' line per error, one
-# '[ok]' line per branch of REL_OK and one '[!!]' line per branch of REL_ARCHIVE.
+# '[ok]' line per branch of REL_OK, one '[!!]' line per branch of REL_ARCHIVE and one '[ok]' line per
+# special leftover the release deletes (REL_SPECIAL).
 # Arguments: $1 the text after '[ok] ' of the consistent line; $2 the text put before the ORIGINAL on
 # each OK branch line ('contained in ' or ''). Returns: 0.
 rel_print_report() {
@@ -163,5 +181,9 @@ rel_print_report() {
 	for entry in ${REL_ARCHIVE[@]+"${REL_ARCHIVE[@]}"}; do
 		IFS=$'\t' read -r b new p n <<<"$entry"
 		echo "[!!] $b: $n commit(s) not in $p -> will be set aside as $new"
+	done
+	for entry in ${REL_SPECIAL[@]+"${REL_SPECIAL[@]}"}; do
+		IFS=$'\t' read -r b p new <<<"$entry"
+		echo "[ok] $b: $p branch, will be deleted (was at $new)"
 	done
 }

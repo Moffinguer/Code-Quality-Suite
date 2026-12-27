@@ -34,10 +34,11 @@ OT_RX = r"^[A-Za-z0-9]+$"
 # Allowed values per property of a `branches.special.<TYPE>` entry; a tuple is an enumeration,
 # a string names a kind checked by _special_value_error.
 SPECIAL_PROPS = {
-    "at": ("version", "node", "task"),  # where the branch may live
+    "at": ("version", "node", "task", "root"),  # where the branch may live; root: no version
     "children": "bool",  # may become '<X>/ORIGINAL' with children
-    "suffix": ("none", "n", "task"),  # 'ATTEMPT-<n>', 'REVIEW-<task>'
-    "integrates": ("squash", "never", "choose", "apply"),  # how `git integra` treats it
+    "suffix": ("none", "n", "task", "name"),  # 'ATTEMPT-<n>', 'REVIEW-<task>', 'FEAT_<name>'
+    # how `git integra` treats it; promote: goes up only inside a version (git promover)
+    "integrates": ("squash", "never", "choose", "apply", "promote"),
     "order": ("any", "first", "last", "alone"),
     "rebase": "bool",  # False: regenerated, never rebased (FORMAT)
     "types": "types",  # Conventional Commits types; ["*"] = all, [] = no own commits
@@ -49,6 +50,7 @@ SPECIAL_PROPS = {
     "locks": "bool",  # while it exists no other branch of the version may be created
     "on_release": ("required", "optional", "delete", "set_aside"),
     "changelog": ("none", "changed", "task"),
+    "from": ("parent", "mainline", "main", "tag"),  # what its tree is born from
 }
 # (type, property) pairs a project cannot change: validate refuses any other value
 SPECIAL_FIXED = {
@@ -108,6 +110,7 @@ _SP_BASE = {
     "locks": False,
     "on_release": "set_aside",
     "changelog": "none",
+    "from": "parent",
 }
 
 
@@ -122,6 +125,24 @@ def _sp(**over):
     """
     return copy.deepcopy({**_SP_BASE, **over})
 
+
+# a loose branch: an OT with no version yet (BUG, FEAT, EXPERIMENTAL)
+_LOOSE = {
+    "at": "root",
+    "suffix": "name",
+    "integrates": "promote",
+    "changelog": "changed",
+    "from": "mainline",
+}
+# a copy of an open version that a command regenerates (SNAPSHOT, BETA)
+_COPY = {
+    "at": "version",
+    "children": False,
+    "integrates": "never",
+    "rebase": False,
+    "types": [],
+    "on_release": "delete",
+}
 
 # 6.0.0 default table; the order of the entries is the order of QS_SP_NAMES and `git ayuda`.
 # TESTING (branches.testing_leaf, 5.0.0-RC1) is not in the table: it is not configurable here.
@@ -173,7 +194,77 @@ SPECIAL_DEFAULTS = {
         push="never",
         on_release="delete",
     ),
+    # How the types below work. The command of each type creates the branch; everything else reads
+    # this table.
+    #
+    # `at: version` (HOTFIX, BACKPORT, SNAPSHOT, BETA): '<v>/<TYPE>', reserved as any segment.
+    # `at: root` (BUG, FEAT, EXPERIMENTAL, REPRO): '<TYPE>_<name>', reserved only as the FIRST
+    # segment. The name is a valid OT, and the root counts as '<v>/<ot>' for everything below it:
+    # 'FEAT_x/a' may have a CHECKPOINT-a, 'FEAT_x/TESTS' keeps the rules of TESTS.
+    #
+    # `from` is the parent git subir and the hooks use. For a root type: develop (`mainline`), the
+    # production branch (`main`) or none (`tag`). For a type inside a version the parent is always
+    # '<v>/ORIGINAL', and `from` says where the VERSION is born: its creator records it with
+    # `version_commit <v>/ORIGINAL <v> <main or tag>` (trailer 'Base:'), and from then on
+    # `parent_branch <v>/ORIGINAL`, `rel_tip_and_base` and every clone follow the trailer.
+    #
+    # `integrates: promote` goes up only with git promover; what hangs from it integrates into it
+    # as in any tree. `types: []` takes no commit made by hand: the command writes it with
+    # plumbing, so it may hold the changelog and the badge. `on_release: delete` goes away with
+    # the version, with a line that restores it.
+    #
+    # Shell helpers: valid_branch_name (check a new name), special_root (the loose root of a
+    # branch; its OT name is "${root#*_}"), special_kind, tree_base (branch or tag a tree is born
+    # from), version_base (the 'Base:' of a version, nothing when it is develop), parent_branch,
+    # next_patch (the next free patch of a version), version_commit, rel_tip_and_base (sets
+    # REL_BASE and REL_BASE_NAME), qs_publish_new.
+    "HOTFIX": _sp(
+        at="version",
+        children=False,
+        on_release="required",
+        changelog="changed",
+        **{"from": "main"},
+    ),
+    "BACKPORT": _sp(
+        at="version",
+        children=False,
+        on_release="required",
+        changelog="changed",
+        **{"from": "tag"},
+    ),
+    "BUG": _sp(**_LOOSE),
+    "FEAT": _sp(**_LOOSE),
+    "EXPERIMENTAL": _sp(**_LOOSE),
+    "REPRO": _sp(
+        at="root",
+        children=False,
+        suffix="name",
+        integrates="never",
+        types=["test", "docs", "chore"],
+        paths=["@tests", "@docs"],
+        trailers=["Reproduces"],
+        **{"from": "tag"},
+    ),
+    "SNAPSHOT": _sp(**_COPY),
+    "BETA": _sp(**{**_COPY, "suffix": "n"}),
 }
+# why: the commands of these types are built on these four values, so a project cannot change them
+SPECIAL_FIXED.update(
+    {
+        (name, prop): SPECIAL_DEFAULTS[name][prop]
+        for name in (
+            "HOTFIX",
+            "BACKPORT",
+            "BUG",
+            "FEAT",
+            "EXPERIMENTAL",
+            "REPRO",
+            "SNAPSHOT",
+            "BETA",
+        )
+        for prop in ("at", "suffix", "integrates", "from")
+    }
+)
 
 MODES = ("block", "warn", "off")  # enforcement of encoding.mojibake, commit.files, branches.enforce
 FLOWS = ("squash", "merge")  # values of branches.flow
@@ -608,7 +699,7 @@ def _validate_special(special):
         special: the raw value (None when absent).
 
     Returns:
-        list[str]: one message per problem: not an object, unknown type (HOTFIX), type neither an
+        list[str]: one message per problem: not an object, unknown type, type neither an
         object nor a boolean, unknown property, bad value, change of a non-configurable property
         (SPECIAL_FIXED).
     """
@@ -952,7 +1043,8 @@ def special_env(data):
 
     `QS_SP_NAMES` lists the enabled types separated by spaces; every enabled type has one
     `QS_SP_<TYPE>_<PROP>` per property (PROP upper case: AT, CHILDREN, SUFFIX, INTEGRATES, ORDER,
-    REBASE, TYPES, PATHS, GLOBS, LEVEL, PUSH, PUSH_CHECKS, TRAILERS, LOCKS, ON_RELEASE, CHANGELOG).
+    REBASE, TYPES, PATHS, GLOBS, LEVEL, PUSH, PUSH_CHECKS, TRAILERS, LOCKS, ON_RELEASE, CHANGELOG,
+    FROM).
     Booleans are 1/0, a null level is '', lists are joined with '|' (`types` ['*'] = all
     types, `paths` keep their @tokens; `GLOBS` is `paths` with the @tokens expanded, for the
     hooks).
@@ -1706,6 +1798,64 @@ def _stamp_is_newer(repo, version):
     return semver.valid(stamp) and semver.valid(version) and semver.compare(stamp, version) > 0
 
 
+def reserved_clashes(names, data):
+    """Branches whose name uses a word the special table reserves for a type of the version level.
+
+    An update may bring a new type (HOTFIX, SNAPSHOT...), and a project may already have an
+    ordinary branch with a segment of that name.
+
+    Args:
+        names: branch names, without `refs/heads/` or the remote.
+        data: the parsed rules file (dict), or None.
+
+    Returns:
+        list[tuple[str, str]]: (branch, type), in the order given; empty under the merge flow,
+        where nothing is reserved.
+    """
+    br = get(data, "branches")
+    if br["flow"] != "squash":
+        return []
+    types = {n: p["suffix"] for n, p in special_table(data).items() if p["at"] == "version"}
+    skip = (str(br["archive_prefix"]), "agent", str(br["nightly"]))
+    out = []
+    for name in names:
+        segs = name.split("/")
+        if segs[0].startswith(skip):
+            continue
+        for pos, seg in enumerate(segs):
+            word = seg.upper().split("-")[0] if "-" in seg else seg.upper()
+            suffixed = "-" in seg
+            if word not in types or suffixed != (types[word] != "none"):
+                continue
+            if pos != 1 or not seg.startswith(word):
+                out.append((name, word))
+                break
+    return out
+
+
+def _warn_clashes(repo, data):
+    """Warn on stderr about the branches of a repository that reserved_clashes finds.
+
+    Args:
+        repo: the repository folder.
+        data: the upgraded rules (dict).
+    """
+    cmd = ["git", "-C", repo, "for-each-ref", "--format=%(refname)"]
+    try:
+        out = subprocess.run(
+            [*cmd, "refs/heads", "refs/remotes/origin"], capture_output=True, text=True, check=True
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return
+    names = {re.sub(r"^refs/(heads|remotes/origin)/", "", ref) for ref in out.split()}
+    for name, kind in reserved_clashes(sorted(names), data):
+        print(
+            f"[quality-suite] WARN: '{name}' uses a name reserved for {kind} branches: rename it, "
+            f'or set "{kind}": false in branches.special',
+            file=sys.stderr,
+        )
+
+
 def rules_upgrade(repo):
     """`rules-upgrade <repo>`: upgrade the rules file of a repository and write the stamp.
 
@@ -1743,6 +1893,7 @@ def rules_upgrade(repo):
             changes = upgrade(data)
             if changes:
                 _write_rules(path, raw, data)
+            _warn_clashes(repo, data)
         except (OSError, ValueError) as err:
             print(f"[quality-suite] ERROR {RULES_NAME}: {err}; not upgraded", file=sys.stderr)
             return 1

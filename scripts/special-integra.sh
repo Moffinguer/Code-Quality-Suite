@@ -7,14 +7,14 @@
 # special" (returns 1, prints nothing) with branches.flow = merge or for a disabled type.
 
 # Whether the table says a type never goes up by 'git integra' from its own branch.
-# Arguments: $1 type. Returns: 0 when its 'integrates' is never, apply or choose; 1 for squash.
+# Arguments: $1 type. Returns: 0 when its 'integrates' is never, apply, choose or promote; 1 for squash.
 si_type_never() {
-	case "$(special_prop "$1" INTEGRATES)" in never | apply | choose) return 0 ;; esac
+	case "$(special_prop "$1" INTEGRATES)" in never | apply | choose | promote) return 0 ;; esac
 	return 1
 }
 
 # The type of a branch that must not be integrated or merged into <into>: its kind has
-# integrates never/apply/choose and <into> is not inside the same special subtree (SPIKE/x goes
+# integrates never/apply/choose/promote and <into> is not inside the same special subtree (SPIKE/x goes
 # into SPIKE/ORIGINAL normally, SPIKE/ORIGINAL into the node never).
 # Arguments: $1 branch, $2 the branch it would go into. Returns: 0 and prints the type; 1 when the
 # branch may go there.
@@ -32,6 +32,10 @@ si_never_type() {
 # Arguments: $1 branch, $2 type. Returns: 0; prints the sentence (ATTEMPT points to git elegir).
 si_never_message() {
 	local b="$1" t="$2" task
+	if [ "$(special_prop "$t" INTEGRATES)" = promote ]; then
+		echo "'$b' is a $t branch: it has no version and goes up only inside one: git promover ${b%%/*} --version <v>"
+		return 0
+	fi
 	case "$t" in
 	ATTEMPT)
 		task="${b%/*}"
@@ -41,6 +45,7 @@ si_never_message() {
 	SPIKE) echo "'$b' is a SPIKE branch: it never goes outside its SPIKE subtree; take commits out with 'git spike --llevar'" ;;
 	REVIEW) echo "'$b' is a REVIEW branch: it is never integrated; the author applies it with 'git revision --aplicar'" ;;
 	QUARANTINE) echo "'$b' is a QUARANTINE branch: it is never integrated; take commits out with 'git aceptar'" ;;
+	REPRO) echo "'$b' is a REPRO branch: it is never integrated; copy its test to the fix with 'git repro --llevar <branch>'" ;;
 	CHECKPOINT) echo "'$b' is a CHECKPOINT branch: a local save point, it is never integrated (git checkpoint --volver)" ;;
 	*) echo "'$b' is a $t branch: it is never integrated (integrates: $(special_prop "$t" INTEGRATES))" ;;
 	esac
@@ -60,11 +65,10 @@ si_integra_refuse() {
 # they never block anything).
 # Arguments: $1 branch, $2 its ORIGINAL. Returns: 0; prints them space separated (maybe none).
 si_pending_siblings() {
-	local c out="" k
+	local c out=""
 	for c in $(children_pending "$2"); do
 		[ "$c" != "$1" ] || continue
-		k="$(special_kind "$c")"
-		if [ -n "$k" ] && si_type_never "$k"; then continue; fi
+		si_never_type "$c" "$2" >/dev/null && continue
 		out="$out $c"
 	done
 	printf '%s' "${out# }"
@@ -97,9 +101,11 @@ si_integra_order() {
 
 # git subir: what a special branch does instead of the plain sync. Arguments: $1 branch.
 # Returns: 0 when the branch syncs normally; 1 when subir must stop without error (CHECKPOINT:
-# local only; the note is printed on stdout); 2 when refused (FORMAT; the reason is on stderr).
+# local only, the note is printed on stdout; REPRO and the RELEASE of a BACKPORT: no parent, only
+# pushed); 2 when refused
+# (FORMAT; the reason is on stderr) or when that push fails. Needs say and has_origin of git-rama.sh.
 si_subir_check() {
-	local t
+	local t root
 	t="$(special_kind "$1")"
 	case "$t" in
 	CHECKPOINT)
@@ -110,6 +116,14 @@ si_subir_check() {
 	if [ -n "$t" ] && [ "$(special_prop "$t" REBASE)" = 0 ]; then
 		echo "'$1' is a $t branch: it is never rebased or synced, $(special_command "$t") regenerates it" >&2
 		return 2
+	fi
+	root="$(special_root "$1" || true)"
+	if { [ "$root" = "$1" ] || is_release_branch "$1"; } && [ -z "$(parent_branch "$1")" ]; then
+		if has_origin; then
+			say "pushing $1 (born from a tag: no parent to sync with)..."
+			git push -q -u --force-with-lease origin "$1" || return 2
+		fi
+		return 1
 	fi
 	return 0
 }
@@ -143,17 +157,19 @@ si_plain_name() {
 	printf '%s' "$n"
 }
 
-# pre-merge-commit: whether a merge into an ORIGINAL comes only from branches that never go up.
+# pre-merge-commit: whether a merge into an ORIGINAL comes only from branches that never go up, or
+# one into a mainline only from loose branches (BUG_x, FEAT_x...).
 # A merge head that several branches point at (a SPIKE made at the ORIGINAL tip) is allowed when
 # any of them is an ordinary branch.
 # Arguments: $1 target branch, $2 newline-separated source branch names. Returns: 0 and prints the
 # refusal when the merge must be refused; 1 when it is allowed or not about special branches.
 si_merge_refusal() {
 	local target="$1" s first="" t
-	is_parent_branch "$target" || return 1
+	is_parent_branch "$target" || is_mainline "$target" || return 1
 	while IFS= read -r s; do
 		[ -n "$s" ] || continue
 		t="$(si_never_type "$s" "$target")" || return 1
+		is_parent_branch "$target" || [ "$(special_prop "$t" INTEGRATES)" = promote ] || return 1
 		[ -n "$first" ] || first="$s:$t"
 	done <<<"$2"
 	[ -n "$first" ] || return 1

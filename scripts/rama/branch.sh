@@ -29,6 +29,7 @@ cmd_nueva() {
 		cur="$(current_branch)" || die "detached HEAD"
 	fi
 	if [ "$cur" = "$QS_BR_MAINLINE" ]; then
+		special_refusal "$seg" first >/dev/null && die "$(special_refusal "$seg" first)"
 		[ "$kind" = padre ] || die "a version branch is always a parent: git np $seg  (creates $seg/$QS_BR_LEAF)"
 		case "$seg" in
 		major | minor | patch)

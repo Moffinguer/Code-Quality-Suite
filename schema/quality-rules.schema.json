@@ -13524,10 +13524,11 @@
            "enum": [
             "version",
             "node",
-            "task"
+            "task",
+            "root"
            ],
            "default": "version",
-           "description": "where it may live: <version>/X, <node>/X or beside a task"
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
           },
           "children": {
            "type": "boolean",
@@ -13538,20 +13539,22 @@
            "enum": [
             "none",
             "n",
-            "task"
+            "task",
+            "name"
            ],
            "default": "none",
-           "description": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>"
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
           },
           "integrates": {
            "enum": [
             "squash",
             "never",
             "choose",
-            "apply"
+            "apply",
+            "promote"
            ],
            "default": "squash",
-           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out"
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
           },
           "order": {
            "enum": [
@@ -13653,6 +13656,16 @@
            ],
            "default": "changed",
            "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
           }
          }
         }
@@ -13672,10 +13685,11 @@
            "enum": [
             "version",
             "node",
-            "task"
+            "task",
+            "root"
            ],
            "default": "version",
-           "description": "where it may live: <version>/X, <node>/X or beside a task"
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
           },
           "children": {
            "type": "boolean",
@@ -13686,20 +13700,22 @@
            "enum": [
             "none",
             "n",
-            "task"
+            "task",
+            "name"
            ],
            "default": "none",
-           "description": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>"
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
           },
           "integrates": {
            "enum": [
             "squash",
             "never",
             "choose",
-            "apply"
+            "apply",
+            "promote"
            ],
            "default": "squash",
-           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out"
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
           },
           "order": {
            "enum": [
@@ -13796,6 +13812,16 @@
            ],
            "default": "none",
            "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
           }
          }
         }
@@ -13815,10 +13841,11 @@
            "enum": [
             "version",
             "node",
-            "task"
+            "task",
+            "root"
            ],
            "default": "node",
-           "description": "where it may live: <version>/X, <node>/X or beside a task"
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
           },
           "children": {
            "type": "boolean",
@@ -13829,20 +13856,22 @@
            "enum": [
             "none",
             "n",
-            "task"
+            "task",
+            "name"
            ],
            "default": "none",
-           "description": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>"
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
           },
           "integrates": {
            "enum": [
             "squash",
             "never",
             "choose",
-            "apply"
+            "apply",
+            "promote"
            ],
            "default": "squash",
-           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out"
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
           },
           "order": {
            "enum": [
@@ -13941,6 +13970,16 @@
            ],
            "default": "none",
            "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
           }
          }
         }
@@ -13960,10 +13999,11 @@
            "enum": [
             "version",
             "node",
-            "task"
+            "task",
+            "root"
            ],
            "default": "node",
-           "description": "where it may live: <version>/X, <node>/X or beside a task"
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
           },
           "children": {
            "type": "boolean",
@@ -13974,20 +14014,22 @@
            "enum": [
             "none",
             "n",
-            "task"
+            "task",
+            "name"
            ],
            "default": "none",
-           "description": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>"
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
           },
           "integrates": {
            "enum": [
             "squash",
             "never",
             "choose",
-            "apply"
+            "apply",
+            "promote"
            ],
            "default": "squash",
-           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out"
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
           },
           "order": {
            "enum": [
@@ -14081,6 +14123,16 @@
            ],
            "default": "none",
            "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
           }
          }
         }
@@ -14100,10 +14152,11 @@
            "enum": [
             "version",
             "node",
-            "task"
+            "task",
+            "root"
            ],
            "default": "node",
-           "description": "where it may live: <version>/X, <node>/X or beside a task"
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
           },
           "children": {
            "type": "boolean",
@@ -14114,20 +14167,22 @@
            "enum": [
             "none",
             "n",
-            "task"
+            "task",
+            "name"
            ],
            "default": "none",
-           "description": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>"
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
           },
           "integrates": {
            "enum": [
             "squash",
             "never",
             "choose",
-            "apply"
+            "apply",
+            "promote"
            ],
            "default": "squash",
-           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out"
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
           },
           "order": {
            "enum": [
@@ -14224,6 +14279,16 @@
            ],
            "default": "none",
            "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
           }
          }
         }
@@ -14243,10 +14308,11 @@
            "enum": [
             "version",
             "node",
-            "task"
+            "task",
+            "root"
            ],
            "default": "node",
-           "description": "where it may live: <version>/X, <node>/X or beside a task"
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
           },
           "children": {
            "type": "boolean",
@@ -14257,20 +14323,22 @@
            "enum": [
             "none",
             "n",
-            "task"
+            "task",
+            "name"
            ],
            "default": "none",
-           "description": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>"
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
           },
           "integrates": {
            "enum": [
             "squash",
             "never",
             "choose",
-            "apply"
+            "apply",
+            "promote"
            ],
            "default": "apply",
-           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out"
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
           },
           "order": {
            "enum": [
@@ -14364,6 +14432,16 @@
            ],
            "default": "none",
            "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
           }
          }
         }
@@ -14383,10 +14461,11 @@
            "enum": [
             "version",
             "node",
-            "task"
+            "task",
+            "root"
            ],
            "default": "task",
-           "description": "where it may live: <version>/X, <node>/X or beside a task"
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
           },
           "children": {
            "type": "boolean",
@@ -14397,20 +14476,22 @@
            "enum": [
             "none",
             "n",
-            "task"
+            "task",
+            "name"
            ],
            "default": "n",
-           "description": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>"
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
           },
           "integrates": {
            "enum": [
             "squash",
             "never",
             "choose",
-            "apply"
+            "apply",
+            "promote"
            ],
            "default": "choose",
-           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out"
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
           },
           "order": {
            "enum": [
@@ -14504,6 +14585,16 @@
            ],
            "default": "task",
            "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
           }
          }
         }
@@ -14523,10 +14614,11 @@
            "enum": [
             "version",
             "node",
-            "task"
+            "task",
+            "root"
            ],
            "default": "task",
-           "description": "where it may live: <version>/X, <node>/X or beside a task"
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
           },
           "children": {
            "type": "boolean",
@@ -14537,20 +14629,22 @@
            "enum": [
             "none",
             "n",
-            "task"
+            "task",
+            "name"
            ],
            "default": "task",
-           "description": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>"
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
           },
           "integrates": {
            "enum": [
             "squash",
             "never",
             "choose",
-            "apply"
+            "apply",
+            "promote"
            ],
            "default": "apply",
-           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out"
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
           },
           "order": {
            "enum": [
@@ -14644,6 +14738,16 @@
            ],
            "default": "none",
            "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
           }
          }
         }
@@ -14663,10 +14767,11 @@
            "enum": [
             "version",
             "node",
-            "task"
+            "task",
+            "root"
            ],
            "default": "task",
-           "description": "where it may live: <version>/X, <node>/X or beside a task"
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
           },
           "children": {
            "type": "boolean",
@@ -14677,20 +14782,22 @@
            "enum": [
             "none",
             "n",
-            "task"
+            "task",
+            "name"
            ],
            "default": "task",
-           "description": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>"
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
           },
           "integrates": {
            "enum": [
             "squash",
             "never",
             "choose",
-            "apply"
+            "apply",
+            "promote"
            ],
            "default": "apply",
-           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out"
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
           },
           "order": {
            "enum": [
@@ -14786,6 +14893,16 @@
            ],
            "default": "task",
            "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
           }
          }
         }
@@ -14805,10 +14922,11 @@
            "enum": [
             "version",
             "node",
-            "task"
+            "task",
+            "root"
            ],
            "default": "task",
-           "description": "where it may live: <version>/X, <node>/X or beside a task"
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
           },
           "children": {
            "type": "boolean",
@@ -14819,20 +14937,22 @@
            "enum": [
             "none",
             "n",
-            "task"
+            "task",
+            "name"
            ],
            "default": "task",
-           "description": "name suffix: none, ATTEMPT-<n> or REVIEW-<task>"
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
           },
           "integrates": {
            "enum": [
             "squash",
             "never",
             "choose",
-            "apply"
+            "apply",
+            "promote"
            ],
            "default": "never",
-           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out"
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
           },
           "order": {
            "enum": [
@@ -14926,6 +15046,1243 @@
            ],
            "default": "none",
            "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
+          }
+         }
+        }
+       ]
+      },
+      "HOTFIX": {
+       "description": "special branch HOTFIX: an object of properties, false to disable it",
+       "oneOf": [
+        {
+         "const": false
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "at": {
+           "enum": [
+            "version",
+            "node",
+            "task",
+            "root"
+           ],
+           "default": "version",
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
+          },
+          "children": {
+           "type": "boolean",
+           "default": false,
+           "description": "may become '<X>/ORIGINAL' with children"
+          },
+          "suffix": {
+           "enum": [
+            "none",
+            "n",
+            "task",
+            "name"
+           ],
+           "default": "none",
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
+          },
+          "integrates": {
+           "enum": [
+            "squash",
+            "never",
+            "choose",
+            "apply",
+            "promote"
+           ],
+           "default": "squash",
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
+          },
+          "order": {
+           "enum": [
+            "any",
+            "first",
+            "last",
+            "alone"
+           ],
+           "default": "any",
+           "description": "when it may be integrated among its siblings"
+          },
+          "rebase": {
+           "type": "boolean",
+           "default": true,
+           "description": "false: regenerated, never rebased (not configurable)"
+          },
+          "types": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [
+            "*"
+           ],
+           "description": "Conventional Commits types allowed; ['*'] = all, [] = no own commits"
+          },
+          "paths": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "allowed paths: globs and @repo-files, @docs, @tests; [] = any"
+          },
+          "level": {
+           "enum": [
+            "off",
+            "syntax",
+            "format",
+            "standard",
+            "strict",
+            null
+           ],
+           "default": null,
+           "description": "gate level for the branch (null = the repository level)"
+          },
+          "push": {
+           "enum": [
+            "normal",
+            "never"
+           ],
+           "default": "normal",
+           "description": "never: the branch is never pushed (not configurable)"
+          },
+          "push_checks": {
+           "enum": [
+            "default",
+            "full"
+           ],
+           "default": "default",
+           "description": "full: full build and tests on push"
+          },
+          "trailers": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "trailers every own commit must carry"
+          },
+          "locks": {
+           "type": "boolean",
+           "default": false,
+           "description": "while it exists no other branch of the version may be created"
+          },
+          "on_release": {
+           "enum": [
+            "required",
+            "optional",
+            "delete",
+            "set_aside"
+           ],
+           "default": "required",
+           "description": "what the version release does with it"
+          },
+          "changelog": {
+           "enum": [
+            "none",
+            "changed",
+            "task"
+           ],
+           "default": "changed",
+           "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "main",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
+          }
+         }
+        }
+       ]
+      },
+      "BACKPORT": {
+       "description": "special branch BACKPORT: an object of properties, false to disable it",
+       "oneOf": [
+        {
+         "const": false
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "at": {
+           "enum": [
+            "version",
+            "node",
+            "task",
+            "root"
+           ],
+           "default": "version",
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
+          },
+          "children": {
+           "type": "boolean",
+           "default": false,
+           "description": "may become '<X>/ORIGINAL' with children"
+          },
+          "suffix": {
+           "enum": [
+            "none",
+            "n",
+            "task",
+            "name"
+           ],
+           "default": "none",
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
+          },
+          "integrates": {
+           "enum": [
+            "squash",
+            "never",
+            "choose",
+            "apply",
+            "promote"
+           ],
+           "default": "squash",
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
+          },
+          "order": {
+           "enum": [
+            "any",
+            "first",
+            "last",
+            "alone"
+           ],
+           "default": "any",
+           "description": "when it may be integrated among its siblings"
+          },
+          "rebase": {
+           "type": "boolean",
+           "default": true,
+           "description": "false: regenerated, never rebased (not configurable)"
+          },
+          "types": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [
+            "*"
+           ],
+           "description": "Conventional Commits types allowed; ['*'] = all, [] = no own commits"
+          },
+          "paths": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "allowed paths: globs and @repo-files, @docs, @tests; [] = any"
+          },
+          "level": {
+           "enum": [
+            "off",
+            "syntax",
+            "format",
+            "standard",
+            "strict",
+            null
+           ],
+           "default": null,
+           "description": "gate level for the branch (null = the repository level)"
+          },
+          "push": {
+           "enum": [
+            "normal",
+            "never"
+           ],
+           "default": "normal",
+           "description": "never: the branch is never pushed (not configurable)"
+          },
+          "push_checks": {
+           "enum": [
+            "default",
+            "full"
+           ],
+           "default": "default",
+           "description": "full: full build and tests on push"
+          },
+          "trailers": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "trailers every own commit must carry"
+          },
+          "locks": {
+           "type": "boolean",
+           "default": false,
+           "description": "while it exists no other branch of the version may be created"
+          },
+          "on_release": {
+           "enum": [
+            "required",
+            "optional",
+            "delete",
+            "set_aside"
+           ],
+           "default": "required",
+           "description": "what the version release does with it"
+          },
+          "changelog": {
+           "enum": [
+            "none",
+            "changed",
+            "task"
+           ],
+           "default": "changed",
+           "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "tag",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
+          }
+         }
+        }
+       ]
+      },
+      "BUG": {
+       "description": "special branch BUG: an object of properties, false to disable it",
+       "oneOf": [
+        {
+         "const": false
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "at": {
+           "enum": [
+            "version",
+            "node",
+            "task",
+            "root"
+           ],
+           "default": "root",
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
+          },
+          "children": {
+           "type": "boolean",
+           "default": true,
+           "description": "may become '<X>/ORIGINAL' with children"
+          },
+          "suffix": {
+           "enum": [
+            "none",
+            "n",
+            "task",
+            "name"
+           ],
+           "default": "name",
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
+          },
+          "integrates": {
+           "enum": [
+            "squash",
+            "never",
+            "choose",
+            "apply",
+            "promote"
+           ],
+           "default": "promote",
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
+          },
+          "order": {
+           "enum": [
+            "any",
+            "first",
+            "last",
+            "alone"
+           ],
+           "default": "any",
+           "description": "when it may be integrated among its siblings"
+          },
+          "rebase": {
+           "type": "boolean",
+           "default": true,
+           "description": "false: regenerated, never rebased (not configurable)"
+          },
+          "types": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [
+            "*"
+           ],
+           "description": "Conventional Commits types allowed; ['*'] = all, [] = no own commits"
+          },
+          "paths": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "allowed paths: globs and @repo-files, @docs, @tests; [] = any"
+          },
+          "level": {
+           "enum": [
+            "off",
+            "syntax",
+            "format",
+            "standard",
+            "strict",
+            null
+           ],
+           "default": null,
+           "description": "gate level for the branch (null = the repository level)"
+          },
+          "push": {
+           "enum": [
+            "normal",
+            "never"
+           ],
+           "default": "normal",
+           "description": "never: the branch is never pushed (not configurable)"
+          },
+          "push_checks": {
+           "enum": [
+            "default",
+            "full"
+           ],
+           "default": "default",
+           "description": "full: full build and tests on push"
+          },
+          "trailers": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "trailers every own commit must carry"
+          },
+          "locks": {
+           "type": "boolean",
+           "default": false,
+           "description": "while it exists no other branch of the version may be created"
+          },
+          "on_release": {
+           "enum": [
+            "required",
+            "optional",
+            "delete",
+            "set_aside"
+           ],
+           "default": "set_aside",
+           "description": "what the version release does with it"
+          },
+          "changelog": {
+           "enum": [
+            "none",
+            "changed",
+            "task"
+           ],
+           "default": "changed",
+           "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "mainline",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
+          }
+         }
+        }
+       ]
+      },
+      "FEAT": {
+       "description": "special branch FEAT: an object of properties, false to disable it",
+       "oneOf": [
+        {
+         "const": false
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "at": {
+           "enum": [
+            "version",
+            "node",
+            "task",
+            "root"
+           ],
+           "default": "root",
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
+          },
+          "children": {
+           "type": "boolean",
+           "default": true,
+           "description": "may become '<X>/ORIGINAL' with children"
+          },
+          "suffix": {
+           "enum": [
+            "none",
+            "n",
+            "task",
+            "name"
+           ],
+           "default": "name",
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
+          },
+          "integrates": {
+           "enum": [
+            "squash",
+            "never",
+            "choose",
+            "apply",
+            "promote"
+           ],
+           "default": "promote",
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
+          },
+          "order": {
+           "enum": [
+            "any",
+            "first",
+            "last",
+            "alone"
+           ],
+           "default": "any",
+           "description": "when it may be integrated among its siblings"
+          },
+          "rebase": {
+           "type": "boolean",
+           "default": true,
+           "description": "false: regenerated, never rebased (not configurable)"
+          },
+          "types": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [
+            "*"
+           ],
+           "description": "Conventional Commits types allowed; ['*'] = all, [] = no own commits"
+          },
+          "paths": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "allowed paths: globs and @repo-files, @docs, @tests; [] = any"
+          },
+          "level": {
+           "enum": [
+            "off",
+            "syntax",
+            "format",
+            "standard",
+            "strict",
+            null
+           ],
+           "default": null,
+           "description": "gate level for the branch (null = the repository level)"
+          },
+          "push": {
+           "enum": [
+            "normal",
+            "never"
+           ],
+           "default": "normal",
+           "description": "never: the branch is never pushed (not configurable)"
+          },
+          "push_checks": {
+           "enum": [
+            "default",
+            "full"
+           ],
+           "default": "default",
+           "description": "full: full build and tests on push"
+          },
+          "trailers": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "trailers every own commit must carry"
+          },
+          "locks": {
+           "type": "boolean",
+           "default": false,
+           "description": "while it exists no other branch of the version may be created"
+          },
+          "on_release": {
+           "enum": [
+            "required",
+            "optional",
+            "delete",
+            "set_aside"
+           ],
+           "default": "set_aside",
+           "description": "what the version release does with it"
+          },
+          "changelog": {
+           "enum": [
+            "none",
+            "changed",
+            "task"
+           ],
+           "default": "changed",
+           "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "mainline",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
+          }
+         }
+        }
+       ]
+      },
+      "EXPERIMENTAL": {
+       "description": "special branch EXPERIMENTAL: an object of properties, false to disable it",
+       "oneOf": [
+        {
+         "const": false
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "at": {
+           "enum": [
+            "version",
+            "node",
+            "task",
+            "root"
+           ],
+           "default": "root",
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
+          },
+          "children": {
+           "type": "boolean",
+           "default": true,
+           "description": "may become '<X>/ORIGINAL' with children"
+          },
+          "suffix": {
+           "enum": [
+            "none",
+            "n",
+            "task",
+            "name"
+           ],
+           "default": "name",
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
+          },
+          "integrates": {
+           "enum": [
+            "squash",
+            "never",
+            "choose",
+            "apply",
+            "promote"
+           ],
+           "default": "promote",
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
+          },
+          "order": {
+           "enum": [
+            "any",
+            "first",
+            "last",
+            "alone"
+           ],
+           "default": "any",
+           "description": "when it may be integrated among its siblings"
+          },
+          "rebase": {
+           "type": "boolean",
+           "default": true,
+           "description": "false: regenerated, never rebased (not configurable)"
+          },
+          "types": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [
+            "*"
+           ],
+           "description": "Conventional Commits types allowed; ['*'] = all, [] = no own commits"
+          },
+          "paths": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "allowed paths: globs and @repo-files, @docs, @tests; [] = any"
+          },
+          "level": {
+           "enum": [
+            "off",
+            "syntax",
+            "format",
+            "standard",
+            "strict",
+            null
+           ],
+           "default": null,
+           "description": "gate level for the branch (null = the repository level)"
+          },
+          "push": {
+           "enum": [
+            "normal",
+            "never"
+           ],
+           "default": "normal",
+           "description": "never: the branch is never pushed (not configurable)"
+          },
+          "push_checks": {
+           "enum": [
+            "default",
+            "full"
+           ],
+           "default": "default",
+           "description": "full: full build and tests on push"
+          },
+          "trailers": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "trailers every own commit must carry"
+          },
+          "locks": {
+           "type": "boolean",
+           "default": false,
+           "description": "while it exists no other branch of the version may be created"
+          },
+          "on_release": {
+           "enum": [
+            "required",
+            "optional",
+            "delete",
+            "set_aside"
+           ],
+           "default": "set_aside",
+           "description": "what the version release does with it"
+          },
+          "changelog": {
+           "enum": [
+            "none",
+            "changed",
+            "task"
+           ],
+           "default": "changed",
+           "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "mainline",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
+          }
+         }
+        }
+       ]
+      },
+      "REPRO": {
+       "description": "special branch REPRO: an object of properties, false to disable it",
+       "oneOf": [
+        {
+         "const": false
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "at": {
+           "enum": [
+            "version",
+            "node",
+            "task",
+            "root"
+           ],
+           "default": "root",
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
+          },
+          "children": {
+           "type": "boolean",
+           "default": false,
+           "description": "may become '<X>/ORIGINAL' with children"
+          },
+          "suffix": {
+           "enum": [
+            "none",
+            "n",
+            "task",
+            "name"
+           ],
+           "default": "name",
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
+          },
+          "integrates": {
+           "enum": [
+            "squash",
+            "never",
+            "choose",
+            "apply",
+            "promote"
+           ],
+           "default": "never",
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
+          },
+          "order": {
+           "enum": [
+            "any",
+            "first",
+            "last",
+            "alone"
+           ],
+           "default": "any",
+           "description": "when it may be integrated among its siblings"
+          },
+          "rebase": {
+           "type": "boolean",
+           "default": true,
+           "description": "false: regenerated, never rebased (not configurable)"
+          },
+          "types": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [
+            "test",
+            "docs",
+            "chore"
+           ],
+           "description": "Conventional Commits types allowed; ['*'] = all, [] = no own commits"
+          },
+          "paths": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [
+            "@tests",
+            "@docs"
+           ],
+           "description": "allowed paths: globs and @repo-files, @docs, @tests; [] = any"
+          },
+          "level": {
+           "enum": [
+            "off",
+            "syntax",
+            "format",
+            "standard",
+            "strict",
+            null
+           ],
+           "default": null,
+           "description": "gate level for the branch (null = the repository level)"
+          },
+          "push": {
+           "enum": [
+            "normal",
+            "never"
+           ],
+           "default": "normal",
+           "description": "never: the branch is never pushed (not configurable)"
+          },
+          "push_checks": {
+           "enum": [
+            "default",
+            "full"
+           ],
+           "default": "default",
+           "description": "full: full build and tests on push"
+          },
+          "trailers": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [
+            "Reproduces"
+           ],
+           "description": "trailers every own commit must carry"
+          },
+          "locks": {
+           "type": "boolean",
+           "default": false,
+           "description": "while it exists no other branch of the version may be created"
+          },
+          "on_release": {
+           "enum": [
+            "required",
+            "optional",
+            "delete",
+            "set_aside"
+           ],
+           "default": "set_aside",
+           "description": "what the version release does with it"
+          },
+          "changelog": {
+           "enum": [
+            "none",
+            "changed",
+            "task"
+           ],
+           "default": "none",
+           "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "tag",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
+          }
+         }
+        }
+       ]
+      },
+      "SNAPSHOT": {
+       "description": "special branch SNAPSHOT: an object of properties, false to disable it",
+       "oneOf": [
+        {
+         "const": false
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "at": {
+           "enum": [
+            "version",
+            "node",
+            "task",
+            "root"
+           ],
+           "default": "version",
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
+          },
+          "children": {
+           "type": "boolean",
+           "default": false,
+           "description": "may become '<X>/ORIGINAL' with children"
+          },
+          "suffix": {
+           "enum": [
+            "none",
+            "n",
+            "task",
+            "name"
+           ],
+           "default": "none",
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
+          },
+          "integrates": {
+           "enum": [
+            "squash",
+            "never",
+            "choose",
+            "apply",
+            "promote"
+           ],
+           "default": "never",
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
+          },
+          "order": {
+           "enum": [
+            "any",
+            "first",
+            "last",
+            "alone"
+           ],
+           "default": "any",
+           "description": "when it may be integrated among its siblings"
+          },
+          "rebase": {
+           "type": "boolean",
+           "default": false,
+           "description": "false: regenerated, never rebased (not configurable)"
+          },
+          "types": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "Conventional Commits types allowed; ['*'] = all, [] = no own commits"
+          },
+          "paths": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "allowed paths: globs and @repo-files, @docs, @tests; [] = any"
+          },
+          "level": {
+           "enum": [
+            "off",
+            "syntax",
+            "format",
+            "standard",
+            "strict",
+            null
+           ],
+           "default": null,
+           "description": "gate level for the branch (null = the repository level)"
+          },
+          "push": {
+           "enum": [
+            "normal",
+            "never"
+           ],
+           "default": "normal",
+           "description": "never: the branch is never pushed (not configurable)"
+          },
+          "push_checks": {
+           "enum": [
+            "default",
+            "full"
+           ],
+           "default": "default",
+           "description": "full: full build and tests on push"
+          },
+          "trailers": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "trailers every own commit must carry"
+          },
+          "locks": {
+           "type": "boolean",
+           "default": false,
+           "description": "while it exists no other branch of the version may be created"
+          },
+          "on_release": {
+           "enum": [
+            "required",
+            "optional",
+            "delete",
+            "set_aside"
+           ],
+           "default": "delete",
+           "description": "what the version release does with it"
+          },
+          "changelog": {
+           "enum": [
+            "none",
+            "changed",
+            "task"
+           ],
+           "default": "none",
+           "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
+          }
+         }
+        }
+       ]
+      },
+      "BETA": {
+       "description": "special branch BETA: an object of properties, false to disable it",
+       "oneOf": [
+        {
+         "const": false
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "at": {
+           "enum": [
+            "version",
+            "node",
+            "task",
+            "root"
+           ],
+           "default": "version",
+           "description": "where it may live: <version>/X, <node>/X, beside a task or, for root, as the first segment, without a version"
+          },
+          "children": {
+           "type": "boolean",
+           "default": false,
+           "description": "may become '<X>/ORIGINAL' with children"
+          },
+          "suffix": {
+           "enum": [
+            "none",
+            "n",
+            "task",
+            "name"
+           ],
+           "default": "n",
+           "description": "name suffix: none, ATTEMPT-<n>, REVIEW-<task> or FEAT_<name>"
+          },
+          "integrates": {
+           "enum": [
+            "squash",
+            "never",
+            "choose",
+            "apply",
+            "promote"
+           ],
+           "default": "never",
+           "description": "how the integration treats it; choose = only the attempt choice, apply = only commits taken out, promote = only inside a version (git promover)"
+          },
+          "order": {
+           "enum": [
+            "any",
+            "first",
+            "last",
+            "alone"
+           ],
+           "default": "any",
+           "description": "when it may be integrated among its siblings"
+          },
+          "rebase": {
+           "type": "boolean",
+           "default": false,
+           "description": "false: regenerated, never rebased (not configurable)"
+          },
+          "types": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "Conventional Commits types allowed; ['*'] = all, [] = no own commits"
+          },
+          "paths": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "allowed paths: globs and @repo-files, @docs, @tests; [] = any"
+          },
+          "level": {
+           "enum": [
+            "off",
+            "syntax",
+            "format",
+            "standard",
+            "strict",
+            null
+           ],
+           "default": null,
+           "description": "gate level for the branch (null = the repository level)"
+          },
+          "push": {
+           "enum": [
+            "normal",
+            "never"
+           ],
+           "default": "normal",
+           "description": "never: the branch is never pushed (not configurable)"
+          },
+          "push_checks": {
+           "enum": [
+            "default",
+            "full"
+           ],
+           "default": "default",
+           "description": "full: full build and tests on push"
+          },
+          "trailers": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "default": [],
+           "description": "trailers every own commit must carry"
+          },
+          "locks": {
+           "type": "boolean",
+           "default": false,
+           "description": "while it exists no other branch of the version may be created"
+          },
+          "on_release": {
+           "enum": [
+            "required",
+            "optional",
+            "delete",
+            "set_aside"
+           ],
+           "default": "delete",
+           "description": "what the version release does with it"
+          },
+          "changelog": {
+           "enum": [
+            "none",
+            "changed",
+            "task"
+           ],
+           "default": "none",
+           "description": "how it appears in the changelog"
+          },
+          "from": {
+           "enum": [
+            "parent",
+            "mainline",
+            "main",
+            "tag"
+           ],
+           "default": "parent",
+           "description": "what its tree is born from: the parent in the model, the mainline, the production branch or a tag"
           }
          }
         }
