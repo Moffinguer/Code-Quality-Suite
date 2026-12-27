@@ -7,6 +7,7 @@
 # arbol_one_pass: not verified on Windows yet
 # autopublish: not verified on Windows yet
 # autopublish_qa: not verified on Windows yet
+# changelog_writer: not verified on Windows yet
 # ci_tags_trace: failed on Windows with the unfixed fake docker, not run again
 # combine_contained: not verified on Windows yet
 # combine_tags: not verified on Windows yet

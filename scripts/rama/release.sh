@@ -6,6 +6,8 @@
 
 # shellcheck disable=SC1091
 . "$DIR/rama/release-common.sh"
+# shellcheck disable=SC1091
+. "$DIR/git-docs.sh"
 
 # --- git changelog / git release / git publicar ------------------------------------------------
 # A version tree '<version>/...' is released from its top '<version>/ORIGINAL', in two steps:
@@ -208,6 +210,8 @@ release_changelog() { # <tag> -> markdown on stdout: what each branch brought (f
 release_notes() { # release_notes [--write]
 	local root
 	if [ "${REL_UNION:-0}" = 1 ]; then # why: the squash version release unites the OT sections
+		# why: the text reviewed on DOCS is the entry, so it is written only when missing
+		if [ "${1:-}" = --write ] && [ -n "$(version_section HEAD)" ]; then return 0; fi
 		version_union_notes "$@"
 		return
 	fi
@@ -310,8 +314,29 @@ release_args() {
 	return 0
 }
 
-cmd_changelog() { # preview: changelog + release notes + checks + plan; changes nothing
+# cmd_changelog [--escribir] <release option>...: git changelog. Without --escribir it previews the
+# release (changelog, release notes, checks, plan) and changes nothing; with it, on '<v>/DOCS' only,
+# it writes the entry and the README badge (docs_write).
+# Arguments: see release_args. Returns: 0; 1 when the release has a failed check; exits through die
+# on a bad option or when --escribir is used off '<v>/DOCS'.
+cmd_changelog() {
+	local a write=0 cur="" args=()
+	for a in "$@"; do
+		if [ "$a" = --escribir ]; then write=1; else args+=("$a"); fi
+	done
+	set -- ${args[@]+"${args[@]}"}
+	if [ "$write" = 1 ]; then
+		cur="$(current_branch || true)"
+		[ "${cur##*/}" = DOCS ] && [ "$(special_kind "$cur")" = DOCS ] ||
+			die "git changelog --escribir works only on <version>/DOCS (you are on '${cur:-a detached HEAD}'); create it with git docs"
+	fi
 	release_args "$@"
+	if [ "$write" = 1 ]; then
+		[ "$cur" = "$REL_VERSION/DOCS" ] && [ "$REL_RESET$REL_PREVIEW" = 00 ] && [ -z "$REL_OT$REL_OUT" ] ||
+			die "--escribir writes the version of the current DOCS branch and takes no --reset, --ot, -n or -o"
+		docs_write
+		return
+	fi
 	[ "$REL_RESET" = 0 ] || die "--reset belongs to git release (it changes state)"
 	if [ -n "$REL_OT" ]; then
 		ot_changelog_preview

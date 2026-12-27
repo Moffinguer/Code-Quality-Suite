@@ -5,6 +5,7 @@
 #   git docs       on '<version>/ORIGINAL', or any branch of the version: creates '<version>/DOCS'
 #   git refactor   on '<node>/ORIGINAL': creates '<node>/REFACTOR'
 #   git tests      on '<node>/ORIGINAL': creates '<node>/TESTS'
+# On '<version>/DOCS', git changelog --escribir writes CHANGELOG.md and the README badge.
 # The branch starts at the tip of that ORIGINAL and is checked out. One of each type per node. What
 # it accepts (commit types, paths) and when it is integrated come from branches.special.
 # The alias name arrives in QS_ALIAS (see configure_repo), so one script serves the three.
@@ -55,12 +56,13 @@ sb_create() {
 		sb_die "cannot switch to '$new' (see above): commit or set your changes aside first"
 	}
 	echo "[$QS_ALIAS] created '$new' from '$base'; $(special_summary "$type")"
+	[ "$type" != DOCS ] || echo "[$QS_ALIAS] write the changelog there: git changelog --escribir"
 	if command -v qs_publish_new >/dev/null 2>&1; then qs_publish_new "$new" || true; fi
 	return 0
 }
 
 [ $# -eq 0 ] || {
-	sed -n '2,12p' "${BASH_SOURCE[0]}"
+	sed -n '2,13p' "${BASH_SOURCE[0]}"
 	case "$1" in -h | --help) exit 0 ;; *) exit 2 ;; esac
 }
 qs_policy_load

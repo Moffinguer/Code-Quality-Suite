@@ -355,6 +355,7 @@ version_union_inputs() {
 		version_section "$rel" >"$root/$dir/$(printf '%02d' "$i")-$o.md"
 		files+=("$dir/$(printf '%02d' "$i")-$o.md")
 	done
+	docs_tag_sections "$root" "$dir"
 	return 0
 }
 
@@ -406,7 +407,9 @@ version_carry_changelog() {
 	for f in onto base tip; do
 		case "$f" in onto) r="$onto" ;; base) r="$base" ;; *) r="$tip" ;; esac
 		if git cat-file -e "$r:$QS_BR_CHANGELOG" 2>/dev/null; then
-			git show "$r:$QS_BR_CHANGELOG" | tr -d '\r' | awk -v v="$REL_VERSION" '
+			# why: RELEASE keeps its version section, which holds the text reviewed on DOCS
+			git show "$r:$QS_BR_CHANGELOG" | tr -d '\r' | awk -v v="$([ "$f" = onto ] || echo "$REL_VERSION")" '
+				v == "" { print; next }
 				/^## / { skip = (index($0, "## [" v "]") == 1 || index($0, "## " v " ") == 1 || $0 == "## " v) }
 				!skip { print }' >"$d/$f"
 		else : >"$d/$f"; fi
@@ -556,6 +559,7 @@ version_release_report() {
 	rel_print_report "$REL_TOP is consistent (local/origin) and contains $QS_BR_MAINLINE" ""
 	[ "$REL_RESUME" = 1 ] && echo "[ok] a version release of $REL_VERSION is in progress: git release resumes it (done: $(version_cfg ots | sed 's/^ *//'))"
 	echo
+	docs_unlisted
 	echo "## Plan"
 	echo
 	echo "$i. $REL_RELEASE at $REL_TOP; each OT RELEASE squashed into it as one commit, oldest first (CHANGELOG.md kept):${REL_VOTS[*]+ ${REL_VOTS[*]}}"
@@ -582,9 +586,15 @@ version_changelog_preview() {
 	for o in ${REL_VOTS[@]+"${REL_VOTS[@]}"}; do echo "- OT $o: $REL_VERSION/$o/$QS_BR_RELEASE_LEAF"; done
 	for o in ${REL_MISSING[@]+"${REL_MISSING[@]}"}; do echo "- OT $o"; done
 	echo
-	local heading=""
-	[ "${#REL_ERRORS[@]}" -eq 0 ] && heading="## $QS_BR_CHANGELOG entry (union of the OT sections)"
-	rel_changelog_preview "$heading" version_union_notes version_release_report "git release --version $REL_VERSION"
+	local heading="" notes=version_union_notes
+	if [ "${#REL_ERRORS[@]}" -eq 0 ]; then
+		heading="## $QS_BR_CHANGELOG entry (union of the OT sections)"
+		if [ -n "$(docs_reviewed_notes)" ]; then
+			heading="## $QS_BR_CHANGELOG entry (reviewed on DOCS, kept)"
+			notes=docs_reviewed_notes
+		fi
+	fi
+	rel_changelog_preview "$heading" "$notes" version_release_report "git release --version $REL_VERSION"
 }
 
 # version_release_run: carry out the analysed version release: progress recorded, RELEASE created

@@ -308,7 +308,8 @@ origin) nothing else can be created in it. The commands below are described when
 
 - **Syntax:** `git docs`
 - **Does:** creates `<version>/DOCS` at `<version>/ORIGINAL` and checks it out. It accepts `docs` and
-  `chore` commits on documentation files, and it is integrated last.
+  `chore` commits on documentation files, and it is integrated last. There
+  `git changelog --escribir` writes the changelog of the version.
 - **Use it when:** the work of the version is in, and its documentation is left.
 - **Who:** human only.
 
@@ -479,13 +480,17 @@ git testing repartir --map 3f2a1c9=6.22.7/188858/login
 
 ### git changelog
 
-- **Syntax:** `git changelog [tag] [--version <v>] [-o <file>]`
-- **Does:** preview, changes nothing. On an OT branch it previews the OT release; on a version
+- **Syntax:** `git changelog [tag] [--version <v>] [-o <file>]` and `git changelog --escribir`
+- **Does:** without `--escribir`, a preview that changes nothing. On an OT branch it previews the OT release; on a version
   branch, `develop` or with `--version`, the version release. It shows what each branch brought,
   the `CHANGELOG.md` entry (Common Changelog), semver advice (a `feat` needs MINOR, a breaking
   change MAJOR), the recursive check of the tree and the plan.
+- **`--escribir`:** only on `<v>/DOCS`, with every OT released. It writes the `## <v>` entry and the
+  README badge in two commits. Running it again replaces the entry. A version published as a tag
+  only, with no entry, gets the one its tag holds. `git release` keeps the reviewed entry and writes
+  it only when it is missing.
 - **Use it when:** before `git release`, and any time to see how a version stands.
-- **Who:** anyone.
+- **Who:** anyone previews; `--escribir` is human only.
 
 ### git release
 
