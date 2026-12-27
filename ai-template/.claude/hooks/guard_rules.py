@@ -206,24 +206,27 @@ def _verdicts(node: object, path: tuple, inside: bool, found: dict) -> None:
 
 
 def opencode_weakened(before: dict, after: dict) -> list:
-    """Compare the permissions of two versions of opencode.json.
+    """Compare the permissions and the plugins of two versions of opencode.json.
 
     Args:
         before: the configuration as it is ({} for a new file).
         after: the configuration the edit would leave.
 
     Returns:
-        list[str]: the permissions that are removed, relaxed or newly allowed.
+        list[str]: the permissions that are removed, relaxed or newly allowed, and any change of
+        the plugins, since an entry there can switch this guard off.
     """
     old: dict = {}
     new: dict = {}
     _verdicts(before, (), False, old)
     _verdicts(after, (), False, new)
-    return [
+    found = [
         ".".join(path)
         for path in sorted(set(old) | set(new))
         if _relaxes_verdict(old.get(path), new.get(path))
     ]
+    changed = [k for k in ("plugin", "plugins") if before.get(k, []) != after.get(k, [])]
+    return found + [f"{key} changes" for key in changed]
 
 
 def _relaxes_verdict(old: object, new: object) -> bool:

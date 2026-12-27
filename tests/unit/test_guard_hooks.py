@@ -273,6 +273,23 @@ class TestEdits(GuardCase):
             with self.subTest(text=text):
                 self.verdict("Write", {"file_path": path, "content": text}, status)
 
+    def test_opencode_plugin_entries(self):
+        """An agent cannot switch the guard off with a plugin entry of the configuration."""
+        for name in ("opencode.json", "opencode.jsonc"):
+            path = os.path.join(self.project, name)
+            for text in (
+                '{"plugins": ["-qs-guard"]}',
+                '{"plugin": []  , "plugins": ["x"]}',
+                '{"plugin": ["other"]}',
+            ):
+                with self.subTest(name=name, text=text):
+                    self.verdict("Write", {"file_path": path, "content": text}, 2)
+        kept = os.path.join(self.project, "opencode.json")
+        write(kept, '{"plugin": ["mine"]}')
+        self.addCleanup(os.remove, kept)
+        same = '{"plugin": ["mine"], "model": "a/b"}'
+        self.verdict("Write", {"file_path": kept, "content": same}, 0)
+
     def test_hooks_and_other_files(self):
         """Hook folders and the installed suite are protected; ordinary files are not."""
         own = os.path.join(self.project, ".git", "hooks", "pre-commit")

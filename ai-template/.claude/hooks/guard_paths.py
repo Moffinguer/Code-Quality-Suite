@@ -100,7 +100,11 @@ def protected(path: str, roots: list) -> str:
     # why: the suite's own repository keeps the files that it installs under ai-template/
     if "ai-template" in parts:
         return ""
-    kinds = {".quality-rules.json": "rules", "opencode.json": "opencode"}
+    kinds = {
+        ".quality-rules.json": "rules",
+        "opencode.json": "opencode",
+        "opencode.jsonc": "opencode",
+    }
     if parent == ".claude":
         kinds |= {"settings.json": "settings", "settings.local.json": "settings"}
     # why: OpenCode loads its guard plugin from either spelling of the plugins folder
