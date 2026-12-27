@@ -7,7 +7,6 @@
 # arbol_one_pass: not verified on Windows yet
 # autopublish: not verified on Windows yet
 # autopublish_qa: not verified on Windows yet
-# branch_types: not verified on Windows yet
 # ci_tags_trace: failed on Windows with the unfixed fake docker, not run again
 # combine_contained: not verified on Windows yet
 # combine_tags: not verified on Windows yet
@@ -47,6 +46,7 @@
 # special_merge_msg: not verified on Windows yet
 # special_create: not verified on Windows yet
 # special_release: not verified on Windows yet
+# special_types: not verified on Windows yet
 # testing: not verified on Windows yet
 # testing_copies: not verified on Windows yet
 # testing_flow: not verified on Windows yet

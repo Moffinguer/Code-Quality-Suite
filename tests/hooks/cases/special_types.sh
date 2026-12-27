@@ -226,7 +226,10 @@ grep -q "a SNAPSHOT branch takes no commits of its own" <<<"$out" || fail "SNAPS
 git reset -q --hard
 out="$(git subir 2>&1)" && fail "git subir on a SNAPSHOT"
 grep -q "git snapshot" <<<"$out" || fail "subir on a SNAPSHOT: $out"
-ok "SNAPSHOT: written only by its command"
+git checkout -q FEAT_login/ORIGINAL
+out="$(git rebase "$V/BETA-1" 2>&1)" && fail "a branch was rebased onto a BETA"
+grep -q "is not a base for others" <<<"$out" || fail "rebase onto a BETA: $out"
+ok "SNAPSHOT and BETA: written only by their command, and no base for others"
 git checkout -q develop
 out="$(git release --version "$V" --yes 2>&1)" || fail "T6: release of $V: $out"
 for b in SNAPSHOT BETA-1; do

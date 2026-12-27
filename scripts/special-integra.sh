@@ -177,7 +177,7 @@ si_merge_refusal() {
 }
 
 # pre-rebase: refuse rebasing a branch that is never rebased (FORMAT) and rebasing anything onto a
-# branch of a type that others must not build on (CHECKPOINT, QUARANTINE, REVIEW).
+# branch of a type that others must not build on (CHECKPOINT, QUARANTINE, REVIEW, SNAPSHOT, BETA).
 # Arguments: $1 the branch being rebased, $2 the upstream as git gives it. Returns: 0 and prints the
 # refusal when the rebase must be refused; 1 when it is allowed.
 si_rebase_refusal() {
@@ -189,7 +189,7 @@ si_rebase_refusal() {
 	fi
 	u="$(si_plain_name "$2")"
 	case "$(special_kind "$u")" in
-	CHECKPOINT | QUARANTINE | REVIEW)
+	CHECKPOINT | QUARANTINE | REVIEW | SNAPSHOT | BETA)
 		echo "[pre-rebase] nothing is rebased onto '$u' ($(special_kind "$u")): that branch is not a base for others."
 		return 0
 		;;
