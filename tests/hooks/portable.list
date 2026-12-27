@@ -78,6 +78,7 @@ ci_tags_immutable
 ci_tags_main
 ci_tags_refs
 ci_tags_release
+copies
 forge_github
 gate_mode_only
 image_fingerprint

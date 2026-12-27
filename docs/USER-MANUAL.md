@@ -476,6 +476,16 @@ name. The reference of each command is in [GIT-COMMANDS.md section 5](GIT-COMMAN
   git checkpoint --volver 2           # back to the second one
   ```
 
+- **Task copies (agents and people at once).** One clone per task next to the repository, each
+  with its own branch, hooks and index:
+
+  ```bash
+  git copia login 7.1.1/188858/login  # <repo>-tasks/login
+  git copia --lista                   # who is where, and which files collide
+  git copia --borrar login            # only when nothing would be lost
+  git copia --persona on              # you work in the main folder: agents stay out of it
+  ```
+
 - **SPIKE (anyone).** A throwaway exploration under a node. Commits can be carried from a SPIKE
   to a task with `--llevar`:
 

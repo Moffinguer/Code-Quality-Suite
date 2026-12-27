@@ -364,6 +364,21 @@ origin) nothing else can be created in it. The commands below are described when
   pushed; deleted when the task is integrated.
 - **Who:** any agent.
 
+### git copia
+
+- **Syntax:** `git copia <task> [branch]`, `git copia --lista`, `git copia --borrar <task>`,
+  `git copia --persona [on|off]`
+- **Does:** clones the main folder into `../<repo>-tasks/<task>` on `branch` (default: the current
+  one), with its own hooks (a pinned copy of the suite), index and state, and the server as `origin`.
+  Of the ignored files only `.quality-rules.json` and the AI files of the suite are copied; `.env`
+  files, keys and the rest are left out and named. `git integra` works from a copy. `--lista` shows
+  the main folder and every copy: branch, who works there, unsaved and unpushed work and shared
+  files. `--borrar` refuses unsaved or untracked files, unpushed commits or tags, stashes and branches
+  missing on origin; there is no force option. AI files edited in the copy are saved in
+  `<repo>-tasks/.kept/<task>`. `--persona on` says that a person works in the main folder (default
+  `off`); it is stored in `.git/quality-suite/persona` of the main folder.
+- **Who:** any agent or person; `--persona` the person.
+
 ## 6. Sync and integrate
 
 ### git subir
