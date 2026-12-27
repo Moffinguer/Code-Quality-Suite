@@ -88,9 +88,12 @@ out="$(git combinar --incluir 9.8.0,9.8.1 --contenida 9.8.0 --version 9.8.2 --ye
 merged_in() {
 	git checkout -q "$1/RELEASE"
 	git merge --no-commit --no-ff "$2/RELEASE" >/dev/null 2>&1 || true
+	local f
+	for f in $(git diff --name-only --diff-filter=U); do
+		git checkout -q --ours -- "$f" && git add "$f"
+	done
 	printf '%s\n' "$4" >"$3"
-	git show HEAD:CHANGELOG.md >CHANGELOG.md
-	git add "$3" CHANGELOG.md
+	git add "$3"
 	git commit -q -m "chore: merge $2 into $1" || fail "merge $2 into $1"
 	git tag -f -a -m "Release $1" "$1" >/dev/null
 	git checkout -q develop

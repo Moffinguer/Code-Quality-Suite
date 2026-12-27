@@ -19,7 +19,7 @@ CB_ARCHIVE=() CB_ROLLBACK=0 CB_HEAD_REF="" CB_HEAD_SHA="" CB_PWD="" CB_PREV_TRAP
 CB_UNION=() CB_TAGS=() CB_MKTAG=()
 # CB_TARGET the version being made and CB_DROPTAG the local tag an absorbed version of that number
 # leaves; CB_STATE names the file that keeps a run stopped on a conflict
-CB_TARGET="" CB_DROPTAG="" CB_STATE="" CB_BTREE="" CB_NTREE="" CB_COPY="" CB_MISSING=""
+CB_TARGET="" CB_DROPTAG="" CB_STATE="" CB_BTREE="" CB_NTREE="" CB_COPY="" CB_MISSING="" CB_SHARED=""
 
 # combine_union_notes [--write]: the CHANGELOG.md entry of the combined version with branches.flow
 # = squash: qs.py release-notes --union over the '## <v>' section of each combined RELEASE, read on
@@ -667,19 +667,22 @@ combine_patch_ids() {
 # combine_missing <container> <version tip>: the work of a version that a container does not
 # prove to have: a commit counts as present when the container history holds it, holds a commit
 # with the same patch, or lists it in a message ('Commits:' of a squash). Sets CB_MISSING to
-# "<short sha> <subject>" lines.
+# "<short sha> <subject>" lines and CB_SHARED to the work commits the container holds as the very
+# same commit.
 # Arguments: $1 the container tip; $2 the tip of the version. Exit status: 0 when the version has
 # work and all of it is there, 1 otherwise.
 combine_missing() {
 	local h x id n=0 bodies="" want=()
 	local -A has=() ids=()
-	CB_MISSING=""
+	CB_MISSING="" CB_SHARED=""
 	while IFS=$'\t' read -r h x; do has[$h]=1; done < <(combine_history "$1")
 	bodies="$(printf '%s\n' "${!has[@]}" | git log --no-walk --stdin --format=%B)"
 	while IFS=$'\t' read -r h x; do
 		combine_own_content "$h" "$x" || continue
 		n=$((n + 1))
-		[ -n "${has[$h]:-}" ] || grep -q -- "^- ${h:0:7}" <<<"$bodies" || want+=("$h")
+		if [ -n "${has[$h]:-}" ]; then
+			CB_SHARED="$CB_SHARED$h"$'\n'
+		else grep -q -- "^- ${h:0:7}" <<<"$bodies" || want+=("$h"); fi
 	done < <(combine_history "$2")
 	if [ "${#want[@]}" -gt 0 ]; then
 		while read -r id h; do ids[$id]=1; done < <(printf '%s\n' "${!has[@]}" | combine_patch_ids)
@@ -693,13 +696,14 @@ combine_missing() {
 }
 
 # combine_holds <container> <version tip> <declared> [<original>...]: whether the container proves
-# it holds all the work of a version, so the version is not squashed. A version the container grew
-# from in the git graph, with no work after the point it grew from, is left to the copy logic (only
-# what was added since is squashed) unless it was declared with --contenida.
+# it holds all the work of a version, so the version is not squashed. When the container grew from
+# the version in the git graph, the copy logic (only what was added since is squashed) handles it,
+# unless both hold a same work commit beyond the point it grew from, which that logic would apply
+# twice, or the version was declared with --contenida.
 # Arguments: $1 the container tip; $2 the version tip; $3 1 when declared; $4... the originals the
 # version squashed. Exit status: 0 when so, 1 otherwise; CB_MISSING holds what is not proven.
 combine_holds() {
-	local c="$1" t="$2" declared="$3" cp
+	local c="$1" t="$2" declared="$3" cp h
 	shift 3
 	CB_MISSING=""
 	combine_contains "$c" "$t" && return 0
@@ -708,7 +712,13 @@ combine_holds() {
 	else
 		git merge-base --is-ancestor "$t" "$c" && return 1
 		cp="$(combine_copy_point "$c" "$t" "$@")"
-		[ -z "$cp" ] || ! combine_only_release_after "$t" "${cp%% *}" || return 1
+		if [ -n "$cp" ]; then
+			combine_missing "$c" "$t" || return 1
+			while IFS= read -r h; do
+				[ -z "$h" ] || git merge-base --is-ancestor "$h" "${cp%% *}" || return 0
+			done <<<"$CB_SHARED"
+			return 1
+		fi
 	fi
 	combine_missing "$c" "$t"
 }
@@ -933,8 +943,11 @@ cmd_combinar() {
 	fi
 	for r in "${chosen[@]}"; do
 		[ "${QS_BR_FLOW:-merge}" = squash ] && [ "$(branch_version "$r")" = "$target" ] || continue
-		out="$(qs_delivery_resolve "$QS_BR_MAINLINE")" || die "the delivery of $QS_BR_MAINLINE could not be resolved (see above); nothing was changed"
-		[ "$(sed -n 1p <<<"$out")" != pr ] ||
+		out="$QS_BR_DELIVERY"
+		if [ "$out" = auto ]; then
+			out="$(qs_delivery_resolve "$QS_BR_MAINLINE" | sed -n 1p)" || die "the delivery of $QS_BR_MAINLINE could not be resolved (see above); nothing was changed"
+		fi
+		[ "$out" != pr ] ||
 			die "with branches.flow = squash and delivery pr, the target cannot be one of the combined versions ($target): choose another number; nothing was changed"
 	done
 	if exists_branch "$REL_RELEASE"; then
