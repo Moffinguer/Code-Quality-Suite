@@ -11,8 +11,9 @@ CITATION.cff version.
 
 Common Changelog in short: '# Changelog'; one '## [x.y.z] - YYYY-MM-DD' per release, newest
 (by semver) first, no 'Unreleased'; an optional one-sentence notice; groups '### Changed',
-'Added', 'Removed', 'Fixed' in that order, each a list of one-line, imperative changes with
-references in parentheses; '**Breaking:**' first; link definitions at the end.
+'Added', 'Removed', 'Fixed' in that order, after the 'Security' group this suite adds; each a
+list of one-line, imperative changes with references in parentheses; '**Breaking:**' first; link
+definitions at the end.
 """
 
 import datetime
@@ -23,7 +24,7 @@ import gitio
 import policy
 import semver
 
-GROUPS = ("Changed", "Added", "Removed", "Fixed")
+GROUPS = ("Security", "Changed", "Added", "Removed", "Fixed")
 TYPE_GROUP = {
     "feat": "Added",
     "fix": "Fixed",
@@ -31,6 +32,8 @@ TYPE_GROUP = {
     "refactor": "Changed",
     "build": "Changed",
     "revert": "Changed",
+    "deps": "Changed",
+    "security": "Security",
 }
 MIGRATION_OT = "MIGRATION"  # the 'OT' shown for the squash of the version's MIGRATION branch
 OMIT_TYPES = {"docs", "test", "tests", "ci", "chore", "style"}
@@ -117,7 +120,7 @@ def classify(subject, body=""):
     if typ in OMIT_TYPES and not breaking:
         return None, False, text
     group = TYPE_GROUP.get(typ, "Changed")
-    if re.match(r"(?i)(remove|drop|delete|retire)\b", desc) and group != "Fixed":
+    if re.match(r"(?i)(remove|drop|delete|retire)\b", desc) and group not in ("Security", "Fixed"):
         group = "Removed"
     return group, breaking, text
 
@@ -651,16 +654,8 @@ def validate(text, new=None):  # noqa: C901, PLR0912, PLR0915 - one-pass line st
             if state == "group" and group_items == 0:
                 errors.append(f"line {n}: group '{group_order[-1]}' of {rel['version']} is empty")
             if g not in GROUPS:
-                hint = (
-                    " (deprecations go under 'Changed')"
-                    if g == "Deprecated"
-                    else " (use 'Fixed' or 'Changed')"
-                    if g == "Security"
-                    else ""
-                )
-                errors.append(
-                    f"line {n}: group '{g}' is not allowed: Changed, Added, Removed, Fixed{hint}"
-                )
+                hint = " (deprecations go under 'Changed')" if g == "Deprecated" else ""
+                errors.append(f"line {n}: group '{g}' is not allowed: {', '.join(GROUPS)}{hint}")
             elif g in group_order:
                 errors.append(f"line {n}: group '{g}' appears twice in {rel['version']}")
             elif (
@@ -668,9 +663,7 @@ def validate(text, new=None):  # noqa: C901, PLR0912, PLR0915 - one-pass line st
                 and g in GROUPS
                 and any(GROUPS.index(g) < GROUPS.index(x) for x in group_order if x in GROUPS)
             ):
-                errors.append(
-                    f"line {n}: group '{g}' out of order (Changed, Added, Removed, Fixed)"
-                )
+                errors.append(f"line {n}: group '{g}' out of order ({', '.join(GROUPS)})")
             group_order.append(g)
             rel["groups"].append(g)
             state, group_items = "group", 0

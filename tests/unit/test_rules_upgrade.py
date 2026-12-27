@@ -64,13 +64,13 @@ class UpgradeTest(unittest.TestCase):
     """RU1, RU2 and RU3: what `policy.upgrade` adds, never overwrites and repeats."""
 
     def test_ru1_old_file(self):
-        """A 4.x file gets flow merge, model 6, DOCS.on_release and the new keys, notices once."""
+        """A 4.x file gets flow merge, model 7, DOCS.on_release and the new keys, notices once."""
         data = old_rules()
         with with_publish_default():
             changes = policy.upgrade(data)
         br = data["branches"]
         self.assertEqual(br["flow"], "merge")
-        self.assertEqual(br["model"], 6)
+        self.assertEqual(br["model"], 7)
         self.assertEqual(br["special"]["DOCS"]["on_release"], "optional")
         self.assertIs(br["publish_on_create"], True)
         text = "\n".join(changes)
@@ -102,7 +102,7 @@ class UpgradeTest(unittest.TestCase):
         data["branches"]["special"] = {"DOCS": {"on_release": "required"}}
         policy.upgrade(data)
         self.assertEqual(data["branches"]["special"], {"DOCS": {"on_release": "required"}})
-        self.assertEqual(data["branches"]["model"], 6)
+        self.assertEqual(data["branches"]["model"], 7)
 
     def test_ru3_second_run_changes_nothing(self):
         """A second upgrade returns no change and leaves the data equal."""
@@ -187,7 +187,7 @@ class RulesUpgradeCliTest(unittest.TestCase):
         self.assertEqual(keys[0], "zzz_custom")
         self.assertEqual(list(got["zzz_custom"]), ["b", "a"])
         self.assertGreater(keys.index("encoding"), keys.index("branches"))
-        self.assertIn("migrated branches.model: 6", res.stdout)
+        self.assertIn("migrated branches.model: 7", res.stdout)
         self.assertEqual(self.read_stamp(), suite_version())
 
     def test_ru3_no_rewrite(self):

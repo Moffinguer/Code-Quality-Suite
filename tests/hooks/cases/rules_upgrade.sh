@@ -45,7 +45,7 @@ git commit -q -m "chore: one" 2>"$T/ru6-first.err" || fail "RU6: commit failed: 
 [ "$(grep -c 'rules file upgraded' "$T/ru6-first.err")" = 1 ] && ok "RU6: one summary line on stderr" ||
 	fail "RU6: summary lines: $(grep -c 'rules file upgraded' "$T/ru6-first.err") in $(cat "$T/ru6-first.err")"
 [ "$(stamp_of "$REPO")" = "$VERSION_NOW" ] && ok "RU6: stamp written by the hook" || fail "RU6: stamp not written"
-grep -q '"model": 6' .quality-rules.json && grep -q '"on_release": "optional"' .quality-rules.json &&
+grep -q '"model": 7' .quality-rules.json && grep -q '"on_release": "optional"' .quality-rules.json &&
 	ok "RU6: rules file upgraded" || fail "RU6: rules file not upgraded"
 cp .quality-rules.json "$T/ru6-before.json"
 printf 'two\n' >two.txt

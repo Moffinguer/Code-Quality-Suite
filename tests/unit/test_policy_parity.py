@@ -1,10 +1,12 @@
 """Parity of the policy defaults: scripts/git-flow-lib.sh qs_policy_defaults vs engine/policy.py.
 
 Both sides write the built-in defaults (spec 7.1.1 S11). The special-branch table has its own
-test in test_special.py; this one covers every other exported QS_* key.
+test in test_special.py; this one covers every other exported QS_* key, and the other copies of
+the default commit types.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,6 +37,22 @@ def shell_defaults():
     )
     pairs = (ln.partition("=") for ln in res.stdout.decode("utf-8").splitlines())
     return {k: v for k, _, v in pairs}
+
+
+def listed_types(path, pattern):
+    """The commit types a file of the suite writes by hand.
+
+    Args:
+        path: the file, relative to the repository root.
+        pattern: regular expression whose group 1 is the list, separated by '|' or ', '.
+
+    Returns:
+        list[str]: the types, or [] when the file has no such list.
+    """
+    with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+        # why: a long list is written as two adjacent string literals
+        found = re.search(pattern, re.sub(r'"\s*\n\s*"', "", fh.read()))
+    return re.split(r"\||, ", found.group(1)) if found else []
 
 
 def engine_defaults():
@@ -69,6 +87,16 @@ class PolicyParityTest(unittest.TestCase):
         self.assertEqual(policy.DEFAULTS["branches"]["nightly"], "nightly")
         self.assertEqual(engine_defaults()["QS_BR_NIGHTLY"], "nightly")
         self.assertEqual(shell_defaults()["QS_BR_NIGHTLY"], "nightly")
+
+    def test_copies_of_the_commit_types(self):
+        """The hook fallbacks and the generated guide list the default types, in order."""
+        for path, pattern in (
+            ("hooks/commit-msg", r"QS_COMMIT_TYPES='([a-z|]+)'"),
+            ("hooks/prepare-commit-msg", r"QS_COMMIT_TYPES:-([a-z|]+)\}"),
+            ("engine/repofiles.py", r"- Types: ([a-z, ]+)\."),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(listed_types(path, pattern), policy.DEFAULTS["commit"]["types"])
 
 
 if __name__ == "__main__":

@@ -55,6 +55,8 @@ The default `commit.types` of the engine (`engine/policy.py`); a project may cha
 | `ci` | CI configuration | omitted |
 | `chore` | maintenance, tooling | omitted |
 | `revert` | undo an earlier commit | Changed |
+| `deps` | dependency update | Changed |
+| `security` | vulnerability fix | Security |
 
 ### Rules
 

@@ -94,7 +94,7 @@ class DefaultsTest(unittest.TestCase):
         self.assertEqual(t["QUARANTINE"]["trailers"], ["Generated-by"])
         self.assertEqual((t["CHECKPOINT"]["push"], t["CHECKPOINT"]["level"]), ("never", "format"))
         self.assertEqual({t[n]["at"] for n in ("ATTEMPT", "REVIEW", "QUARANTINE")}, {"task"})
-        self.assertEqual(policy.DEFAULTS["branches"]["model"], 6)
+        self.assertEqual(policy.DEFAULTS["branches"]["model"], 7)
 
     def test_defaults_not_shared(self):
         """get() and special_table() return copies: changing them never changes DEFAULTS."""
@@ -292,7 +292,7 @@ class ShellEnvTest(unittest.TestCase):
             ["bash", "-c", code, "bash", *args], capture_output=True, text=True, check=True
         )
         pairs = (line.split("=", 1) for line in res.stdout.splitlines() if "=" in line)
-        return {k: v for k, v in pairs}
+        return dict(pairs)
 
     @unittest.skipUnless(shutil.which("bash"), "bash is required")
     def test_shell_defaults_match(self):
@@ -350,12 +350,12 @@ class MigrateTest(unittest.TestCase):
     """TB4: the model 5 -> 6 step."""
 
     def test_model_5_file(self):
-        """A model 5 file gets DOCS.on_release optional, model 6 and the notice."""
+        """A model 5 file gets DOCS.on_release optional, model 7 and the notice."""
         data = file_5()
         msgs = policy.migrate(data)
         br = data["branches"]
         self.assertEqual(br["special"], {"DOCS": {"on_release": "optional"}})
-        self.assertEqual(br["model"], 6)
+        self.assertEqual(br["model"], 7)
         self.assertEqual(sum(policy.DOCS_NOTICE in m for m in msgs), 1)
         self.assertFalse(any(policy.FLOW_NOTICE in m for m in msgs))
         self.assertEqual(br["flow"], "squash")
@@ -382,7 +382,7 @@ class MigrateTest(unittest.TestCase):
         """A new file gets the whole table with DOCS required, and no migration notice."""
         data = rules.skeleton("x")
         self.assertEqual(data["branches"]["special"]["DOCS"]["on_release"], "required")
-        self.assertEqual(data["branches"]["model"], 6)
+        self.assertEqual(data["branches"]["model"], 7)
         self.assertEqual(policy.migrate(data), [])
         self.assertEqual(data["branches"]["special"], policy.SPECIAL_DEFAULTS)
 
@@ -394,7 +394,7 @@ class MigrateTest(unittest.TestCase):
         data["branches"]["levels"][1] = r"^[0-9]+$"
         msgs = policy.migrate(data)
         br = data["branches"]
-        self.assertEqual((br["model"], br["flow"], br["levels"][1]), (6, "merge", policy.OT_RX))
+        self.assertEqual((br["model"], br["flow"], br["levels"][1]), (7, "merge", policy.OT_RX))
         self.assertEqual(br["special"]["DOCS"]["on_release"], "optional")
         text = "\n".join(msgs)
         self.assertLess(text.index("branches.model: 5"), text.index("DOCS.on_release"))
@@ -411,7 +411,7 @@ class MigrateTest(unittest.TestCase):
         data["branches"]["special"] = {"DOCS": False}
         policy.migrate(data)
         self.assertIs(data["branches"]["special"]["DOCS"], False)
-        self.assertEqual(data["branches"]["model"], 6)
+        self.assertEqual(data["branches"]["model"], 7)
 
     def test_own_special_entries_kept(self):
         """Other entries of an existing special table stay; DOCS is added beside them."""
@@ -455,7 +455,7 @@ class SchemaTest(unittest.TestCase):
     def test_model_default(self):
         """The model default in the schema is the current one."""
         br = self.schema["properties"]["branches"]["properties"]
-        self.assertEqual(br["model"]["default"], 6)
+        self.assertEqual(br["model"]["default"], 7)
 
     def test_docs_mention_special(self):
         """docs/QUALITY-RULES.md describes branches.special and its properties."""
