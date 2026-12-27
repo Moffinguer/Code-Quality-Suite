@@ -88,6 +88,7 @@ install_pinned
 integra_stale
 link_lib
 main_branch
+oc_gate
 permissions
 platform_installers
 precommit_unstaged
