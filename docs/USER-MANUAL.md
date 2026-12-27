@@ -144,8 +144,13 @@ hand. It is a safety net, not a sandbox: what a program written by the agent doe
 It needs Python 3; without it, or when it fails, it warns and lets the call pass. OpenCode has the
 same guard, through the plugin `.opencode/plugins/qs-guard.js` that `git ia` installs (it needs
 `bash`); there a patch, or an edit whose old text does not match exactly, is refused on a protected
-file. An existing project keeps its `opencode.json`. The commands that Claude Code denies are denied
-to the OpenCode agents too.
+file.
+
+OpenCode gets the allow, ask and deny lists of `.claude/settings.json`, for the main agent (in
+`opencode.json`) and for each subagent. `git ia --actualizar` adds them to an existing
+`opencode.json` and keeps your rows and comments; a file it cannot read is left as it is. It also
+generates the main agent `lead` from `CLAUDE.md`. When `AGENTS.md` says `Data class: regulated`,
+every model of the gateway becomes `role-local`.
 
 ### 2.2.3 Installers
 

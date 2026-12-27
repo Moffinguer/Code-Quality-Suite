@@ -275,7 +275,8 @@ The `dev-documents` skill (format and IDs of the `dev_documents/` files) reaches
 
 `git ia --actualizar` rewrites the suite's own AI files (skills, `.claude/agents/*`,
 `.claude/settings.json`) and adds the new ones (the `team-flow` skill). It never deletes a file
-and never rewrites `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `opencode.json` or `knowledge/`.
+and never rewrites `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` or `knowledge/`. In `opencode.json` it only
+adds the permission rows of the suite (and `role-local` for regulated data).
 
 - **One analyst.** 3.0.0 to 8.1.0 called it `systems-analyst`; it is `analyst` again. Delete the
   stale copy, then regenerate the OpenCode agents:

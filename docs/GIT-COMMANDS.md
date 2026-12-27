@@ -119,7 +119,8 @@ git add -A && git commit -m "chore: initial project skeleton"
   suite rows into `.claude/settings.json` (your own keys and rows stay). If the suite moved, it
   rewrites the folder of the suite's scripts in `AGENTS.md` and retires the old rows. It removes
   the folder left by a renamed skill, unless you edited it. It never touches anything else of
-  `AGENTS.md`, nor `CLAUDE.md`, `opencode.json`, `knowledge/` or `dev_documents/`. It also adds
+  `AGENTS.md`, nor `CLAUDE.md`, `knowledge/` or `dev_documents/`. In `opencode.json` it adds the
+  permission rows of the suite and keeps yours (and, for regulated data, sets `role-local`). It also adds
   the four `dev_documents/` templates (Requirements, Functional_Design, Technical_Design, Tests)
   when missing; filled documents are never overwritten, not even by `--actualizar`.
 - **Shared home:** when `~/.code-quality-suite/shared` exists (built by `install.sh`, see
