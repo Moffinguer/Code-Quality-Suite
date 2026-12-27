@@ -511,3 +511,16 @@ Repositories created before the squash flow may have `"flow": "merge"` in `branc
 `.quality-rules.json`. That flow is deprecated: the squash flow is the default and the one this
 manual describes. Check the flow before you integrate (section 3.6). The migration of old
 branches and the difference between the two flows are in [GIT-WORKFLOW.md](GIT-WORKFLOW.md#configuration-quality-rulesjson---branches).
+
+## 4. Documents to Markdown
+
+`bash <suite>/scripts/to-markdown.sh <file>...` writes `<file>.md` beside each document, or in
+`--out <dir>`: PDF, Word (docx), PowerPoint (pptx), Excel (xlsx), HTML, CSV and plain text. Save the
+old `.doc`, `.xls` and `.ppt` in the new formats first. An existing file is kept unless `--force`.
+
+- Local only: the document is read in a container with no network, no access to the disk, no
+  privileges, 1 GB and 120 s (`QS_CONVERT_MEMORY`, `QS_CONVERT_SECONDS`). Macros are never run.
+- The first use builds its image `qs-convert:*` (about 280 MB, needs network, packages pinned with
+  checksums); the suite image does not change.
+- What is lost (images, scanned pages: there is no OCR, headers, charts, macros) is printed and
+  written at the top of the file. A PDF table is recognised when it has ruling lines.

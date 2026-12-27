@@ -101,5 +101,6 @@ special_names
 special_table
 spike
 temp_cleanup
+to_markdown
 unmerged_clean
 worktree_names
