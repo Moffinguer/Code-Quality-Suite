@@ -409,6 +409,49 @@ writer keeps working until the project sets `required` (see `docs/UPDATING.md`).
 scripts read the table as `QS_SP_NAMES` (enabled types) and `QS_SP_<TYPE>_<PROP>` from
 `policy.env` (booleans `1`/`0`, lists joined with `|`).
 
+## Slow checks
+
+Checks that need test reports, the network or compiled classes. They are off by default and never
+run at commit. `bash <suite>/scripts/slow-checks.sh [base]` runs them, the CI templates call it, and
+`git publicar` runs them on the RELEASE branch before it pushes anything.
+
+```json
+"slow_checks": {
+  "run": ["coverage", "dependencies", "java_bugs"],
+  "coverage_report": "",
+  "ignore": { "CVE-2019-10906": "we never render user templates" },
+  "osv_database": ""
+}
+```
+
+| Check | Tool | Result |
+| --- | --- | --- |
+| `coverage` | diff-cover | warns when under 80 % of the changed lines are covered |
+| `dependencies` | osv-scanner | error for each known vulnerability, with the version that fixes it |
+| `java_bugs` | SpotBugs | error for each finding in the compiled classes |
+
+Each check ends as ok, warning, error, **not checked** (it could not look: no report, no network, no
+classes, tool not installed) or nothing to check. Only an error fails the command and stops
+`git publicar`: read the "not checked" lines. A tool is installed in the image the first time a
+project enables its check (retry a failed installation with `QS_RETRY_FAILED=1`).
+
+- **Coverage** reads the report your tests already wrote (Cobertura, JaCoCo, lcov or Clover XML),
+  from the usual places or from `coverage_report`. The suite never runs the tests, so run them first;
+  a CI job without a test step ends as "not checked".
+- **Java bugs** reads the `.class` files of the project (not those of its tests). The suite never
+  compiles: build first, and rebuild after a change.
+- **Dependencies** reads lock files and manifests (`package-lock.json`, `pom.xml`,
+  `requirements*.txt`...) and sends package names and versions, never source code, to
+  [osv.dev](https://osv.dev). Transitive dependencies of a manifest are not resolved: keep lock files.
+  `ignore` takes an id or an alias, each with its reason.
+
+**Without network.** A project with `data_class: regulated` sends nothing: without a downloaded
+database the check ends as "not checked". Set `osv_database` to a folder (absolute, or relative to the
+repository) that holds `osv-scalibr/<ecosystem>/all.zip`, downloaded on a machine with access from
+`https://osv-vulnerabilities.storage.googleapis.com/<ecosystem>/all.zip` (`Maven`, `npm`, `PyPI`,
+`Go`, `crates.io`, `Packagist`, `RubyGems`, `NuGet`, `Pub`, `Hex`). The check then runs with no
+network at all; an ecosystem without its file ends as "not checked". Keep the files up to date.
+
 ## Repository files (`qs-repo-files`)
 
 A built-in check of the repository checks (`global`, always on) validates the standard files

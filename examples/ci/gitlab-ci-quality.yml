@@ -4,7 +4,7 @@ stages: [quality]
 quality:
   stage: quality
   image: docker:27
-  services: [docker:27-dind]
+  services: ['docker:27-dind']
   variables:
     QUALITY_SUITE_DIR: "$CI_PROJECT_DIR/code-quality-suite"
     QUALITY_SUITE_IMAGE: code-quality-suite:ci
@@ -14,3 +14,4 @@ quality:
     - apk add --no-cache git bash coreutils
   script:
     - ./code-quality-suite/scripts/ci-check.sh "origin/$CI_DEFAULT_BRANCH"
+    - ./code-quality-suite/scripts/slow-checks.sh "origin/$CI_DEFAULT_BRANCH"

@@ -380,6 +380,11 @@ git publicar --version 7.1.1                # merge into develop, tag 7.1.1, pus
 git limpiar-unmerged -n                     # later: preview the cleanup of the archive
 ```
 
+When the rules file enables [slow checks](QUALITY-RULES.md#slow-checks), `git publicar`
+runs them first and publishes nothing if one fails. Run your tests and your build before it, so the
+coverage report and the classes exist. With `data_class: regulated`, dependencies are checked only
+against a downloaded database (`slow_checks.osv_database`).
+
 `git publicar` merges `7.1.1/RELEASE` into `develop`, tags it with the version number, pushes
 `develop` and the tag, and deletes the release branch. If `develop` moved since the release was
 prepared, it says so: merge `develop` into the release, review, and publish again. The entry of

@@ -44,7 +44,9 @@ steps:
         base="${SYSTEM_PULLREQUEST_TARGETBRANCH#refs/heads/}"
         git fetch --no-tags origin "$base"
         ./code-quality-suite/scripts/ci-check.sh "origin/$base"
+        ./code-quality-suite/scripts/slow-checks.sh "origin/$base"
       else
         ALL=1 ./code-quality-suite/scripts/ci-check.sh
+        ./code-quality-suite/scripts/slow-checks.sh
       fi
     displayName: Quality gate (check mode)

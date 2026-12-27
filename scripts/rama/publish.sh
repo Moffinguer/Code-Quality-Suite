@@ -749,6 +749,9 @@ cmd_publicar() { # step 2: RELEASE merged into develop, tagged, pushed, deleted
 		publish_reset
 		return 0
 	fi
+	# why: before any push or pull request, whatever the delivery and the flow
+	bash "$DIR/slow-checks.sh" --publish "$REL_RELEASE" "$QS_BR_MAINLINE" ||
+		die "the slow checks failed (see above); nothing was published"
 	publish_delivery "$QS_BR_MAINLINE"
 	if [ "$PUB_MODE" = pr ]; then
 		qs_publish_pr_open

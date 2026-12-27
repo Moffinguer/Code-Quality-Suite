@@ -184,12 +184,20 @@ MAIN_NAME_RX = re.compile(r"^(?![-/])(?!.*(\.\.|//|@\{|\.lock$|/$))[^\s~^:?*\[\\
 LEAF_MERGES = ("merge", "squash")  # values of branches.leaf_merge
 DOC_LANGUAGES = ("es", "en")  # values of docs.language
 DATA_CLASSES = ("public", "internal", "regulated")  # values of the top-level data_class key
+# checks of the slow_checks.run list (engine/slow_checks.py); they never run at commit
+SLOW_CHECKS = ("coverage", "dependencies", "java_bugs")
 # why: typed Any, the entries are sections (dict) and one top-level scalar (data_class)
 DEFAULTS: dict[str, Any] = {
     # top-level scalar, not a section: the data class of the repository (see DATA_CLASSES)
     "data_class": "internal",
     # language of the documents the suite generates (docs.language): new projects get Spanish
     "docs": {"language": "es"},
+    "slow_checks": {
+        "run": [],  # names of SLOW_CHECKS; empty = off
+        "coverage_report": "",  # '' = look for the report in the usual places
+        "ignore": {},  # vulnerability id -> why it is accepted
+        "osv_database": "",  # folder of a downloaded database = check without network
+    },
     "encoding": {
         "enabled": True,
         "charset": "utf-8",
@@ -543,6 +551,7 @@ def validate(data):
             errors.append(f"{sec}: must be an object")
     errors += _validate_data_class(get(data, "data_class"))
     errors += _validate_docs(get(data, "docs"))
+    errors += _validate_slow_checks(get(data, "slow_checks"))
     errors += _validate_encoding(get(data, "encoding"))
     errors += _validate_commit(get(data, "commit"))
     errors += _validate_branches(get(data, "branches"))
@@ -704,6 +713,32 @@ def _validate_docs(docs):
     if val in DOC_LANGUAGES:
         return []
     return [f"docs.language: must be one of {', '.join(DOC_LANGUAGES)} (got {val!r})"]
+
+
+def _validate_slow_checks(slow):
+    """Check the slow_checks section.
+
+    Args:
+        slow: the effective section.
+
+    Returns:
+        list[str]: one message per problem.
+    """
+    if not isinstance(slow, dict):
+        return []  # reported as "must be an object" by validate
+    errors = []
+    run = slow["run"]
+    if not isinstance(run, list) or any(name not in SLOW_CHECKS for name in run):
+        errors.append(f"slow_checks.run: must be a list of {', '.join(SLOW_CHECKS)}")
+    for key in ("coverage_report", "osv_database"):
+        if not isinstance(slow[key], str):
+            errors.append(f"slow_checks.{key}: must be a path")
+    ignore = slow["ignore"]
+    if not isinstance(ignore, dict) or not all(
+        isinstance(why, str) and why.strip() for why in ignore.values()
+    ):
+        errors.append("slow_checks.ignore: must map each vulnerability id to a reason")
+    return errors
 
 
 def _validate_encoding(enc):

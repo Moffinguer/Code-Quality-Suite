@@ -25,6 +25,11 @@ schedule and manual dispatch. Of the deletions, only the one of a tag, `develop`
 The required status checks are `ci / plan`, `ci / flow`, `ci / quality` and `ci / selftest`.
 Their values are listed in `.github/repo-settings.json` (key `required_checks`).
 
+The reusable `quality.yml` also runs the [slow checks](QUALITY-RULES.md#slow-checks) the
+rules file enables. It neither runs tests nor builds, so there `coverage` and `java_bugs` end as "not
+checked" unless the report and the classes are committed; run `scripts/slow-checks.sh` after your
+tests in your own job.
+
 ### Platforms of selftest
 
 The job `selftest` of `selftest.yml` joins two jobs, so the status check keeps its name.

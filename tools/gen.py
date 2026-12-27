@@ -28,6 +28,7 @@ CATALOG_MODULES = [
     "fam_data",
     "fam_docs",
     "fam_more",
+    "fam_slow",
 ]
 core, *_catalog = (importlib.import_module(m) for m in CATALOG_MODULES)
 writers = importlib.import_module("writers")
@@ -329,6 +330,37 @@ def policy_schema():
                     "description": "language of the generated documents: es for new projects; "
                     "an upgraded existing project keeps en",
                 }
+            },
+        },
+        "slow_checks": {
+            "type": "object",
+            "description": "checks that need test reports, the network or compiled classes; "
+            "run by scripts/slow-checks.sh in CI and by git publicar, never at commit",
+            "additionalProperties": False,
+            "properties": {
+                "run": {
+                    "type": "array",
+                    "items": {"enum": list(policy.SLOW_CHECKS)},
+                    "default": d["slow_checks"]["run"],
+                    "description": "coverage (changed lines, warns under 80 %), dependencies "
+                    "(known vulnerabilities) and java_bugs (SpotBugs over compiled classes)",
+                },
+                "coverage_report": {
+                    "type": "string",
+                    "default": d["slow_checks"]["coverage_report"],
+                    "description": "Cobertura, JaCoCo, lcov or Clover report; '' = usual places",
+                },
+                "ignore": {
+                    "type": "object",
+                    "additionalProperties": {"type": "string", "minLength": 1},
+                    "default": d["slow_checks"]["ignore"],
+                    "description": "vulnerability id or alias -> why it is accepted",
+                },
+                "osv_database": {
+                    "type": "string",
+                    "default": d["slow_checks"]["osv_database"],
+                    "description": "folder with a downloaded osv database: no network is used",
+                },
             },
         },
         "encoding": {

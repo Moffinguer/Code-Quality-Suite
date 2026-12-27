@@ -44,6 +44,13 @@ jobs:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: bash scripts/ci-check.sh --push "$PUSH_REF" "$BEFORE" "$AFTER"
+      - name: Slow checks
+        env:
+          QS_RULES_FILE: ${{ inputs.rules-file }}
+          QS_CI_FORMAT: github
+          QUALITY_SUITE_IMAGE: code-quality-suite:ci
+          BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: bash scripts/slow-checks.sh "$BASE"
       - name: Full scan
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         continue-on-error: ${{ !inputs.full-scan-blocking }}

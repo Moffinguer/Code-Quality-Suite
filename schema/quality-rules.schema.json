@@ -13070,6 +13070,114 @@
      "description": "also reports lexer/parser errors (exit 2)"
     }
    }
+  },
+  "diff-cover": {
+   "type": "object",
+   "title": "diff-cover",
+   "additionalProperties": false,
+   "properties": {
+    "enabled": {
+     "type": "boolean",
+     "default": false
+    },
+    "level": {
+     "enum": [
+      "off",
+      "syntax",
+      "format",
+      "standard",
+      "strict"
+     ],
+     "description": "minimum quality level at which this tool runs"
+    },
+    "args": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "extra command-line arguments"
+    },
+    "autofix": {
+     "type": "boolean",
+     "description": "lint tools: apply safe fixes during the commit"
+    },
+    "rules": {
+     "type": "object",
+     "description": "diff-cover"
+    }
+   }
+  },
+  "osv-scanner": {
+   "type": "object",
+   "title": "OSV-Scanner",
+   "additionalProperties": false,
+   "properties": {
+    "enabled": {
+     "type": "boolean",
+     "default": false
+    },
+    "level": {
+     "enum": [
+      "off",
+      "syntax",
+      "format",
+      "standard",
+      "strict"
+     ],
+     "description": "minimum quality level at which this tool runs"
+    },
+    "args": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "extra command-line arguments"
+    },
+    "autofix": {
+     "type": "boolean",
+     "description": "lint tools: apply safe fixes during the commit"
+    },
+    "rules": {
+     "type": "object",
+     "description": "OSV-Scanner"
+    }
+   }
+  },
+  "spotbugs": {
+   "type": "object",
+   "title": "SpotBugs",
+   "additionalProperties": false,
+   "properties": {
+    "enabled": {
+     "type": "boolean",
+     "default": false
+    },
+    "level": {
+     "enum": [
+      "off",
+      "syntax",
+      "format",
+      "standard",
+      "strict"
+     ],
+     "description": "minimum quality level at which this tool runs"
+    },
+    "args": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "extra command-line arguments"
+    },
+    "autofix": {
+     "type": "boolean",
+     "description": "lint tools: apply safe fixes during the commit"
+    },
+    "rules": {
+     "type": "object",
+     "description": "SpotBugs"
+    }
+   }
   }
  },
  "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13122,6 +13230,44 @@
      ],
      "default": "es",
      "description": "language of the generated documents: es for new projects; an upgraded existing project keeps en"
+    }
+   }
+  },
+  "slow_checks": {
+   "type": "object",
+   "description": "checks that need test reports, the network or compiled classes; run by scripts/slow-checks.sh in CI and by git publicar, never at commit",
+   "additionalProperties": false,
+   "properties": {
+    "run": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "coverage",
+       "dependencies",
+       "java_bugs"
+      ]
+     },
+     "default": [],
+     "description": "coverage (changed lines, warns under 80 %), dependencies (known vulnerabilities) and java_bugs (SpotBugs over compiled classes)"
+    },
+    "coverage_report": {
+     "type": "string",
+     "default": "",
+     "description": "Cobertura, JaCoCo, lcov or Clover report; '' = usual places"
+    },
+    "ignore": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "default": {},
+     "description": "vulnerability id or alias -> why it is accepted"
+    },
+    "osv_database": {
+     "type": "string",
+     "default": "",
+     "description": "folder with a downloaded osv database: no network is used"
     }
    }
   },
