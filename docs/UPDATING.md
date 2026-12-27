@@ -126,8 +126,10 @@ answers yes); `git release` and `git publicar` follow the two-release process of
   it. Updating the suite folder moves every repository to the new image.
 - Labels on the image record what it has: `qs.langs` (installed languages and tools) and
   `qs.layers` (after 40 layers it is rebuilt in one).
-- A machine-wide lock (`~/.config/code-quality-suite/image.lock`) serialises image changes. A
-  waiting repository re-reads the labels after the wait and installs only what is still missing. A lock left by a killed process is taken over.
+- Images are built under a temporary tag and published under a machine-wide lock
+  (`~/.config/code-quality-suite/image.lock`). When another repository published first, the build
+  is repeated on top of its image, with only what is still missing. A lock left by a killed process
+  is taken over.
 
 ## Update procedure
 

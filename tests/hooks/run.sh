@@ -974,6 +974,10 @@ ac_lookalikes_safe() {
 	! calls_match '^image rm .*(code-quality-suite-foo|my/|host/)' &&
 		img_exists code-quality-suite-foo:1.0.0 && img_exists my/code-quality-suite:1.0.0 && img_exists host/code-quality-suite:1.0.0
 }
+# No call removes a container or an image, the temporary tag of a build apart. Returns 0 when so.
+ac_no_removal() {
+	! grep -E '^(rm|image rm|image prune)( |$)' "$CALLS" | grep -v '^image rm [^ ]*:tmp-[0-9-]*$' | grep . >/dev/null
+}
 # No cleanup removal passes -f. Returns 0 when none does.
 ac_no_force() { ! calls_match '^(image )?rm .*-f'; }
 
@@ -1022,11 +1026,11 @@ check "AC6 update never uses -f" ac_no_force
 # AC9: the opt-outs
 fx_reset
 QS_KEEP_OLD_IMAGES=1 inst "$CL/r1" || fail "install with QS_KEEP_OLD_IMAGES"
-check "AC9 QS_KEEP_OLD_IMAGES=1: nothing removed" bash -c "! grep -qE '^(rm|image rm|image prune)( |\$)' '$CALLS'"
+check "AC9 QS_KEEP_OLD_IMAGES=1: nothing removed" ac_no_removal
 check "AC9 QS_KEEP_OLD_IMAGES=1: says so" out_has "old images kept"
 fx_reset
 "$SUITE/scripts/qs-update.sh" --yes --lazy --keep-old >"$CL/out" 2>&1 || fail "update --keep-old"
-check "AC9 --keep-old: nothing removed" bash -c "! grep -qE '^(rm|image rm|image prune)( |\$)' '$CALLS'"
+check "AC9 --keep-old: nothing removed" ac_no_removal
 check "AC9 --keep-old: says so" out_has "old images kept"
 check "AC2 foreign images after AC9" ac_foreign_safe
 
@@ -1050,14 +1054,14 @@ QS_SKIP_IMAGE=1 "$T/suite2/install.sh" "$CL/r3" >/dev/null 2>&1 || fail "hooks o
 fx_reset
 (cd "$CL/r3" && git config user.email t@example.com && git config user.name tester && printf 'x = 1\n' >a.py &&
 	git add a.py && git commit -q -m "feat: a") >"$CL/out" 2>&1 || fail "commit that builds a new version lazily: $(cat "$CL/out")"
-check "AC11 a lazy build by a hook removes nothing" bash -c "! grep -qE '^(rm|image rm|image prune)( |\$)' '$CALLS'"
+check "AC11 a lazy build by a hook removes nothing" ac_no_removal
 check "AC11 and prints the note about the other versions" out_has "Images of other suite versions are still on disk"
 check "AC11 the new version is built" img_exists code-quality-suite:4.3.0
 
 # AC12: a custom target builds and cleans nothing
 fx_reset
 bash "$SUITE/scripts/build-image.sh" "$SUITE" code-quality-suite:dev >"$CL/out" 2>&1 || fail "build-image dev"
-check "AC12 build-image with a custom tag makes no cleanup calls" bash -c "! grep -qE '^(rm|image rm|image prune)( |\$)' '$CALLS'"
+check "AC12 build-image with a custom tag makes no cleanup calls" ac_no_removal
 
 # AC13: a version another registered repository uses is kept on install, removed by the update
 echo 4.0.2 >"$T/suite2/VERSION"
@@ -1078,7 +1082,7 @@ echo latest >"$T/suite2/VERSION"
 git init -q -b main "$CL/r4"
 fx_reset
 "$T/suite2/install.sh" "$CL/r4" >"$CL/out" 2>&1 || fail "install of a non-semver suite"
-check "AC14 non-semver version: no cleanup calls" bash -c "! grep -qE '^(rm|image rm|image prune)( |\$)' '$CALLS'"
+check "AC14 non-semver version: no cleanup calls" ac_no_removal
 check "AC14 non-semver version: exactly one note" test "$(grep -c 'not a release version' "$CL/out")" = 1
 
 # AC15: --status shows the plan and changes nothing
@@ -1086,7 +1090,7 @@ fx_reset
 "$SUITE/scripts/qs-update.sh" --status >"$CL/out" 2>&1 || fail "status"
 check "AC15 --status lists what would be removed" out_has "would remove: code-quality-suite:4.0.2"
 check "AC15 --status lists what is kept" out_has "kept: code-quality-suite:wt-textot (not a version tag"
-check "AC15 --status changes nothing" bash -c "! grep -qE '^(rm|image rm|image prune)( |\$)' '$CALLS'"
+check "AC15 --status changes nothing" ac_no_removal
 
 # AC16: version helpers
 cmp_check() {

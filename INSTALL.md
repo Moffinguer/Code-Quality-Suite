@@ -103,6 +103,7 @@ git actualizar-suite --status           # image, languages installed, repositori
 <repo>/.git/hooks/quality-suite.env   this repository's settings (suite folder, versions)
 <repo>/.git/info/attributes           merge driver for VERSION / pom.xml / package.json
 <repo>/.git/quality-suite/            log, generated configs, policy, release notes
+<repo>/.git/quality-suite/run-<pid>/  lists, env files and pushed tree of one run, removed at its end
 <repo>/.quality-rules.json            the rules; created on the first commit, git-ignored
 <repo>/AGENTS.md, .claude/, .agents/  AI agent files (git ia), git-ignored
 

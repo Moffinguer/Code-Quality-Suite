@@ -13,13 +13,14 @@ ENV_FILE="$2"
 QUALITY_SUITE_IMAGE="$3"
 shift 3
 . "${QUALITY_SUITE_DIR}/scripts/qs-docker-lib.sh"
+. "${QUALITY_SUITE_DIR}/scripts/qs-common.sh"
 trap qs_lock_release EXIT
 
 STATE="$(qs_state_dir)"
-mkdir -p "$STATE"
-LIST="${STATE}/detect.lst"
+qs_run_dir_open "$STATE"
+LIST="${QS_RUN_DIR}/detect.lst"
 if [ "${1:-}" = "--from" ]; then
-	[ "$2" = "$LIST" ] || cp "$2" "$LIST"
+	cp "$2" "$LIST"
 else
 	[ "${1:-}" = "--" ] && shift
 	if [ "$#" -gt 0 ]; then printf '%s\0' "$@" >"$LIST"; else : >"$LIST"; fi

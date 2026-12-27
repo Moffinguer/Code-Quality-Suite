@@ -44,7 +44,7 @@ built && ! grep -q '^LAYER' "$CALLS" && ok "changed engine: base rebuilt" || fai
 ensure 'qs_install_langs python'
 printf '# edit 2\n' >>"$CK/engine/qs.py"
 ensure
-grep -q '^LAYER qs-dev-fp:t -> qs-dev-fp:t : engine' "$CALLS" && ok "tools: engine copied over them" ||
+grep -q '^LAYER qs-dev-fp:t -> qs-dev-fp:tmp-[0-9-]* : engine' "$CALLS" && ok "tools: engine copied over them" ||
 	fail "tools: $(cat "$CALLS")"
 ensure 'qs_ensure_image; qs_label qs-dev-fp:t qs.langs'
 ! built && grep -qx python "$T/fp.out" && ok "tools: still listed, no second build" || fail "tools lost"

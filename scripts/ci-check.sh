@@ -10,6 +10,9 @@
 # QS_GATE_SCOPE=full judges the changed files whole.
 # In CI, commit .quality-rules.json or provide it (QS_RULES_FILE=path) for identical results.
 # Without QS_RULES_FILE, .github/quality-rules.json is used when the repository has it.
+# why: shellcheck takes the run folder variables for changes made in the subshells that source the
+# libraries; they are set by qs_run_dir_open in this shell
+# shellcheck disable=SC2031
 set -euo pipefail
 QUALITY_SUITE_DIR="${QUALITY_SUITE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 . "${QUALITY_SUITE_DIR}/scripts/qs-docker-lib.sh"
@@ -30,8 +33,9 @@ else
 fi
 REPO_ROOT="$(qs_repo_root)"
 STATE="$(qs_state_dir)"
-mkdir -p "$STATE"
-LIST="${STATE}/ci-files.lst"
+# why: the list of this run is its own, a hook or another check may run in this checkout
+qs_run_dir_open "$STATE"
+LIST="${QS_RUN_DIR}/files.lst"
 BASE_REV="" # stays empty for ALL=1: whole files
 
 # ci_push_base REF BEFORE AFTER: print the commit (or the empty tree) a push is compared with.
@@ -110,7 +114,6 @@ fi
 echo "[ci] verifying ${#QS_FILES[@]} file(s) in check mode..."
 
 QS_NO_PROMPT=1 "${QUALITY_SUITE_DIR}/scripts/ensure-langs.sh" "$QUALITY_SUITE_DIR" /dev/null "$QUALITY_SUITE_IMAGE" --from "$LIST"
-cp "$LIST" "${STATE}/files.lst"
 if [ -z "${QS_RULES_FILE:-}" ] && [ -f "${REPO_ROOT}/.github/quality-rules.json" ]; then
 	QS_RULES_FILE="${REPO_ROOT}/.github/quality-rules.json"
 fi
@@ -125,7 +128,9 @@ if [ -n "$BASE_REV" ]; then
 	SCOPE=(${QS_GIT_OPTS[@]+"${QS_GIT_OPTS[@]}"} -e QS_BASE_REV="$BASE_REV" -e QS_GATE_SCOPE="${QS_GATE_SCOPE:-hunks}")
 fi
 qs_docker_opts
-docker run "${QS_DOCKER_OPTS[@]}" -e QUALITY_MODE=check -e QS_STATE=/qs-state -e QS_FILES_FROM=/qs-state/files.lst \
+JOBS=()
+[ -z "${QS_JOBS:-}" ] || JOBS=(-e QS_JOBS="$QS_JOBS")
+docker run "${QS_DOCKER_OPTS[@]}" -e QUALITY_MODE=check -e QS_STATE=/qs-state -e QS_FILES_FROM="/qs-state/${QS_RUN_NAME}/files.lst" ${JOBS[@]+"${JOBS[@]}"} \
 	${RULES[@]+"${RULES[@]}"} ${SCOPE[@]+"${SCOPE[@]}"} \
 	-v "$(qs_hostpath "$REPO_ROOT"):/workspace:ro" -v "$(qs_hostpath "$STATE"):/qs-state" -w /workspace \
 	"$QUALITY_SUITE_IMAGE" run |
