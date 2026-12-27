@@ -147,6 +147,12 @@ same guard, through the plugin `.opencode/plugins/qs-guard.js` that `git ia` ins
 file. An existing project keeps its `opencode.json`. The commands that Claude Code denies are denied
 to the OpenCode agents too.
 
+#### Quality gate after each edit in OpenCode
+
+The plugin `.opencode/plugins/qs-gate.js`, installed by `git ia`, runs `qs-run.sh --hook` after an
+edit, a write or a patch, as the Claude Code hook does, and adds the findings to the result that the
+agent reads. When the gate cannot run, it warns there and the work goes on.
+
 ### 2.2.3 Installers
 
 All of them run `bootstrap.sh`, which clones the repository when you give it a URL, installs the
