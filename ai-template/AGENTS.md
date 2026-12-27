@@ -59,6 +59,8 @@ skills and in `knowledge/`.
     folder: no agent touches it. Changes there that are not yours count as on: say so. In any
     folder never discard or commit changes that are not yours; stop and ask when both changed the
     same file. At most `agents.max` agents at once (default 4). Details: skill `human-ai-modes`.
+13. **Readable commands.** Every command and its description are clear enough for the human to
+    understand at once what will happen: skill `readable-commands`, always in use.
 
 ## Roles (Claude Code subagents in .claude/agents; OpenCode gets the same ones in .opencode/agents)
 
