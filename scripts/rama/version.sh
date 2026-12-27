@@ -335,13 +335,39 @@ version_union_notes() {
 	rel_union_notes version_union_inputs "$@"
 }
 
+# version_direct_base: print the revision after which the direct commits of the release are listed:
+# REL_CL_BASE, or, for a version born on another version that develop does not have, a revision that
+# also holds that other version's history, so that its work is not listed again.
+# Arguments: none; reads REL_VERSION REL_TIP REL_CL_BASE. Returns: 0; prints a commit id.
+# Errors: a failed git command.
+version_direct_base() {
+	local birth src
+	birth="$(git log --first-parent --reverse --format='%H %s' "$REL_CL_BASE..$REL_TIP" |
+		awk -v s="$(version_subject "$REL_VERSION")" '!hit && substr($0, index($0, " ") + 1) == s { print $1; hit = 1 }')"
+	# why: the version commit marks the birth of a version; its parent belongs to another version only
+	# when it holds a version commit develop lacks, any other source is work of this version
+	if [ -n "$birth" ] && src="$(git rev-parse -q --verify "$birth^")" &&
+		git log --format=%s "$REL_CL_BASE..$src" | grep -E '^chore(\(version\))?: [0-9]+(\.[0-9]+)*([-+][0-9A-Za-z.+-]+)?$' >/dev/null; then
+		if git merge-base --is-ancestor "$REL_CL_BASE" "$src"; then
+			printf '%s\n' "$src"
+		else
+			# why: the engine takes one base; this unreferenced commit excludes both histories
+			git commit-tree "$REL_CL_BASE^{tree}" -p "$src" -p "$REL_CL_BASE" -m "chore: changelog base"
+		fi
+	else
+		printf '%s\n' "$REL_CL_BASE"
+	fi
+}
+
 # version_union_inputs <root> <dir>: write the inputs of version_union_notes into <dir>: the section
-# of the direct commits, then the section of each OT RELEASE. Called by rel_union_notes, whose arrays
-# 'files' and variable 'rc' it fills (rc=1 when the engine could not run).
+# of the direct commits (after version_direct_base), then the section of each OT RELEASE. Called by
+# rel_union_notes, whose arrays 'files' and variable 'rc' it fills (rc=1 when the engine could not
+# run).
 # Arguments: $1 work tree root; $2 scratch folder, relative to it. Returns: 0.
 version_union_inputs() {
-	local root="$1" dir="$2" rel o i=0
-	if engine "$root" release-notes --version "$REL_VERSION" --tip "$REL_TIP" --base "$REL_CL_BASE" \
+	local root="$1" dir="$2" rel o i=0 base
+	base="$(version_direct_base)"
+	if engine "$root" release-notes --version "$REL_VERSION" --tip "$REL_TIP" --base "$base" \
 		--tag "$REL_TAG" >"$root/$dir/00-direct.md"; then
 		grep -q '^### ' "$root/$dir/00-direct.md" && files+=("$dir/00-direct.md")
 	else rc=1; fi

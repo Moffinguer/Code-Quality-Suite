@@ -309,6 +309,8 @@ The tag defaults to `branches.tag` (`{version}`: `6.22.6`); give another as the 
 3. `chore(version): <v>` when `VERSION` / `pom.xml` need it; `docs(changelog): <v>` = the union of
    the OT sections as reviewed on each OT RELEASE (a manual edit made there is kept);
    `docs(readme): version <v>` for the badge.
+   A version born on another version that `develop` does not have yet leaves that version's
+   commits out of its entry.
 4. An annotated tag `<tag>` on the RELEASE tip, message = the `CHANGELOG.md` entry. It stays
    **local** until `git publicar`.
 5. `<v>/RELEASE` is pushed; the OT RELEASEs and `<v>/ORIGINAL` are deleted (local and origin). The

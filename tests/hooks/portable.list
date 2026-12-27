@@ -52,6 +52,7 @@
 # testing_release: not verified on Windows yet
 # testing_squash: not verified on Windows yet
 # trace_rule: fails on Windows ("version release 9.2.0"), cause not analysed
+# version_born: not verified on Windows yet
 # versions_trailer: not verified on Windows yet
 00-sandbox
 agent_flow
